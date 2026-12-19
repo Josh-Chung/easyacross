@@ -477,8 +477,9 @@ this PC's proxy, all three rows at the same time:
 
 So keep-warm holds the connection, and a lookup after a pause is then as
 fast as one in a busy minute. A slow one still comes now and then on an open
-connection (1,009 ms once in 15): the network. The built app runs the same
-code; its own log will show the count from the next build on.
+connection (1,009 ms once in 15): the network. The built app's log shows the
+same hold (Josh's run, 2026-12-20): two 10-minute spans, 20 requests, no new
+connection. Lookups 17 and 22 minutes apart each opened one (1.7 s).
 
 ### The gates as the instruction files stand now
 
