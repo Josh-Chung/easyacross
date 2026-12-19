@@ -111,10 +111,10 @@ documents and PDFs.
   pressing the hotkey shows the popup with the selected text within half a
   second, and its translation within 1.5 s for 9 lookups in 10 (the
   subtitles' own target: free provider, normal network). Amended
-  2026-12-19, Josh's choice B: this holds within 10 minutes of the last
-  lookup, while the translator's connection is kept open (F3); the first
-  lookup after a longer pause opens a new connection, which took 1.7 s
-  through the builder's proxy (the lookup log, 2026-12-19).
+  2026-12-19, Josh's choice B: this holds within 30 minutes of the last
+  lookup (10 until 2026-12-20), while the translator's connection is kept
+  open (F3); the first lookup after a longer pause opens a new connection,
+  which took 1.7 s through the builder's proxy (the lookup log, 2026-12-19).
 - After a lookup, the clipboard holds exactly what it held before.
 - Text with a test card number or a test API key is not sent until a choice
   is made; with "Hide them and send the rest", the translator receives the

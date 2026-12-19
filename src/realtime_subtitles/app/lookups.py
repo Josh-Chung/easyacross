@@ -60,7 +60,7 @@ from realtime_subtitles.translation.quota import MICROSOFT
 from realtime_subtitles.translation.translator import Translator
 
 LIMIT = 2_000  # characters a lookup sends without asking (URD open point 2)
-WARM_SECONDS = 600.0  # the connection is kept open this long after a lookup (Josh's choice B: about 10 minutes)
+WARM_SECONDS = 1800.0  # the connection is kept open this long after a lookup (Josh, 2026-12-20; 10 minutes before)
 WARM_GAP_SECONDS = 60.0  # one warm-up this often: a lookup 80 s after the last found it open (the log of 2026-12-19)
 WARM_TIMEOUT_SECONDS = 5.0
 

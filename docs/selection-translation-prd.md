@@ -209,7 +209,7 @@ ctypes and comtypes, already a dependency, and the WinRT bindings below)
   log showed 0.16-0.40 s from the hotkey to the translation on an open
   connection and 2.0 s on a new one, 1.7 s of it opening the connection
   through a proxy; lookups come minutes apart and the connection closes
-  after 120 s idle. For 10 minutes after each lookup sent, Microsoft's
+  after 120 s idle. For 30 minutes after each lookup sent, Microsoft's
   connector asks every 60 s for its language list, `GET /languages?
   api-version=3.0&scope=translation`, which "Authentication isn't required"
   for; its ETag makes each later one a 304 with no body (Microsoft's
@@ -220,6 +220,12 @@ ctypes and comtypes, already a dependency, and the WinRT bindings below)
   Since 2026-12-19 the log records each request (`lookup_warmed`) and, with
   it and with each `lookup_answered`, how many connections the connector
   has opened so far: the same number again means the connection held.
+  It was 10 minutes until 2026-12-20, when Josh chose 30: in two days'
+  logs five pauses outlasted the 10, each costing the next lookup
+  1.4-1.8 s, and four of them were under 30.
+  Checked live the same day: three connections held 29 minutes, through
+  28 requests each, and the lookup after it opened no new one (176, 445
+  and 1,201 ms).
 
 **F4. The popup** (`ui/lookup_popup.py`)
 

@@ -61,7 +61,7 @@ tested rule during the build:
 - **A lookup sends only the text you selected,** when you press its hotkey.
   Text that looks private -- a key, a card number, an ID number, a
   password -- waits for your choice, and a part you hide never leaves the
-  PC. For 10 minutes after a lookup, the Microsoft connector asks every 60
+  PC. For 30 minutes after a lookup, the Microsoft connector asks every 60
   s for its language list, without your key and without any text, to keep
   its connection open; an idle app sends nothing.
 - **Nothing from speech is saved unless you turn saving on,** and a lookup

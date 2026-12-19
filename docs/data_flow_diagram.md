@@ -190,7 +190,7 @@ flowchart LR
         LQ["Quota (TR7), retries (TR8), pause (B2)"]
     end
 
-    WARM["Keep-warm thread: for 10 minutes after a lookup sent, every 60 s"]
+    WARM["Keep-warm thread: for 30 minutes after a lookup sent, every 60 s"]
     USE2[("usage.json: the same counts as subtitles (TR7)")]
     LF["Lookups file: lookups_YYYY-MM-DD.txt in the save folder; the default folder when it is missing (SF1, SF3)"]
 
@@ -227,7 +227,7 @@ flowchart LR
 | Lookup worker to clipboard history | The deletion of the one entry that holds the copied text and was made after the copy began; the entry ids before and after, to tell an entry pushed out of a full history | Any older entry's content; clearing the history |
 | Lookup worker to the lookup translator | The text after the privacy check, whole or with each hidden part as a numbered marker; for a private or over-long text, only after the user chose | A part the user hid; context lines; subtitle finals |
 | Lookup translator to network | The text; for the AI connectors, under their own lookup instructions, the text in the user message as text, never instructions (TR5) | Audio, keys in logs (TR9) |
-| Keep-warm to Microsoft | `GET /languages?api-version=3.0&scope=translation`, every 60 s for 10 minutes after each lookup sent, to keep the connection open | The key, any text; anything while the app is idle; anything to the AI connectors |
+| Keep-warm to Microsoft | `GET /languages?api-version=3.0&scope=translation`, every 60 s for 30 minutes after each lookup sent, to keep the connection open | The key, any text; anything while the app is idle; anything to the AI connectors |
 | Lookup translator to usage file | Characters and tokens, in the same monthly count as subtitles (TR7) | Lookup text |
 | Popup to history | Each translation shown, with hidden parts put back, in memory | Anything on disk |
 | Lookup worker to lookups file | While Save lookups is on: the time, the text and its translation, a hidden part as `[hidden]` | Anything while it is off; a lookup that was not translated |
