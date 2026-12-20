@@ -24,6 +24,14 @@ CHUNK_SECONDS = 0.48  # audio fed to a recognizer at a time: 480-960 ms, not 160
 
 
 @dataclass(frozen=True)
+class Pieces:
+    """How an engine takes its audio, in seconds: a piece at a time, the first one longer by the lead."""
+
+    seconds: float = CHUNK_SECONDS
+    lead: float = 0.0
+
+
+@dataclass(frozen=True)
 class RecognitionEvent:
     """One partial or final.
 
@@ -43,7 +51,11 @@ class RecognitionEvent:
 
 
 class Engine(Protocol):
-    """What the pipeline needs from any recognition model."""
+    """What the pipeline needs from any recognition model.
+
+    An engine that wants its audio in other pieces than Pieces() says so in an
+    attribute of its own, pieces (pieces_of).
+    """
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         """Take the next 16 kHz mono chunk; return the events it produced."""
@@ -52,6 +64,10 @@ class Engine(Protocol):
     def finish(self) -> list[RecognitionEvent]:
         """End of the stream: the open sentence becomes a final (SE3)."""
         ...
+
+
+def pieces_of(engine: Engine) -> Pieces:
+    return getattr(engine, "pieces", Pieces())
 
 
 class SentenceTracker:

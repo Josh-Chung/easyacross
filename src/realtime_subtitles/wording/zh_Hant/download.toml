@@ -22,3 +22,6 @@
 "Not enough free space for the speech model in {folder}: it needs {needed}, and {free} is free." = "{folder} 中沒有足夠的空間存放語音模型：需要 {needed}，可用 {free}。"
 "Unpacking ..." = "正在解壓縮..."
 "The earlier speech model in {folder} ({size}) is no longer used: you can delete that folder." = "{folder} 中的舊語音模型（{size}）已不再使用：你可以刪除該資料夾。"
+"This one recognizes other languages than English and Chinese, and finds out which one is spoken." = "此模型辨識英文和中文以外的語言，並能偵測說的是哪一種。"
+"The speech model is in place." = "語音模型已就緒。"
+"The speech model is downloaded and checked." = "語音模型已下載並校驗完畢。"

@@ -92,6 +92,11 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
     )
 
 
+def spoken_languages() -> tuple[str, ...]:
+    """The languages a source can be told it speaks, besides English and Chinese together, and DETECT."""
+    return load_model_spec(_model_list()["many_languages"]).languages
+
+
 def for_spoken(spoken: str) -> tuple[ModelSpec, str]:
     """The model for what a source speaks -- EN_ZH, DETECT or one language's code -- and the language it is told.
 
@@ -112,6 +117,11 @@ def model_dir(spec: ModelSpec) -> Path:
 def check_files(spec: ModelSpec, folder: Path) -> list[str]:
     """Every problem with the model's files; empty when all match their pins (RE5, infra/pinned.py)."""
     return pinned.problems(installed_files(spec), folder)
+
+
+def quick_check(spec: ModelSpec, folder: Path) -> list[str]:
+    """check_files by size alone: at once, whatever the files' length."""
+    return [found for file in installed_files(spec) if (found := pinned.quick_problem(file, folder / file.name))]
 
 
 def installed_files(spec: ModelSpec) -> list[PinnedFile]:

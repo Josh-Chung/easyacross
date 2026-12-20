@@ -2,11 +2,10 @@
 
 import io
 from dataclasses import replace
-from functools import partial
 
 import pytest
 
-from realtime_subtitles.app.model_download import plan_download
+from realtime_subtitles.app.model_download import ModelNotReady, plan_download
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.recognition import models
 from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
@@ -20,10 +19,14 @@ def make(qapp, tmp_path):
 
     def make(server=None, spec=None, free=plenty, runner=lambda work: work(), failing=()):
         server = server or FakeServer()
-        window = ModelDownloadWindow(planner=partial(plan_download, spec or tiny_spec(), tmp_path, free=free),
+        def planner(asked, failing=()):
+            return plan_download(asked if spec is None and asked.languages else spec or tiny_spec(), tmp_path, failing, free)
+
+        window = ModelDownloadWindow(planner=planner,
                                      opener=server, runner=runner, pause=lambda seconds: None)
-        window.server, window.readies = server, []
+        window.server, window.readies, window.declines = server, [], []
         window.ready.connect(lambda: window.readies.append(True))
+        window.declined.connect(lambda: window.declines.append(True))
         window.open(failing)
         made.append(window)
         return window
@@ -135,3 +138,30 @@ def test_a_start_that_found_a_wrong_file_of_the_right_size_fetches_it_again(make
     window.action.click()
     assert window.server.requests == [("tokens.bin", 0)] and models.check_files(tiny_spec(), tmp_path) == []
     assert not (tmp_path / f"tokens.bin{pinned.PART}").exists()
+
+
+def test_the_model_of_other_languages_is_asked_for_by_name_and_says_what_it_is_for(make, tmp_path):
+    """Issue #2, PRD F6: a spoken language whose model is not on this PC."""
+    window, many = make(), models.for_spoken("ja")[0]
+    assert window.purpose.isHidden()
+    window.ask(ModelNotReady(many, tmp_path, ["tokens.txt: missing"]))
+    assert window.model.text() == many.name and window.size.text() == "682 MB"
+    assert "other languages" in window.purpose.text() and not window.purpose.isHidden()
+    assert window.server.requests == []  # nothing is fetched until it is clicked
+
+
+def test_not_now_and_closing_say_so_only_while_the_model_is_not_in_place(make):
+    window = make()
+    window.not_now.click()
+    assert window.declines == [True]
+    window.open()
+    window.action.click()  # downloaded
+    window.action.click()  # Close
+    assert window.declines == [True] and window.readies == [True]
+
+
+def test_during_a_session_no_start_is_asked_for(make):
+    window = make()
+    window.set_running(True)
+    window.action.click()
+    assert "downloaded and checked" in window.status.text() and "Start" not in window.status.text()

@@ -31,7 +31,8 @@ from collections import deque
 
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.pipeline.sentence_lines import CJK, COMMAS, EARLY_COMMA, WORD, SentenceLines, width
-from realtime_subtitles.recognition.engine import CHUNK_SECONDS, FINAL, RecognitionEvent
+from realtime_subtitles.pipeline.stream_worker import silence_in_front
+from realtime_subtitles.recognition.engine import CHUNK_SECONDS, FINAL, RecognitionEvent, pieces_of
 
 # A token that starts a new word begins with the model's mark (U+2581), which sherpa-onnx's results give
 # as a space (seen 2026-12-13, sherpa-onnx 2.0.4)
@@ -150,11 +151,14 @@ class _Replay:
 
 
 class TimedEngine:
-    """One source's engine, noting in spoken when each new word and each line's last word was spoken."""
+    """One source's engine, listening from a session's start, noting in spoken when each new word and each line's
+    last word was spoken -- on the session's clock, as the events the stream sends on."""
 
     def __init__(self, engine, source: str, tap: TokenTap, spoken: SpokenTimes, one_sentence: bool,
                  length_limit: float):
         self._engine, self._source, self._tap, self._spoken = engine, source, tap, spoken
+        self.pieces = pieces_of(engine)
+        self._shift = -silence_in_front(self.pieces, source) / RECOGNIZER_RATE  # from the engine's clock to the session's
         self._replay = _Replay()
         self._lines = SentenceLines(self._replay, one_sentence)
         self._words: list[float] = []  # the open engine line's words, when each was spoken
@@ -181,14 +185,15 @@ class TimedEngine:
             self._line_start = offset
             line = [offset + at for at in word_times(result.tokens, result.timestamps)]
             if len(line) > len(self._words):
-                self._spoken.add_words(self._source, line[len(self._words):])
+                self._spoken.add_words(self._source, [at + self._shift for at in line[len(self._words):]])
             self._words = line
         for event in events:  # one at a time, so a piece is known to come from a partial or from the final
             self._replay.events = [event]
             engine_closed = self._engine_closed() if event.kind == FINAL else ""
             for piece in self._lines.accept(None):
                 if piece.kind == FINAL:
-                    self._spoken.add_line(self._source, piece.end, self._last_word(piece, event),
+                    self._spoken.add_line(self._source, piece.end + self._shift,
+                                          self._last_word(piece, event) + self._shift,
                                           engine_closed or streamed_kind(piece.text))
             if event.kind == FINAL:
                 self._words, self._closed = [], 0

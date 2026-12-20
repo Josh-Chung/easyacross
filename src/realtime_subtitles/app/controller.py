@@ -18,8 +18,12 @@ switched off lets go of its device at once; switched on, it joins the
 session (DI4). One sentence per line reaches a running session at once, and
 each stream applies it at the end of its line in progress.
 
-A Start that finds the speech model missing or wrong asks for the download
-window (PK3), naming the files to fetch.
+A Start that finds a speech model missing or wrong asks for the download
+window (PK3), naming the files to fetch. A spoken language chosen while the
+app runs changes at once, also in a session; if its speech model is not on
+this PC, the window asks, and the change waits: it is made by itself once the
+model is there, and Not now drops it (issue #2, PRD F6). A source switched on
+mid-session waits the same way.
 
 The lookup hotkey (#7) is handed on as lookup_asked: lookups need no
 session, and run in their own flow (app/lookups.py).
@@ -44,6 +48,7 @@ from realtime_subtitles.output.save_folder import SavingNotice, resolve
 from realtime_subtitles.pipeline.session import on_launch
 from realtime_subtitles.pipeline.stream_worker import STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE
+from realtime_subtitles.translation.choices import spoken_now
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.translation.translator import PAUSED, RESUMED, TranslationNotice
 from realtime_subtitles.ui import theme
@@ -63,16 +68,19 @@ class Controller(QObject):
     lookup_asked = Signal()  # the lookup hotkey (#7)
     running_changed = Signal(bool)  # a session started or stopped: settings that wait for the next Start say so
     offer_switch = Signal()  # B2: the user asked to see the paid providers; only their click in it switches
-    model_needed = Signal(object)  # PK3: the names of the speech model's files a Start found missing or wrong
+    model_needed = Signal(object)  # PK3: a ModelNotReady, for the download window
     _start_failed = Signal(int, str)
 
     def __init__(self, settings: dict, new_session: Callable, save: Callable, window, tray, hotkeys,
-                 open_folder: Callable[[Path], None], default_folder: Path, provider_for: Callable = settings_provider):
+                 open_folder: Callable[[Path], None], default_folder: Path,
+                 missing_model: Callable = lambda spoken: None, provider_for: Callable = settings_provider):
         super().__init__()
         self.settings = settings
         self.window, self.tray, self.hotkeys = window, tray, hotkeys
         self._new_session, self._save_setting, self._open_folder = new_session, save, open_folder
         self._default_folder = default_folder
+        self.missing_model = missing_model  # (what a source speaks) -> a ModelNotReady, or None: at once
+        self._waiting: list[tuple[str, str, object]] = []  # changes that wait for a speech model's download
         self._provider_for = provider_for  # (translator settings) -> (Provider or None, problem)
         self._paused = False  # free translation paused: the switch is on offer
         self._last_message = ""
@@ -159,7 +167,7 @@ class Controller(QObject):
         except Exception as error:  # the model, the audio system: never a crash, always a word
             log_event("session_failed", error=type(error).__name__)
             if isinstance(error, ModelNotReady):
-                self.model_needed.emit(error.failing)
+                self.model_needed.emit(error)
             if live is not None:
                 try:
                     live.stop()
@@ -205,6 +213,8 @@ class Controller(QObject):
             self.set_one_sentence(value)
         elif section == "hotkeys":
             self.set_hotkey(key, value)
+        elif section == "languages":
+            self.set_language(key, value)
         else:
             self._remember(section, key, value)
             if section == "window":
@@ -238,6 +248,10 @@ class Controller(QObject):
     # --- switches -----------------------------------------------------------------------
 
     def set_source(self, source: str, on: bool) -> None:
+        if self._must_wait(("sources", source, on), spoken_now(self.settings, source) if on and self.running else None):
+            self.setting_changed.emit("sources", source, self.settings["sources"][source])  # the switch goes back
+            self._show_state()
+            return
         self._remember("sources", source, on)
         if self.running:
             self._tasks.submit(self._source_task, source, on)
@@ -246,6 +260,56 @@ class Controller(QObject):
     def _source_task(self, source: str, on: bool) -> None:
         if self._live is not None:
             (self._live.start_source if on else self._live.stop_source)(source)
+
+    # --- languages and their speech models (issue #2) -------------------------------------
+
+    def set_language(self, key: str, value: str) -> None:
+        """A choice of the [languages] settings; key is a source, or where lines go: translate_into or second."""
+        spoken = None
+        if key in self.settings["sources"]:
+            spoken = spoken_now({"languages": {**self.settings["languages"], key: value}}, key)
+        if self._must_wait(("languages", key, value), spoken):
+            return
+        self._remember("languages", key, value)
+        if self.running:
+            self._tasks.submit(self._language_task, key, value)
+
+    def _language_task(self, key: str, value: str) -> None:
+        if self._live is not None:
+            self._live.set_language(key, value)
+
+    def _must_wait(self, change: tuple[str, str, object], spoken: str | None) -> bool:
+        """Whether a change waits for the speech model of what its source will speak (None: it needs none). It
+        takes the place of an earlier one that waits for the same setting."""
+        self._waiting = [waiting for waiting in self._waiting if waiting[:2] != change[:2]]
+        needed = self.missing_model(spoken) if spoken is not None else None
+        if needed is None:
+            return False
+        self._waiting.append(change)
+        self.model_needed.emit(needed)
+        return True
+
+    def ask_for_models(self) -> None:
+        """At launch, and after each download: the next speech model a source that is on needs and lacks."""
+        for source, on in self.settings["sources"].items():
+            if on and (needed := self.missing_model(spoken_now(self.settings, source))):
+                self.model_needed.emit(needed)
+                return
+
+    def model_ready(self) -> None:
+        """A speech model is downloaded: what waited for it is done now, as if just asked."""
+        waiting, self._waiting = self._waiting, []
+        for change in waiting:
+            self.apply_setting(*change)
+        if not self._waiting:
+            self.ask_for_models()
+
+    def model_declined(self) -> None:
+        """Not now: the changes that waited are dropped, and whatever shows them goes back to what holds."""
+        waiting, self._waiting = self._waiting, []
+        for section, key, _ in waiting:
+            self.setting_changed.emit(section, key, self.settings[section][key])
+        self._show_state()
 
     def set_saving(self, name: str, on: bool) -> None:
         """name: "transcript" or "audio"."""

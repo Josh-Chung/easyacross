@@ -484,7 +484,8 @@ def test_the_audio_file_gets_what_the_recognizer_hears_each_piece_at_its_place_o
     stream = FakeStream(device(), [voice_on_channel_1(0.1), voice_on_channel_1(0.2)])
     run(StreamWorker(MICROPHONE, Opener(stream), engine, out, tap=tap), 0.3)
     assert {source for source, _, _ in tap.pieces} == {MICROPHONE} and tap.contiguous_from(0)
-    assert np.array_equal(tap.heard(), engine.heard())
+    heard = engine.heard()  # with silence in front, up to its first piece's place on the clock
+    assert np.array_equal(tap.heard(), heard[-tap.heard().size:]) and not heard[:-tap.heard().size].any()
 
 
 def test_pc_audio_that_starts_after_a_quiet_spell_reaches_the_audio_file_whole_with_no_gap_cut_in():

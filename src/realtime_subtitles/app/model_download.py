@@ -37,11 +37,12 @@ PAUSE_SECONDS = 2  # between tries, so a proxy that dropped a connection can rec
 
 
 class ModelNotReady(FileNotFoundError):
-    """A Start found the speech model missing or wrong: the download window offers to fetch it."""
+    """A speech model is missing or wrong: the download window offers to fetch it."""
 
-    def __init__(self, folder: Path, problems: list[str]):
+    def __init__(self, spec: ModelSpec, folder: Path, problems: list[str]):
         super().__init__(t("the speech model in {folder} is not usable: {problems}", folder=folder,
                            problems="; ".join(problems)))
+        self.spec = spec
         self.failing = {problem.split(": ", 1)[0] for problem in problems}  # each problem starts with its file's name
 
 
@@ -107,9 +108,7 @@ def plan_download(spec: ModelSpec | None = None, folder: Path | None = None, fai
     failing names files a full check already found wrong, though their size is right."""
     spec = spec or models.load_model_spec()
     folder = folder or models.model_dir(spec)
-    wrong = {file.name for file in models.installed_files(spec)
-             if file.name in failing or not (folder / file.name).is_file()
-             or (folder / file.name).stat().st_size != file.size}
+    wrong = set(failing) | {problem.split(": ", 1)[0] for problem in models.quick_check(spec, folder)}
     inside = {path: file for path, file in models.archived_files(spec).items() if file.name in wrong}
     if inside:
         (archive,) = models.download_files(spec)

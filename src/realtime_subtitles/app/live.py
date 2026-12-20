@@ -18,6 +18,7 @@ run through it too, so both open and let go of the same things.
 
 import queue
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -37,9 +38,9 @@ from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
 from realtime_subtitles.recognition import models
-from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO, SHORT_LABELS, Engine
+from realtime_subtitles.recognition.engine import EN_ZH, MICROPHONE, PC_AUDIO, SHORT_LABELS, Engine
 from realtime_subtitles.recognition.sherpa_engine import create_engines
-from realtime_subtitles.translation.choices import targets_now
+from realtime_subtitles.translation.choices import spoken_now, targets_now
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import RESUMED, TranslationNotice, Translator
 
@@ -56,16 +57,19 @@ class LiveReport:
     not_translated: int = 0
 
 
-def plan_for(source: str, settings: dict, host, make_engine: Callable[[str], Engine]) -> StreamPlan:
+MakeEngine = Callable[[str, str], Engine | Future]  # (source, what it speaks) -> its engine, there now or later
+
+
+def plan_for(source: str, settings: dict, host, make_engine: MakeEngine) -> StreamPlan:
     """How to open one source, and a way to make its engine (CA1, CA2)."""
+    make = partial(make_engine, source, spoken_now(settings, source))
     if source == PC_AUDIO:
-        return StreamPlan(PC_AUDIO, host.opener(LOOPBACK), partial(make_engine, PC_AUDIO))
+        return StreamPlan(PC_AUDIO, host.opener(LOOPBACK), make)
     microphone = settings["microphone"]
-    return StreamPlan(MICROPHONE, host.opener(INPUT, microphone["device"]), partial(make_engine, MICROPHONE),
-                      microphone["input_channel"])
+    return StreamPlan(MICROPHONE, host.opener(INPUT, microphone["device"]), make, microphone["input_channel"])
 
 
-def plans_from(settings: dict, host, make_engine: Callable[[str], Engine]) -> list[StreamPlan]:
+def plans_from(settings: dict, host, make_engine: MakeEngine) -> list[StreamPlan]:
     """The streams the settings switch on (CA1), each with a way to make its engine."""
     return [plan_for(source, settings, host, make_engine) for source in (PC_AUDIO, MICROPHONE) if settings["sources"][source]]
 
@@ -120,8 +124,9 @@ class LiveSession:
     GUI thread.
     """
 
-    def __init__(self, settings: dict, make_engine: Callable[[str], Engine], ui: queue.Queue, open_sinks: Callable = dict,
+    def __init__(self, settings: dict, make_engine: MakeEngine, ui: queue.Queue, open_sinks: Callable = dict,
                  provider=None, usage: Usage | None = None):
+        """settings: this session's own copy, which set_language changes."""
         self._settings, self._make_engine, self._ui = settings, make_engine, ui
         self.device_changes = 0  # changes Windows reported during the session (plugging, a new default)
         self._host = AudioHost()
@@ -179,6 +184,21 @@ class LiveSession:
     def set_one_sentence(self, on: bool) -> None:
         self._session.set_one_sentence(on)
 
+    def set_language(self, key: str, value: str) -> None:
+        """A choice of the [languages] settings, in a running session (issue #2, PRD F6): a source's new language
+        reaches it at once, or when it is switched on; the languages lines go into hold from the next line."""
+        languages = self._settings["languages"]
+        if key not in self._settings["sources"]:
+            languages[key] = value
+            if self._translator is not None:
+                self._translator.set_targets(targets_now(self._settings))
+            return
+        before = spoken_now(self._settings, key)
+        languages[key] = value
+        spoken = spoken_now(self._settings, key)
+        if spoken != before and key in self._session.sources:
+            self._session.change_engine(key, self._make_engine(key, spoken))
+
     def set_provider(self, provider) -> bool:
         """The user's switch (B2): from the next line of this session on; False if this session translates nothing."""
         if self._translator is None:
@@ -192,12 +212,13 @@ class LiveSession:
 def run_live(seconds: float, settings: dict, engines: dict, show_text: bool = True, out=print,
              provider=None, usage: Usage | None = None) -> LiveReport:
     """Run one session for seconds (Ctrl+C ends it early); out(text) shows each line and notice.
+    engines: each source's, ready.
 
     With a provider, each kept line is translated, and usage is counted."""
     report = LiveReport(translating=provider is not None)
     before = run_on_com_thread(audio_state)
     ui: queue.Queue = queue.Queue()
-    live = LiveSession(settings, engines.__getitem__, ui, provider=provider, usage=usage)
+    live = LiveSession(settings, lambda source, spoken: engines[source], ui, provider=provider, usage=usage)
 
     def take(item) -> None:
         show_item(item, report, show_text, out)
@@ -251,6 +272,7 @@ def live_command(seconds: float, show_text: bool = True, out=print, translator: 
     log_path = start_log_file(data_root() / "logs")
     engines = create_engines(spec.key, [PC_AUDIO, MICROPHONE], shared=True)
     settings = load_defaults()
+    settings["languages"].update(pc_audio=EN_ZH, microphone=EN_ZH)  # what the default model hears
     provider, problem = chosen_provider(translator or settings["translator"]["provider"], model, region, base_url)
     if provider is None:
         out(f"  ({problem} Original subtitles continue without translation.)")

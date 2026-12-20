@@ -80,3 +80,8 @@ def test_a_code_the_app_does_not_know_counts_as_not_chosen():
 def test_the_choices_now_ask_windows(monkeypatch):
     monkeypatch.setattr(choices, "windows_display_language", lambda: "ja-JP")
     assert choices.targets_now(load_defaults()) == Targets("ja", "en")
+
+
+def test_only_the_languages_a_speech_model_knows_count_as_a_spoken_choice():
+    """Lines can go into 154 languages; a source can be told 15 of them."""
+    assert choices.spoken_from(chosen(pc_audio="zu"), PC_AUDIO, "fr-FR") == choices.spoken_from(chosen(), PC_AUDIO, "fr-FR")

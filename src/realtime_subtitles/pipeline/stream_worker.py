@@ -11,13 +11,22 @@ devices change (audio/host.py) the device is opened again at once, and a
 missing one is looked for every quarter second, so it resumes within about
 a second of returning. Every notice is logged, without text (B1).
 
-Recognition: 480 ms chunks go to the engine (RE2). Lines are one sentence
-each while that setting is on, and a switch applies at the end of the line in
-progress (docs/one-sentence-per-line.md). Each line is cleaned of
-stumble repeats and fillers while that setting is on, and a final left empty
-is dropped (docs/repeated-word-cleanup.md). Past 3 seconds of backlog the
-stream shows a falling-behind mark and drops partials until it catches up
-(RE7). A failing recognizer stops its own stream only (CA1).
+Recognition: audio goes to the engine in the pieces it wants (RE2), cut at
+fixed places on the session's clock, the microphone's half a piece after PC
+audio's: two sources on one large model then never work at the same moment,
+whenever each one starts. Lines are one sentence each while that setting is
+on, and a switch applies at the end of the line in progress
+(docs/one-sentence-per-line.md). Each line is cleaned of stumble repeats and
+fillers while that setting is on, and a final left empty is dropped
+(docs/repeated-word-cleanup.md). Past 3 seconds of backlog the stream shows a
+falling-behind mark and drops partials until it catches up (RE7). A failing
+recognizer stops its own stream only (CA1).
+
+The engine may come later, while its model loads, and another one may take
+its place while the stream listens (issue #2, docs/more-languages-prd.md F5
+and F6): the open sentence closes as a line, and the new engine hears from
+the moment it is there. Until then nothing is recognized, but the device
+stays open and the audio file gets every sound.
 
 Everything leaves through one queue: RecognitionEvents and StreamNotices.
 While audio saving is on, the session's audio file (output/audio_file.py)
@@ -28,6 +37,7 @@ piece at its place on the session's clock (AF2, AF3).
 import queue
 import threading
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -42,12 +52,13 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
 from realtime_subtitles.pipeline.stumbles import remove_stumbles
 from realtime_subtitles.recognition.backlog import AudioBacklog
-from realtime_subtitles.recognition.engine import CHUNK_SECONDS, MICROPHONE, PARTIAL, PC_AUDIO, Engine, RecognitionEvent
+from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, Engine, Pieces, RecognitionEvent, pieces_of
 
 RETRY_SECONDS = 3.0  # CA3: a busy device is tried again this often
 # A missing device is only looked for in the host's list, so looking often costs nothing (CA5)
 MISSING_RETRY_SECONDS = 0.25
 TAKE_SECONDS = 0.1  # how long the recognizer waits for a chunk before looking up
+DROP_SECONDS = 0.1  # with no engine yet, audio is let go in steps this long, so a new engine begins at the present
 
 # A stream's states and events, as the user sees them
 LISTENING = "listening"
@@ -56,6 +67,9 @@ DISCONNECTED = "disconnected"
 FALLING_BEHIND = "falling_behind"
 CAUGHT_UP = "caught_up"
 STOPPED = "stopped"
+LOADING = "loading"  # no engine yet, or no longer: its speech model is loading
+READY = "ready"  # the engine it was loading is there
+
 
 def source_label(source: str) -> str:
     """A source's name, in the interface's language (issue #5)."""
@@ -72,6 +86,8 @@ def stream_message(kind: str, source: str) -> str:
         FALLING_BEHIND: t("{source} is falling behind", source=name),
         CAUGHT_UP: t("{source} has caught up", source=name),
         STOPPED: t("{source} stopped: recognition failed", source=name),
+        LOADING: t("Loading the speech model..."),  # shown in the source's own row
+        READY: t("{source}: the speech model is ready", source=name),
     }[kind]
 
 
@@ -91,15 +107,65 @@ def _close_quietly(stream) -> None:
         pass
 
 
+def _coming(engine: Engine | Future) -> Future:
+    """An engine, there now or later, as something to wait for."""
+    if isinstance(engine, Future):
+        return engine
+    there = Future()
+    there.set_result(engine)
+    return there
+
+
+def silence_in_front(pieces: Pieces, source: str, begins: int = 0) -> int:
+    """How many samples of silence an engine hears before its first sound, which is sample number begins of the
+    session: its pieces then end at the same places on the session's clock whenever it begins."""
+    piece = round(pieces.seconds * RECOGNIZER_RATE)
+    return (begins - (piece // 2 if source == MICROPHONE else 0)) % piece
+
+
+class _Hearing:
+    """One engine at work from a place in the stream on: the pieces it is given, and its times on the session's clock."""
+
+    def __init__(self, engine: Engine, source: str, begins: int, one_sentence: bool):
+        """begins: the place of the first sample it will hear, counted from the session's start."""
+        pieces = pieces_of(engine)
+        self._piece = round(pieces.seconds * RECOGNIZER_RATE)
+        in_front = silence_in_front(pieces, source, begins)
+        self._silence = np.zeros(in_front, np.float32)  # stands for the first piece's part before it began
+        self.wants = self._piece - in_front + round(pieces.lead * RECOGNIZER_RATE)  # samples of sound, next time
+        self._zero = (begins - in_front) / RECOGNIZER_RATE  # where its time 0 falls on the session's clock
+        self._begins = begins / RECOGNIZER_RATE
+        self._lines = SentenceLines(engine, one_sentence)  # one sentence per line (docs/one-sentence-per-line.md)
+
+    def choose(self, one_sentence: bool) -> None:
+        self._lines.choose(one_sentence)
+
+    def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
+        if self._silence.size:
+            samples, self._silence = np.concatenate([self._silence, samples]), self._silence[:0]
+        self.wants = self._piece
+        return self._placed(self._lines.accept(samples))
+
+    def finish(self) -> list[RecognitionEvent]:
+        return self._placed(self._lines.finish())
+
+    def _placed(self, events: list[RecognitionEvent]) -> list[RecognitionEvent]:
+        """No line begins before its engine began to hear."""
+        return [replace(event, start=max(self._begins, event.start + self._zero),
+                        end=max(self._begins, event.end + self._zero)) for event in events]
+
+
 class StreamWorker:
     """Listens to one source from start() to stop()."""
 
-    def __init__(self, source: str, open_device, engine: Engine, out: queue.Queue,
+    def __init__(self, source: str, open_device, engine: Engine | Future, out: queue.Queue,
                  input_channel: str = INPUT_1, clean_up: bool = True, retry_seconds: float = RETRY_SECONDS, tap=None,
                  one_sentence: bool = True):
         self._source = source
         self._open_device = open_device  # () -> an open CaptureStream; raises DeviceMissing or OSError
-        self._engine = SentenceLines(engine, one_sentence)  # one sentence per line (docs/one-sentence-per-line.md)
+        self._engine = _coming(engine)
+        self._asked: queue.SimpleQueue = queue.SimpleQueue()  # engines to take its place, the last one counts
+        self._one_sentence = one_sentence
         self._out = out
         self._input_channel = input_channel
         self._clean_up = clean_up
@@ -129,7 +195,11 @@ class StreamWorker:
 
     def set_one_sentence(self, on: bool) -> None:
         """The user's switch, from any thread: it applies at the end of the line in progress."""
-        self._engine.choose(on)
+        self._one_sentence = on
+
+    def change_engine(self, engine: Engine | Future) -> None:
+        """Another engine from now on, from any thread: the open sentence closes as a line; the device stays open."""
+        self._asked.put(_coming(engine))
 
     def stop(self) -> None:
         """Release the device, recognize what is left, close the open sentence (SE3)."""
@@ -217,20 +287,45 @@ class StreamWorker:
                 _close_quietly(stream)
             self._backlog.close()
 
+    def _last_asked(self) -> Future | None:
+        asked = None
+        while not self._asked.empty():
+            asked = self._asked.get()
+        return asked
+
     def _recognize(self) -> None:
-        chunk = round(CHUNK_SECONDS * RECOGNIZER_RATE)
-        behind = False
+        place = round(self._joined_at * RECOGNIZER_RATE)  # the next sample's, counted from the session's start
+        hearing, coming, behind = None, self._engine, False
+        announced = not coming.done()
         try:
+            if announced:
+                self._notify(LOADING)
             while not self._backlog.drained:
-                samples = self._backlog.take(chunk, timeout=TAKE_SECONDS)
+                if (asked := self._last_asked()) is not None:
+                    if hearing is not None:
+                        said = self._backlog.take_waiting()  # before the change: it belongs to the line that closes
+                        place += said.size
+                        self._forward(hearing.accept(said) + hearing.finish(), keep_partials=False)
+                    hearing, coming, announced = None, asked, True
+                    self._notify(LOADING)
+                if coming is not None and coming.done():
+                    hearing, coming = _Hearing(coming.result(), self._source, place, self._one_sentence), None
+                    if announced:
+                        self._notify(READY)
+                samples = self._backlog.take(hearing.wants if hearing else round(DROP_SECONDS * RECOGNIZER_RATE),
+                                             timeout=TAKE_SECONDS)
                 if samples is None:
                     continue
+                place += samples.size
                 if self._backlog.falling_behind != behind:
                     behind = not behind
                     self._notify(FALLING_BEHIND if behind else CAUGHT_UP)
-                self._forward(self._engine.accept(samples), keep_partials=not behind)
-            self._forward(self._engine.finish(), keep_partials=False)
-        except Exception as error:  # the model failed: stop this stream, never the other (CA1)
+                if hearing is not None:
+                    hearing.choose(self._one_sentence)
+                    self._forward(hearing.accept(samples), keep_partials=not behind)
+            if hearing is not None:
+                self._forward(hearing.finish(), keep_partials=False)
+        except Exception as error:  # the model failed, or never loaded: stop this stream, never the other (CA1)
             self._notify(STOPPED, error=type(error).__name__)
             self._stopping.set()
 
@@ -240,6 +335,4 @@ class StreamWorker:
                 continue
             text = remove_stumbles(event.text) if self._clean_up else event.text
             if text:
-                if self._joined_at:
-                    event = replace(event, start=event.start + self._joined_at, end=event.end + self._joined_at)
                 self._out.put(event if text == event.text else replace(event, text=text))

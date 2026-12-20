@@ -30,3 +30,5 @@
 "Translation goes on with {provider}." = "翻译改由 {provider} 继续。"
 "No {provider} key is kept: enter one in Settings, Translation (or run --set-key {name})." = "未保存 {provider} 的密钥：请在“设置 > 翻译”中输入（或运行 --set-key {name}）。"
 "{provider} can't be used: {problem}." = "{provider} 无法使用：{problem}。"
+"Loading the speech model..." = "正在加载语音模型..."
+"{source}: the speech model is ready" = "{source}：语音模型已就绪"

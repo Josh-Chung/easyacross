@@ -148,17 +148,21 @@ class Translator:
         with self._lock:
             self._provider = provider
 
+    def set_targets(self, targets: Targets) -> None:
+        """The languages lines go into, from the next line on (issue #2, PRD F7)."""
+        self._targets = targets
+
     def translate(self, line: Line, reply: Callable[[Translation], None]) -> None:
         """Queue a line; reply(Translation) comes later, from a worker thread."""
-        final, source, target = line.final, "", ""
+        final, source, target, targets = line.final, "", "", self._targets
         if final.spoken != DETECT:
             source = final.spoken
             if not source:
                 source = counted_language(final.text, final.language, self._last_language.get(final.source, ""))
                 self._last_language[final.source] = source
-            target = self._targets.for_language(source)
+            target = targets.for_language(source)
         request = TranslationRequest(final.text, source, target, tuple(self._context),
-                                     targets=None if source else self._targets)
+                                     targets=None if source else targets)
         self._context.append(final.text)
         if source and not target:
             reply(Translation(line.number, ""))  # already in the user's language, with no second one

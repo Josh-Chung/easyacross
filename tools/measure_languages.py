@@ -1,11 +1,13 @@
 """Measures the model of many languages on this PC (issue #2, docs/more-languages-prd.md, "The PC test").
 
-load: both sources at the live pace, each with its own spoken language, one
-loaded copy of each model, as the app will run them; two sources on one
-model start half a piece apart, so they do not compete. It reports each
-source's real-time factor and lag, how long after being spoken each word
-shows (phase-2-execution.md Step 3: 90% within 1.2 s), the process's CPU
-share and its peak memory.
+load: both sources at the live pace through a session of the app itself --
+its speech models, its streams and their pieces -- each with its own spoken
+language, without the window and the translator. It reports each source's
+real-time factor, how long after being spoken each word shows
+(phase-2-execution.md Step 3: 90% within 1.2 s), any notice a stream gave
+but listening, every step that took longer than the sound it was given with
+the busiest programs then, the process's CPU share and its peak memory. The
+models load first, from the data folder.
 
 accuracy: one language at a time, as fast as the PC can, the sentences
 joined with a pause before each. It reports the error rate, how many of each
@@ -30,6 +32,7 @@ import argparse
 import csv
 import json
 import os
+import queue
 import struct
 import sys
 import time
@@ -39,16 +42,21 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from measure_pipeline import LoopedRecording, RecordingStream, recording_device
+from process_load import ProcessLoad
 from spoken_times import TokenTap
 
+from realtime_subtitles.app import speech_models
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.pctest.scoring import Score, first_units_right, score, tokens
-from realtime_subtitles.pctest.speed import Feed, cpu_percent, peak_memory_bytes, run_stream, run_streams
+from realtime_subtitles.pctest.speed import cpu_percent, peak_memory_bytes, run_stream
 from realtime_subtitles.pctest.test_set import SLICE_WAV, read_wav_16k, slice_dir
+from realtime_subtitles.pipeline.session import Session, StreamPlan
+from realtime_subtitles.pipeline.stream_worker import LISTENING, StreamNotice
 from realtime_subtitles.recognition import models
-from realtime_subtitles.recognition.engine import DETECT, EN_ZH, FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
-from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, SherpaTransducerEngine, load_transducer
+from realtime_subtitles.recognition.engine import DETECT, EN_ZH, FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent, pieces_of
+from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, EngineMaker, SherpaTransducerEngine, load_transducer
 
 FOLDERS = {"ar": "ar_eg", "de": "de_de", "en": "en_us", "es": "es_419", "fr": "fr_fr", "hi": "hi_in", "it": "it_it",
            "ja": "ja_jp", "ko": "ko_kr", "nl": "nl_nl", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "uk": "uk_ua",
@@ -149,6 +157,9 @@ class WordDelays:
 
     def __init__(self, engine, tap: TokenTap, clock=time.perf_counter):
         self._engine, self._tap, self._clock = engine, tap, clock
+        self.pieces = pieces_of(engine)
+        self.heard = self.busy = 0.0  # seconds of sound given to the engine, and how long it worked on them
+        self.slow: list[tuple[float, float]] = []  # steps longer than the sound they were given: when, how long
         self._began: float | None = None  # when the stream's first sample was captured
         self._counted = 0  # the open line's words already timed
         self.delays: list[float] = []
@@ -156,7 +167,13 @@ class WordDelays:
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         if self._began is None:
             self._began = self._clock() - samples.size / RECOGNIZER_RATE
+        started = self._clock()
         events = self._engine.accept(samples)
+        took = self._clock() - started
+        self.busy += took
+        self.heard += samples.size / RECOGNIZER_RATE
+        if took > self.pieces.seconds:
+            self.slow.append((started, took))
         result = self._tap.take()
         if events and result is not None and len(result.timestamps):
             line_start = events[-1].end - result.timestamps[-1]  # the model times words from the line's start
@@ -195,28 +212,46 @@ def _audio_for(spoken: str, seconds: float, offset: float) -> np.ndarray:
 def load_command(args) -> dict:
     """Both sources at the live pace for args.minutes."""
     chosen = {source: spoken for source, spoken in ((PC_AUDIO, args.pc), (MICROPHONE, args.mic)) if spoken != "off"}
-    streams = {source: _audio_for(spoken, args.minutes * 60, 0.5 * number)
-               for number, (source, spoken) in enumerate(chosen.items())}
-    taps, engines, feeds = {}, {}, []
+    recordings = {source: LoopedRecording(_audio_for(spoken, args.minutes * 60, 0.5 * number))
+                  for number, (source, spoken) in enumerate(chosen.items())}
+    taps, engines = {}, {}
+
+    def tapped(key: str, *settings) -> EngineMaker:
+        maker = EngineMaker(key, *settings)
+        taps[key] = maker.recognizer = TokenTap(maker.recognizer)  # the model's word times
+        return maker
+
+    speech_models.EngineMaker = tapped
+    speech = speech_models.SpeechModels()
+    speech.use(args.threads, LINE_CLOSING_SILENCE)
+    began = time.perf_counter()
     for source, spoken in chosen.items():
-        spec, language = models.for_spoken(spoken)
-        key = spec.key
-        feeds.append(Feed(spec.chunk_seconds, spec.lead_seconds, spec.chunk_seconds / 2 if key in taps else 0.0))
-        if key not in taps:
-            taps[key] = TokenTap(load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE))
-        engine = SherpaTransducerEngine(spec, Path(), source, recognizer=taps[key], language=language)
-        engines[source] = WordDelays(engine, taps[key])
-    wall, cpu = time.perf_counter(), time.process_time()
-    results = run_streams([(engines[source], streams[source]) for source in chosen], feeds)
-    wall, cpu = time.perf_counter() - wall, time.process_time() - cpu
+        engine = speech.engine(source, spoken).result()
+        engines[source] = WordDelays(engine, taps[models.for_spoken(spoken)[0].key])
+    print(f"loaded in {time.perf_counter() - began:.0f} s", file=sys.stderr, flush=True)
+    plans = [StreamPlan(source, lambda source=source: RecordingStream(recording_device(source), recordings[source]),
+                        lambda source=source: engines[source]) for source in chosen]
+    ui: queue.Queue = queue.Queue()
+    session = Session(plans, ui, dict, echo_guard=None)
+    load, started, cpu = ProcessLoad(), time.perf_counter(), time.process_time()
+    load.start(time.perf_counter, started)
+    session.start()
+    time.sleep(args.minutes * 60)
+    wall, cpu = time.perf_counter() - started, time.process_time() - cpu
+    session.stop()
+    load.stop()
+    notices = [item for item in (ui.get() for _ in range(ui.qsize())) if isinstance(item, StreamNotice)]
     report = {"minutes": args.minutes, "threads": args.threads, "cpu_percent": round(cpu_percent(cpu, wall, os.cpu_count()), 1),
               "peak_memory_mb": round(peak_memory_bytes() / 2**20), "streams": {}}
-    for (source, spoken), (_, speed) in zip(chosen.items(), results):
+    for source, spoken in chosen.items():
         delays = engines[source].delays
         report["streams"][source] = {
-            "spoken": spoken, "real_time_factor": round(speed.real_time_factor, 3),
-            "max_lag_seconds": round(speed.max_lag_seconds, 2), "words": len(delays),
-            "within_target": round(share_within(delays, PARTIAL_TARGET), 3) if delays else None,
+            "spoken": spoken, "real_time_factor": round(engines[source].busy / engines[source].heard, 3),
+            "notices": [item.kind for item in notices if item.source == source and item.kind != LISTENING],
+            "slow_steps": [{"at": round(at - started, 1), "seconds": round(took, 2),
+                            "busiest": load.busiest_during(at - started, at - started + took)}
+                           for at, took in engines[source].slow],
+            "words": len(delays), "within_target": round(share_within(delays, PARTIAL_TARGET), 3) if delays else None,
             "delay_p90": round(float(np.percentile(delays, 90)), 2) if delays else None}
     return report
 
@@ -246,7 +281,7 @@ def accuracy_command(args) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Measure the model of many languages on this PC (issue #2).")
     parser.add_argument("--threads", type=int, default=DEFAULT_THREADS)
-    parser.add_argument("--models", type=Path, help="read the models from this folder instead of the data folder's")
+    parser.add_argument("--models", type=Path, help="for accuracy: read the models from this folder instead of the data folder's")
     commands = parser.add_subparsers(dest="command", required=True)
     load = commands.add_parser("load", help="both sources at the live pace")
     load.add_argument("--pc", default="ja", help="a language code, en_zh, detect or off")

@@ -52,12 +52,19 @@ class Cancelled(Exception):
     """The user stopped the download; what arrived is kept for the next try."""
 
 
-def problem(file: PinnedFile, path: Path) -> str | None:
-    """Why the file at path is not the pinned one, or None when it is."""
+def quick_problem(file: PinnedFile, path: Path) -> str | None:
+    """Why the file at path cannot be the pinned one, by its size alone; its bytes are not read."""
     if not path.is_file():
         return f"{file.name}: missing"
     if (size := path.stat().st_size) != file.size:
         return f"{file.name}: {size} bytes, expected {file.size}"
+    return None
+
+
+def problem(file: PinnedFile, path: Path) -> str | None:
+    """Why the file at path is not the pinned one, or None when it is."""
+    if quick := quick_problem(file, path):
+        return quick
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != file.sha256:
             return f"{file.name}: SHA-256 does not match its pin"

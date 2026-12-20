@@ -2,19 +2,19 @@
 
 import copy
 import queue
-import weakref
-from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication
 
 from realtime_subtitles.app import gui, main
-from realtime_subtitles.app.gui import SpeechModel, open_sinks
+from realtime_subtitles.app.gui import open_sinks
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.display_language import FOLLOW_WINDOWS
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import ENGLISH, SIMPLIFIED, TRADITIONAL
+from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import foreground as front
 from tests.app.test_controller import FakeHotkeys, shown_sources
@@ -68,64 +68,47 @@ def test_audio_saving_on_with_transcript_saving_off_opens_only_the_audio_file(se
     assert list(sinks) == ["audio"]
 
 
-def test_a_missing_speech_model_is_named_and_nothing_is_loaded(monkeypatch, tmp_path):
-    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
-    told = []
-    with pytest.raises(ModelNotReady, match="speech model") as raised:
-        SpeechModel().ready(told.append, 2, 1.2)
-    assert told == [] and isinstance(raised.value, FileNotFoundError)
-    assert raised.value.failing == {"encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"}
+class Speech:
+    """Stands in for the app's speech models: every model is on this PC; what a session asked for is noted."""
+
+    def __init__(self, gone=()):
+        self.gone, self.used = gone, []
+
+    def missing(self, spoken):
+        return ModelNotReady(models.for_spoken(spoken)[0], Path("models"), ["tokens.txt: missing"]) if spoken in self.gone else None
+
+    def use(self, threads, line_closing_silence):
+        self.used.append((threads, line_closing_silence))
+
+    def engine(self, source, spoken):
+        return None
 
 
-class Loaded:
-    """Stands in for EngineMaker: a loaded model, counted while it is alive."""
-
-    def __init__(self, key, num_threads, line_closing_silence):
-        self.num_threads, self.line_closing_silence = num_threads, line_closing_silence
-
-
-def test_the_model_loads_with_the_chosen_threads_and_again_only_when_they_change(monkeypatch):
-    # Settings Contract row 18: read when a session starts; the threads are fixed when the model loads.
-    alive, loads = weakref.WeakSet(), []
-    monkeypatch.setattr(gui.models, "check_files", lambda spec, folder: [])
-    monkeypatch.setattr(gui, "EngineMaker", lambda key, num_threads, silence: loads.append((num_threads, len(alive))) or
-                        alive.add(loaded := Loaded(key, num_threads, silence)) or loaded)
-    told, speech = [], SpeechModel()
-    first = speech.ready(told.append, 2, 1.2)
-    assert first.num_threads == 2 and speech.ready(told.append, 2, 1.2) is first  # the same threads keep the loaded model
-    del first
-    assert speech.ready(told.append, 1, 1.2).num_threads == 1
-    assert loads == [(2, 0), (1, 0)]  # the 2-thread model was let go before the 1-thread one loaded
-    assert len(told) == 2  # "loading" said for each load
+def test_a_start_without_the_speech_model_of_a_source_that_is_on_opens_nothing(settings, monkeypatch, tmp_path):
+    monkeypatch.setattr(gui, "LiveSession", lambda *args, **kwargs: pytest.fail("a session was made"))
+    settings["languages"].update(pc_audio="ja", microphone="ko")
+    new_session = gui.session_maker(queue.Queue(), Speech(gone={"ko"}), tmp_path, None)
+    with pytest.raises(ModelNotReady) as raised:
+        new_session(settings, lambda text: None)
+    assert raised.value.spec.key == models.for_spoken("ko")[0].key and raised.value.failing == {"tokens.txt"}
 
 
-def test_the_model_loads_with_the_line_closing_silence_asked_and_again_only_when_it_changes(monkeypatch):
-    # Settings Contract row 19: the app sets the silence itself, so a library update cannot change it (RE4).
-    loads = []
-    monkeypatch.setattr(gui.models, "check_files", lambda spec, folder: [])
-    monkeypatch.setattr(gui, "EngineMaker", lambda key, num_threads, silence: loads.append(silence) or
-                        Loaded(key, num_threads, silence))
-    speech = SpeechModel()
-    first = speech.ready(lambda text: None, 2, 1.2)
-    assert first.line_closing_silence == 1.2 and speech.ready(lambda text: None, 2, 1.2) is first
-    assert speech.ready(lambda text: None, 2, 0.9).line_closing_silence == 0.9
-    assert loads == [1.2, 0.9]
+def test_a_source_that_is_off_needs_no_speech_model_to_start(settings, monkeypatch, tmp_path):
+    monkeypatch.setattr(gui, "LiveSession", lambda *args, **kwargs: "a session")
+    monkeypatch.setattr(gui, "provider_for", lambda translator: (object(), ""))
+    settings["languages"]["microphone"], settings["sources"]["microphone"] = "ko", False
+    assert gui.session_maker(queue.Queue(), Speech(gone={"ko"}), tmp_path, None)(settings, lambda text: None) == "a session"
 
 
 def test_a_session_loads_the_model_with_the_threads_and_line_closing_silence_in_its_settings(settings, monkeypatch,
                                                                                               tmp_path):
     monkeypatch.setattr(gui, "LiveSession", lambda *args, **kwargs: None)
     monkeypatch.setattr(gui, "provider_for", lambda translator: (None, "No key."))
-    asked = []
-
-    class Ready:
-        def ready(self, tell, threads, line_closing_silence):
-            asked.append((threads, line_closing_silence))
-
+    speech = Speech()
     assert settings["recognition"]["line_closing_silence"] == 1.2  # Settings Contract row 19 (Josh, 2026-12-13)
     settings["recognition"]["threads"] = 1
-    gui.session_maker(queue.Queue(), Ready(), tmp_path, None)(settings, lambda text: None)
-    assert asked == [(1, 1.2)]
+    gui.session_maker(queue.Queue(), speech, tmp_path, None)(settings, lambda text: None)
+    assert speech.used == [(1, 1.2)]
 
 
 def test_every_session_counts_into_the_one_usage_counter_the_app_made(settings, monkeypatch, tmp_path):
@@ -134,12 +117,8 @@ def test_every_session_counts_into_the_one_usage_counter_the_app_made(settings, 
     monkeypatch.setattr(gui, "LiveSession", lambda *args, **kwargs: given.append(kwargs["usage"]))
     monkeypatch.setattr(gui, "provider_for", lambda translator: (object(), ""))
 
-    class Ready:
-        def ready(self, tell, threads, line_closing_silence):
-            return None
-
     usage = object()
-    new_session = gui.session_maker(queue.Queue(), Ready(), tmp_path, usage)
+    new_session = gui.session_maker(queue.Queue(), Speech(), tmp_path, usage)
     new_session(settings, lambda text: None)
     new_session(settings, lambda text: None)
     assert given == [usage, usage]
@@ -189,15 +168,6 @@ def test_a_lookup_remembers_the_program_in_front_and_opens_its_popup_by_the_poin
                            ("show", TRANSLATED)]
     link.give_back()
     assert given == [4242]
-
-
-def test_the_loaded_model_closes_lines_after_the_silence_the_app_asks_for():
-    # A value other than sherpa-onnx's own 1.2 s shows the app's number is the one in force.
-    spec = gui.models.load_model_spec()
-    if gui.models.check_files(spec, gui.models.model_dir(spec)):
-        pytest.skip("the chosen model is not in the data folder")
-    engines = SpeechModel().ready(lambda text: None, 1, 0.9)
-    assert round(engines.recognizer.config.endpoint_config.rule2.min_trailing_silence, 3) == 0.9
 
 
 def test_the_program_with_no_command_opens_the_app(monkeypatch):
@@ -261,7 +231,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
         settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys())))
     monkeypatch.setattr(hotkeys, "HotkeyHost", FakeHotkeys)
     monkeypatch.setattr(gui, "start_interface_language", lambda app, settings: None)
-    monkeypatch.setattr(gui, "plan_download", lambda: SimpleNamespace(needed=False))
+    monkeypatch.setattr(gui.SpeechModels, "missing", lambda self, spoken: None)
     try:
         assert gui.run_app([]) == 0
         qapp.processEvents()
@@ -276,14 +246,10 @@ def test_a_session_s_translator_is_the_chosen_provider_with_its_model_region_and
     monkeypatch.setattr(translate, "chosen_provider", lambda *choice: asked.append(choice) or (None, "No key."))
     monkeypatch.setattr(gui, "LiveSession", lambda *args, **kwargs: None)
 
-    class Ready:
-        def ready(self, tell, threads, line_closing_silence):
-            return None
-
     settings["translator"].update(provider="custom", models={"custom": "local-model", "openai": "another-model"},
                                   base_url="http://localhost:11434/v1", region="")
     told = []
-    gui.session_maker(queue.Queue(), Ready(), tmp_path, None)(settings, told.append)
+    gui.session_maker(queue.Queue(), Speech(), tmp_path, None)(settings, told.append)
     assert asked == [("custom", "local-model", "", "http://localhost:11434/v1")]
     assert told == ["No key. Original subtitles continue without translation."]
 

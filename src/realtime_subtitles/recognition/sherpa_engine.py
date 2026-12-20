@@ -13,7 +13,7 @@ import numpy as np
 import sherpa_onnx
 
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
-from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, RecognitionEvent, SentenceTracker
+from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, Pieces, RecognitionEvent, SentenceTracker, pieces_of
 from realtime_subtitles.recognition.models import ModelSpec, load_model_spec, model_dir
 
 # Silence fed after the last chunk so the model decodes the stream's tail:
@@ -80,6 +80,7 @@ class SherpaTransducerEngine:
     def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None,
                  language: str = ""):
         self.recognizer = recognizer or load_transducer(spec, folder, num_threads)
+        self.pieces = Pieces(spec.chunk_seconds, spec.lead_seconds)
         self._language = language
         self._stream = self._fresh_stream()
         self._tracker = SentenceTracker(source, spec.language_guess, spoken=language)
@@ -200,6 +201,7 @@ class PunctuatedEngine:
     def __init__(self, inner: Engine, spec: ModelSpec, folder: Path, punctuation=None):
         """punctuation: a model already loaded, for one thread at a time; loaded here if None."""
         self.punctuation = punctuation or load_punctuation(spec, folder)
+        self.pieces = pieces_of(inner)
         self._inner = inner
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
@@ -265,8 +267,9 @@ class EngineMaker:
         self.recognizer = load_transducer(self._spec, self._folder, num_threads, line_closing_silence)
         self._punctuation: dict[str, object] = {}
 
-    def __call__(self, source: str) -> Engine:
-        engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer)
+    def __call__(self, source: str, language: str = "") -> Engine:
+        """language: what the source is told is spoken, for a model that takes one (models.for_spoken)."""
+        engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer, language)
         if not self._spec.punctuation:
             return engine
         spec = load_model_spec(self._spec.punctuation)

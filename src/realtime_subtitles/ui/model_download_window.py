@@ -1,13 +1,15 @@
-"""The first-run window (packaging-and-release.md PK3, RE5): the speech model, downloaded once.
+"""The download window (packaging-and-release.md PK3, RE5): a speech model, downloaded once.
 
-It opens when the app starts without its speech model, and when a Start
-finds a file of it missing or wrong. It names the model, its size, where it
+It opens when the app starts without a speech model it needs, when a Start
+finds a file of one missing or wrong, and when the user picks a spoken
+language whose model is not on this PC (issue #2). It names the model, its size, where it
 comes from and where it goes, and fetches nothing until the user clicks
 Download. While it downloads, a bar fills and Cancel stops it; what arrived
 is kept, and the next Download continues from there. A dropped connection is
 tried again by itself first (app/model_download.py). A file that fails its
 SHA-256 check is deleted and named, with Retry. Closing the window stops a
-download as Cancel does. The download runs on its own thread; the window
+download as Cancel does, and, with the model not in place, means Not now. The
+download runs on its own thread; the window
 hears its progress through queued signals.
 """
 
@@ -19,9 +21,11 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton
 
 from realtime_subtitles.app import model_download
-from realtime_subtitles.app.model_download import ATTEMPTS, DownloadPlan, megabytes, no_room, plan_download
+from realtime_subtitles.app.model_download import ATTEMPTS, DownloadPlan, ModelNotReady, megabytes, no_room, plan_download
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.recognition import models
+from realtime_subtitles.recognition.models import ModelSpec
 from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
@@ -34,6 +38,7 @@ def start_thread(work) -> None:
 
 class ModelDownloadWindow(Page):
     ready = Signal()  # every file downloaded and matching its pin
+    declined = Signal()  # closed with the model not in place: not now
     _progressed = Signal(int, int)  # from the download thread
     _unpacking = Signal()  # from the download thread: an archive has arrived and is being taken apart
     _finished = Signal(object)  # from the download thread: the problems left, or None when stopped
@@ -46,12 +51,16 @@ class ModelDownloadWindow(Page):
         self.setStyleSheet(style_sheet())
         self._planner, self._opener, self._runner, self._pause = planner, opener, runner, pause
         self._plan: DownloadPlan | None = None
-        self._failing: set[str] = set()  # files a Start found wrong, though their size is right
+        self._spec: ModelSpec | None = None  # the model asked for
+        self._failing: set[str] = set()  # files a full check found wrong, though their size is right
+        self._running = False  # a session runs: no Start is needed
         self._working, self._complete, self._stop = False, False, threading.Event()
         self.group(t("Speech model"))
         self.full_row(HelpText(t("Subtitles are recognized on this PC, so what you hear and say never leaves it. That "
                                  "needs a speech model, downloaded once. Nothing is downloaded until you click "
                                  "Download.")))
+        self.purpose = HelpText()
+        self.full_row(self.purpose)
         self.model, self.size, self.source, self.folder = QLabel(), QLabel(), QLabel(), QLabel()
         for label in (self.source, self.folder):
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)  # to copy the folder
@@ -75,10 +84,17 @@ class ModelDownloadWindow(Page):
         self._unpacking.connect(self._show_unpacking)
         self._finished.connect(self._show_result)
 
-    def open(self, failing=()) -> None:
-        """Shown with the model as it is now; while it downloads, only brought forward."""
+    def ask(self, needed: ModelNotReady) -> None:
+        """A speech model is needed and not usable: offer to download it."""
+        self.open(needed.failing, needed.spec)
+
+    def set_running(self, running: bool) -> None:
+        self._running = running
+
+    def open(self, failing=(), spec: ModelSpec | None = None) -> None:
+        """Shown with the model as it is now (None: the default one); while one downloads, only brought forward."""
         if not self._working:
-            self._failing = set(failing)
+            self._failing, self._spec = set(failing), spec or models.load_model_spec()
             self._replan()
         self.show()
         self.raise_()
@@ -87,9 +103,13 @@ class ModelDownloadWindow(Page):
     def closeEvent(self, event) -> None:
         self._stop.set()  # closing stops a download, as Cancel does; what arrived is kept
         super().closeEvent(event)
+        if not self._complete:
+            self.declined.emit()
 
     def _replan(self) -> None:
-        plan = self._plan = self._planner(failing=self._failing)
+        plan = self._plan = self._planner(self._spec, failing=self._failing)
+        self.purpose.say(t("This one recognizes other languages than English and Chinese, and finds out which one is "
+                           "spoken.") if self._spec.languages else "")
         self.model.setText(plan.name)
         self.source.setText(plan.source)
         self.folder.setText(str(plan.folder))
@@ -100,7 +120,8 @@ class ModelDownloadWindow(Page):
         self._complete = not plan.needed
         if self._complete:
             self.size.setText(t("Already downloaded"))
-            self._say(self._with_old(t("The speech model is in place: press Start to begin.")), [], t("Close"))
+            self._say(self._with_old(t("The speech model is in place.") if self._running else
+                                     t("The speech model is in place: press Start to begin.")), [], t("Close"))
         else:
             self.size.setText(megabytes(plan.bytes_left))
             self._say("", [] if plan.room else [no_room(plan)], t("Download") if plan.room else t("Retry"))
@@ -184,5 +205,6 @@ class ModelDownloadWindow(Page):
         self._complete = True
         self.bar.setValue(STEPS)
         self.not_now.setHidden(True)
-        self._say(self._with_old(t("The speech model is downloaded and checked: press Start to begin.")), [], t("Close"))
+        self._say(self._with_old(t("The speech model is downloaded and checked.") if self._running else
+                                 t("The speech model is downloaded and checked: press Start to begin.")), [], t("Close"))
         self.ready.emit()

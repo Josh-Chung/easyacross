@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.output.ordering import SpokenOrder
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings, is_echo
-from realtime_subtitles.pipeline.stream_worker import STOPPED, StreamNotice
+from realtime_subtitles.pipeline.stream_worker import LOADING, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 
 PENDING = "pending"  # shown; its translation line shows "..." (TR8)
@@ -87,7 +87,7 @@ class Coordinator:
         """One item from the streams or the translator."""
         if isinstance(item, StreamNotice):
             self._ui.put(item)
-            if item.kind == STOPPED:  # its open sentence will never close
+            if item.kind in (STOPPED, LOADING):  # its open sentence, if it still had one, will never close
                 self._order.sentence_closed(item.source)
                 if item.source == PC_AUDIO:
                     self._pc_open = ""

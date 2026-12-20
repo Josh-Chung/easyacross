@@ -14,6 +14,7 @@ from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.output.save_folder import SAVING_MOVED, SavingNotice
 from realtime_subtitles.pipeline.stream_worker import LISTENING, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
+from realtime_subtitles.recognition.models import load_model_spec
 from realtime_subtitles.translation.translator import PAUSED, TranslationNotice
 from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.hotkeys import WM_HOTKEY, HotkeyHost
@@ -51,6 +52,9 @@ class FakeLive:
 
     def set_one_sentence(self, on):
         self._log("set_one_sentence", on)
+
+    def set_language(self, key, value):
+        self._log("set_language", key, value)
 
     def set_provider(self, provider):
         self._log("set_provider", provider.name)
@@ -166,10 +170,10 @@ def test_a_session_that_cannot_start_is_reported_and_the_app_is_stopped_again(ap
 def test_a_start_without_a_usable_speech_model_asks_for_the_download_window_with_the_files_to_fetch(app, qapp, tmp_path):
     asked = []
     app.model_needed.connect(asked.append)
-    app.sessions.fail_with = ModelNotReady(tmp_path, ["joiner.bin: SHA-256 does not match its pin", "tokens.txt: missing"])
+    app.sessions.fail_with = ModelNotReady(load_model_spec(), tmp_path, ["joiner.bin: SHA-256 does not match its pin", "tokens.txt: missing"])
     app.start()
     settle(app, qapp)
-    assert asked == [{"joiner.bin", "tokens.txt"}] and not app.running
+    assert [needed.failing for needed in asked] == [{"joiner.bin", "tokens.txt"}] and not app.running
 
 
 def test_a_source_switched_off_mid_session_lets_go_at_once_and_is_remembered(app, qapp):

@@ -39,7 +39,7 @@ class StreamPlan:
 
     source: str
     open_device: Callable  # () -> an open CaptureStream; raises DeviceMissing or OSError
-    make_engine: Callable  # () -> Engine, with its own decoding state
+    make_engine: Callable  # () -> an Engine with its own decoding state, or a Future of one while its model loads
     input_channel: str = INPUT_1
 
 
@@ -121,7 +121,7 @@ class Session:
         self._thread = threading.Thread(target=self._serve, args=(coordinator,), name="coordinator", daemon=True)
         self._thread.start()
         self._workers = {plan.source: self._worker(plan) for plan in self._plans}
-        self._session_start = time.monotonic()  # after the engines exist, so every clock begins at zero together
+        self._session_start = time.monotonic()  # every clock begins at zero together
         if self._audio is not None:
             self._audio.start(self._session_start)
         for worker in self._workers.values():
@@ -154,6 +154,13 @@ class Session:
         worker.stop()  # its open sentence becomes a final
         self._inbox.put(SentenceClosed(source))  # and if that final was empty, nothing waits for it
         self._ui.put(SourceSwitched(source, False))
+
+    def change_engine(self, source: str, engine) -> None:
+        """Another engine, there now or a Future of one, for a source that is listening: it was told another spoken
+        language. Its open sentence closes as a line; the other source does not notice (issue #2, PRD F6)."""
+        worker = self._workers.get(source)
+        if worker is not None:
+            worker.change_engine(engine)
 
     def set_one_sentence(self, on: bool) -> None:
         """The user's switch: each stream applies it at the end of its line in progress; a source joining later follows it."""

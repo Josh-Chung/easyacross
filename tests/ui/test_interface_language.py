@@ -11,7 +11,6 @@ import json
 import re
 import tomllib
 from datetime import date
-from functools import partial
 
 import pytest
 from PySide6.QtCore import QObject, Signal
@@ -323,10 +322,11 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
 
 
 def test_the_model_download_window_shows_no_english(qapp, chinese, tmp_path):
-    def window(free=lambda folder: 10**9, server=None):
-        made = ModelDownloadWindow(planner=partial(plan_download, tiny_spec(), tmp_path, free=free),
+    def window(free=lambda folder: 10**9, server=None, running=False):
+        made = ModelDownloadWindow(planner=lambda spec, failing=(): plan_download(tiny_spec(), tmp_path, failing, free),
                                    opener=server or FakeServer(), runner=lambda work: work(), pause=lambda seconds: None)
-        made.open()
+        made.set_running(running)
+        made.ask(ModelNotReady(models.for_spoken("ja")[0], tmp_path, []))  # it says what this model is for
         return made
     names = lambda made: [made.model, made.source, made.folder]  # the model's own name, its address, a path
     texts, opened = [], []
@@ -354,7 +354,7 @@ def test_the_model_download_window_shows_no_english(qapp, chinese, tmp_path):
 def test_the_app_s_notices_show_no_english(qapp, chinese, app, tmp_path):
     host = HotkeyHost()
     texts = [Translator._paused_notice(date(2027, 1, 1)).message,
-             str(ModelNotReady(tmp_path, ["joiner.bin: missing"])),
+             str(ModelNotReady(models.load_model_spec(), tmp_path, ["joiner.bin: missing"])),
              host.register("start_stop_session", "Nonsense+Q"),  # not a combination: refused before Windows is asked
              build_provider("custom", "made-up-key", "own-model", "https://example.invalid/v1").label]
     host.deleteLater()

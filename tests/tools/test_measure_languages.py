@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from measure_languages import (WINDOW_SECONDS, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
-from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, Pieces, RecognitionEvent
 
 RATE = 16000
 
@@ -101,6 +101,24 @@ def test_a_word_s_delay_runs_from_when_it_was_spoken_to_when_the_window_shows_it
     clock.now = 102.0
     delays.accept(chunk)
     assert delays.delays[1:] == pytest.approx([102.1 - (98 + 1.7) + WINDOW_SECONDS])  # the new word only
+
+
+def test_a_step_longer_than_its_piece_is_kept_with_when_it_began():
+    """One such step is how a stream begins to fall behind: what the PC was doing then is looked up."""
+    clock, took = Clock(), iter([0.1, 0.9, 0.2])
+
+    class Engine:
+        pieces = Pieces(0.56, 0.11)
+
+        def accept(self, samples):
+            clock.now += next(took)
+            return []
+
+    delays = WordDelays(Engine(), SimpleNamespace(take=lambda: None), clock)
+    for _ in range(3):
+        delays.accept(np.zeros(8960, np.float32))
+    assert delays.slow == [(pytest.approx(100.1), pytest.approx(0.9))]
+    assert (delays.heard, delays.busy) == (pytest.approx(1.68), pytest.approx(1.2))
 
 
 def test_the_share_within_a_target_is_of_all_the_delays():

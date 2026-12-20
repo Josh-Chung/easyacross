@@ -288,3 +288,14 @@ def test_a_worker_survives_an_unexpected_error(make_translator, log_lines):
     translator.translate(line(2, "second"), inbox.put)
     assert replies_from(inbox, 1) == {2: "<zh-Hans> second"}  # the only worker is still alive
     assert any("not_translated" in l and "ZeroDivisionError" in l for l in log_lines())
+
+
+def test_the_languages_lines_go_into_can_change_while_it_works(make_translator):
+    """Issue #2, PRD F7: from the next line on."""
+    provider = StubProvider()
+    translator, answers = make_translator(provider), queue.Queue()
+    translator.translate(line(1, "hello there"), answers.put)
+    assert answers.get(timeout=2).text == "<zh-Hans> hello there"
+    translator.set_targets(Targets("fr", "en"))
+    translator.translate(line(2, "good morning"), answers.put)
+    assert answers.get(timeout=2).text == "<fr> good morning"
