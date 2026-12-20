@@ -7,7 +7,9 @@ link here.
 
 **Status: done (2026-12-10).** The gate run passed. RE4's decision rule
 picked X-ASR-zh-en, the default, and Josh approved it, with one loaded model
-shared by both streams.
+shared by both streams. A second test, for
+[more languages](#more-languages-issue-2-measured-2026-12-20), is measured
+and waits for Josh's decision.
 
 ## The PC
 
@@ -205,6 +207,85 @@ differ from the table above; the PC audio gave 45 lines instead of 15.
 - Josh chose 0.6: it drops every echo here and keeps a clear gap above
   Josh's lines. The window (5 s) and the short-line rule (4 units) are
   unchanged (Settings Contract row 9).
+
+## More languages (issue #2, measured 2026-12-20)
+
+**Status: measured; waiting for Josh's decision on the models.** The plan is in
+[more-languages-prd.md](more-languages-prd.md), "The PC test". Two
+candidates, meant to run side by side:
+
+| Key | For | How it decodes | License |
+|---|---|---|---|
+| `x-asr-zh-en-480ms-int8` ("small X-ASR") | English and Chinese, in place of the default's float32 files | Streaming, 480 ms chunks | Apache-2.0 |
+| `nemotron-3.5-asr-streaming-0.6b-560ms` ("new model") | 15 languages, one chosen or detected | Streaming, 560 ms chunks | OpenMDW-1.1 |
+
+### Load: 10 minutes at the live pace, 2 threads, mains power
+
+| PC audio | Microphone | RTF | Worst lag | CPU % | Peak memory | Words on screen within 1.2 s |
+|---|---|---|---|---|---|---|
+| Small X-ASR | Small X-ASR | 0.124 / 0.122 | 0.11 s | 10 | 501 MB | not measured in this run |
+| New model (Japanese) | New model (Korean) | 0.419 / 0.408 | 0.62 s | 28 | 904 MB | 99.7% / 99.8% |
+| New model (Japanese) | Small X-ASR | 0.392 / 0.123 | 0.49 s | 23 | 1,104 MB | 100% / 100% |
+| *Limit* | | *0.5* | | *50* | *1,536 MB* | *90%* |
+
+All three pass. These are the models alone, without the window and the
+translator; the whole app is measured again when it is built. The new model
+was read from the internal drive, where it loads in 4 s; from the data
+folder's slow USB drive it took 136 s. Loading is not part of the runs.
+
+### Accuracy
+
+English and Chinese, same recordings as the gate run (1,684 tokens):
+
+| Model | Errors | Public slice | Josh's speech |
+|---|---|---|---|
+| `x-asr-zh-en-480ms` (default) | 169 (10.0%) | 107 | 62 |
+| `x-asr-zh-en-480ms-int8` | 162 (9.6%) | 106 | 56 |
+
+The new model on the first 40 sentences of FLEURS' test split per language
+(Japanese and Korean count per character, French and English per word; first
+words: the first 4 characters or 2 words after a pause):
+
+| Language | Errors, chosen | Errors, detected | First words, chosen | Sentences with an end mark |
+|---|---|---|---|---|
+| Japanese | **16.3%** | 17.0% | **75%** (120 of 160) | 32 of 40 |
+| Korean | 10.0% | 10.9% | 89% (142 of 160) | 40 of 40 |
+| French | 13.3% | 13.3% | 81% (65 of 80) | 17 of 40 |
+| English | 12.9% | 13.5% | 80% (64 of 80) | 36 of 40 |
+| *Target (Japanese, Korean, French)* | *15%* | | *80%* | |
+
+- **Japanese misses both targets as scored.** Part of it is spelling: the
+  model writes numbers as words (七十八 for 78). With numbers written alike
+  on both sides, Japanese has 12.5% errors, inside its target, and 78% of
+  first words, still under 80%. (A one-time script did this; the tool
+  instead gives each score again without the sentences that hold digits.)
+- **What is left in Japanese** is mostly a word of the same or a close sound
+  written with other characters (地殻 "crust" as 近く "near").
+- **French often ends without a full stop.** Such a line still closes after
+  the 1.2 s pause; within unbroken speech, one line can hold two sentences.
+
+### What was tried
+
+| Change | Result | Kept |
+|---|---|---|
+| First step 110 ms longer, the extra sound the new model waits for (`lead_seconds`) | Words on screen within 1.2 s: 58% before, 100% after (runs of under a minute) | Yes |
+| The second source starts half a step later, so two sources on the new model do not work at the same moment | RTF 0.49-0.61 before, 0.34-0.36 after (30 s runs, twice each). So far in the measuring tool only; the app must do the same | Yes |
+| Quiet noise instead of pure silence between sentences | Japanese, 10 sentences: first words 26 of 40, against 27; errors 22.2%, against 10.6% | No |
+| The model's memory kept across a pause | Japanese, 10 sentences: 26 of 40, against 27 | No |
+| A fresh start with the last second before the speech | 40 sentences: Japanese first words 124 of 160, against 120, but more errors in Japanese, Korean and French (by 0.7, 1.4 and 1.3 points) | No |
+| A stronger push to write (`blank_penalty` 3 instead of 2) | End marks in French 37 of 40, against 17, but more errors in all four languages (by 1.0 to 2.8 points), French at 16.1% | No |
+
+At both settings the new model wrote nothing in 20 s each of silence, three
+levels of noise, and tones.
+
+### Commands
+
+```sh
+python -m realtime_subtitles.pctest --one x-asr-zh-en-480ms-int8 --shared --minutes 10 --own-speech <voice.wav> --own-reference <reading-script.md> --pc-audio <pc_audio.wav> --json <result.json>
+python tools/measure_languages.py load --pc ja --mic ko --minutes 10
+python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
+python tools/measure_languages.py accuracy ja ko fr en --clips 40 [--detect]
+```
 
 ## Earlier runs (superseded by the gate run)
 
