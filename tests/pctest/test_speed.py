@@ -91,3 +91,60 @@ def test_cpu_load_is_a_share_of_the_whole_machine():
 def test_peak_memory_counts_memory_really_in_use():
     block = np.ones(64 * 2**20, dtype=np.uint8)  # written to, so really in memory
     assert speed.peak_memory_bytes() >= block.nbytes
+
+
+def test_streams_of_two_models_are_each_fed_in_their_own_chunks():
+    """Issue #2: one source on each model, 480 and 560 ms at a time."""
+    sizes = {}
+
+    class Sizes:
+        def __init__(self, name):
+            self.name = name
+
+        def accept(self, samples):
+            sizes.setdefault(self.name, set()).add(len(samples))
+            return []
+
+        def finish(self):
+            return []
+
+    audio = np.zeros(7680 * 8960 // 1280, np.float32)  # a whole number of both
+    speed.run_streams([(Sizes("small"), audio), (Sizes("many"), audio)], [speed.Feed(0.48), speed.Feed(0.56)], paced=False)
+    assert sizes == {"small": {7680}, "many": {8960}}
+
+
+def test_a_stream_can_start_later_than_the_other_so_the_two_do_not_work_at_the_same_moment():
+    """Both sources on the new model at once took 0.50-0.60 s a second of audio each; half a piece apart, 0.35 (2026-12-20)."""
+    began = {}
+
+    class First:
+        def __init__(self, name):
+            self.name = name
+
+        def accept(self, samples):
+            began.setdefault(self.name, time.perf_counter())
+            return []
+
+        def finish(self):
+            return []
+
+    audio = np.zeros(1600, np.float32)
+    speed.run_streams([(First("pc"), audio), (First("mic"), audio)], [speed.Feed(0.1), speed.Feed(0.1, start_after=0.2)])
+    assert began["mic"] - began["pc"] == pytest.approx(0.2, abs=0.08)
+
+
+def test_a_model_with_a_lead_gets_a_longer_first_step_and_then_its_own_pieces():
+    """The new model starts a piece once it has 110 ms more: the longer first step lets each later one finish a piece."""
+    steps = []
+
+    class Steps:
+        def accept(self, samples):
+            steps.append(len(samples))
+            return []
+
+        def finish(self):
+            return []
+
+    clock = FakeClock()
+    speed.run_stream(Steps(), np.zeros(8960 * 3 + 1760, np.float32), 0.56, clock=clock, sleep=clock.sleep, lead_seconds=0.11)
+    assert steps == [10720, 8960, 8960] and clock.now == pytest.approx(1.79)

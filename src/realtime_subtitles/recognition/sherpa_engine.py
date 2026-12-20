@@ -1,6 +1,6 @@
 """sherpa-onnx recognizers behind the engine interface (RE1, RE2, RE3).
 
-A streaming transducer (X-ASR, the bilingual Zipformer) gives partials and
+A streaming transducer (X-ASR, the bilingual Zipformer, Nemotron) gives partials and
 finals; SenseVoice reads one phrase at a time, cut by Silero VAD, and gives
 finals only. create_engine builds whichever the model list names.
 """
@@ -25,6 +25,7 @@ DEFAULT_THREADS = 2
 # 20 s phrase limit.
 VAD_BUFFER_SECONDS = 30
 LANGUAGE_TAG = re.compile(r"<\|(zh|en)\|>")
+DETECT = "auto"  # the language a model of many languages is told when it should find it itself (issue #2)
 
 
 def load_transducer(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS,
@@ -49,6 +50,7 @@ def load_transducer(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_TH
         feature_dim=spec.feature_dim,
         decoding_method="greedy_search",
         model_type=spec.model_type,
+        blank_penalty=spec.blank_penalty,
         enable_endpoint_detection=True,
         **rules,
     )
@@ -66,20 +68,38 @@ class SherpaTransducerEngine:
     paused), a reset state lost the first 2-3 s of speech that followed
     (measured 2026-12-12). The fresh state is given the latest chunk again,
     where speech may begin unheard; it was silence to the old state, so no
-    word repeats. Times stay on the stream's own clock.
+    word repeats. Times stay on the stream's own clock. A model that wants a
+    lead (ModelSpec.lead_seconds) is given that much more before the chunk, so
+    it goes on finishing a piece at each step.
+
+    A model of many languages is told the spoken language, or DETECT to find
+    it; its events carry the language it was told, never one it detected,
+    which sherpa-onnx does not pass on.
     """
 
-    def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None):
+    def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None,
+                 language: str = ""):
         self.recognizer = recognizer or load_transducer(spec, folder, num_threads)
-        self._stream = self.recognizer.create_stream()
-        self._tracker = SentenceTracker(source, spec.language_guess)
+        self._language = language
+        self._stream = self._fresh_stream()
+        self._tracker = SentenceTracker(source, spec.language_guess if language in ("", DETECT) else language)
+        self._lead = round(spec.lead_seconds * RECOGNIZER_RATE)
+        self._before = np.zeros(0, np.float32)  # the lead's worth of audio before the latest chunk
         self._fed = 0  # samples accepted before the latest chunk
         self._clock = 0.0  # where the current decoding state's time 0 falls on the stream's clock, in seconds
+
+    def _fresh_stream(self):
+        stream = self.recognizer.create_stream()
+        if self._language:
+            stream.set_option("language", self._language)
+        return stream
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         self._stream.accept_waveform(RECOGNIZER_RATE, samples)
         events = self._decode(samples)
         self._fed += samples.size
+        if self._lead:
+            self._before = np.concatenate([self._before, samples])[-self._lead :]
         return events
 
     def finish(self) -> list[RecognitionEvent]:
@@ -100,9 +120,9 @@ class SherpaTransducerEngine:
         text = result.text.strip()
         events = self._tracker.update(text, start + times[0], start + times[-1], at_endpoint)
         if at_endpoint and not text and latest is not None:
-            self._stream = self.recognizer.create_stream()  # nothing heard: start afresh (see the class note)
-            self._stream.accept_waveform(RECOGNIZER_RATE, latest)
-            self._clock = self._fed / RECOGNIZER_RATE
+            self._stream = self._fresh_stream()  # nothing heard: start afresh (see the class note)
+            self._stream.accept_waveform(RECOGNIZER_RATE, np.concatenate([self._before, latest]))
+            self._clock = (self._fed - self._before.size) / RECOGNIZER_RATE
         elif at_endpoint:
             self.recognizer.reset(self._stream)
         return events

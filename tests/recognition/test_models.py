@@ -36,6 +36,22 @@ def test_candidates_name_the_helper_models_they_need():
     assert models.load_model_spec("ct-transformer-punct-zh-en-int8").kind == "punctuation"
 
 
+def test_the_two_models_for_more_languages_are_listed_with_what_each_needs():
+    """Issue #2: the small X-ASR and the model of many languages, the default unchanged until Josh decides (RE4)."""
+    small = models.load_model_spec("x-asr-zh-en-480ms-int8")
+    many = models.load_model_spec("nemotron-3.5-asr-streaming-0.6b-560ms")
+    assert (small.kind, small.license, small.chunk_seconds, small.blank_penalty) == ("transducer", "Apache-2.0", 0.48, 0.0)
+    assert (many.kind, many.license, many.chunk_seconds, many.blank_penalty) == ("transducer", "OpenMDW-1.1", 0.56, 2.0)
+    assert small.languages == () and len(many.languages) == 15
+    assert (small.lead_seconds, many.lead_seconds) == (0.0, 0.11)
+    assert {"en", "ja", "ko", "fr"} < set(many.languages) and "zh" not in many.languages  # Chinese stays with X-ASR
+
+
+def test_the_other_models_keep_their_480_ms_chunks_and_no_blank_penalty():
+    spec = models.load_model_spec()
+    assert (spec.chunk_seconds, spec.blank_penalty, spec.languages) == (0.48, 0.0, ())
+
+
 def test_an_unknown_model_is_refused_by_name():
     with pytest.raises(KeyError, match="no-such-model"):
         models.load_model_spec("no-such-model")

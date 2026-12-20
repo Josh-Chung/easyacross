@@ -1,0 +1,280 @@
+"""Measures the model of many languages on this PC (issue #2, docs/more-languages-prd.md, "The PC test").
+
+load: both sources at the live pace, each with its own spoken language, one
+loaded copy of each model, as the app will run them; two sources on one
+model start half a piece apart, so they do not compete. It reports each
+source's real-time factor and lag, how long after being spoken each word
+shows (phase-2-execution.md Step 3: 90% within 1.2 s), the process's CPU
+share and its peak memory.
+
+accuracy: one language at a time, as fast as the PC can, the sentences
+joined with a pause before each. It reports the error rate, how many of each
+sentence's first words are right -- the first 4 characters in Japanese,
+Korean and Chinese, the first 2 words otherwise: after a pause they are the
+model's weak spot -- and how many sentences end with an end mark, which one
+sentence per line needs. Each is given for every sentence and again without
+those whose reference holds digits: the model writes numbers as words (七十八
+for 78), which counts as errors though it heard them right.
+
+The sentences are the start of FLEURS' test split (Google, CC BY 4.0), one
+recording of each, in the data folder's test-sets/fleurs/LANGUAGE/ with the
+set's own test.tsv; English and Chinese together play the public slice of
+the PC test. Only numbers are printed, unless --show asks for the sentences.
+
+Run from the repository root, with the app closed and the PC plugged in:
+    .venv/Scripts/python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
+    .venv/Scripts/python tools/measure_languages.py accuracy ja ko fr
+"""
+
+import argparse
+import csv
+import json
+import os
+import struct
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from spoken_times import TokenTap
+
+from realtime_subtitles.audio.convert import RECOGNIZER_RATE
+from realtime_subtitles.infra.paths import data_root
+from realtime_subtitles.pctest.scoring import Score, first_units_right, score, tokens
+from realtime_subtitles.pctest.speed import Feed, cpu_percent, peak_memory_bytes, run_stream, run_streams
+from realtime_subtitles.pctest.test_set import SLICE_WAV, read_wav_16k, slice_dir
+from realtime_subtitles.recognition import models
+from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, DETECT, SherpaTransducerEngine, load_transducer
+
+EN_ZH, MANY = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
+FOLDERS = {"ar": "ar_eg", "de": "de_de", "en": "en_us", "es": "es_419", "fr": "fr_fr", "hi": "hi_in", "it": "it_it",
+           "ja": "ja_jp", "ko": "ko_kr", "nl": "nl_nl", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "uk": "uk_ua",
+           "vi": "vi_vn", "zh": "cmn_hans_cn"}  # FLEURS' own folder names
+BY_CHARACTER = ("ja", "ko", "zh")
+PAUSE_SECONDS = 2.5  # longer than the silence that closes a line
+LINE_CLOSING_SILENCE = 1.2  # Settings Contract row 19
+WINDOW_SECONDS = 0.04  # the window reads its queue this often: the worst case for the screen
+PARTIAL_TARGET = 1.2  # Step 3: 90% of words on screen within this
+END_MARKS = "。.？?！!।؟…"
+WAVE_PCM, WAVE_FLOAT = 1, 3
+
+
+@dataclass(frozen=True)
+class Clip:
+    reference: str
+    samples: np.ndarray  # 16 kHz mono float32
+
+
+def read_wav(path: Path) -> np.ndarray:
+    """A 16 kHz mono WAV of 16-bit numbers or 32-bit decimals (FLEURS has both); Python's wave reads only the first."""
+    data, at, form = path.read_bytes(), 12, None
+    while at + 8 <= len(data):
+        name, size = data[at : at + 4], struct.unpack_from("<I", data, at + 4)[0]
+        if name == b"fmt ":
+            form = struct.unpack_from("<HHIIHH", data, at + 8)
+        elif name == b"data" and form is not None:
+            kind, channels, rate, _, _, bits = form
+            body = data[at + 8 : at + 8 + size]
+            if (channels, rate) == (1, RECOGNIZER_RATE) and (kind, bits) == (WAVE_FLOAT, 32):
+                return np.frombuffer(body, "<f4").astype(np.float32)
+            if (channels, rate) == (1, RECOGNIZER_RATE) and (kind, bits) == (WAVE_PCM, 16):
+                return np.frombuffer(body, "<i2").astype(np.float32) / 32768
+            break
+        at += 8 + size + size % 2  # chunks are padded to an even length
+    raise ValueError(f"{path.name}: not a 16 kHz mono WAV of 16-bit numbers or 32-bit decimals")
+
+
+def clips_from(folder: Path, count: int) -> list[Clip]:
+    """The first count sentences whose recordings are in the folder, one recording of each."""
+    recordings = {path.name: path for path in folder.rglob("*.wav")}
+    chosen, seen = [], set()
+    with (folder / "test.tsv").open(encoding="utf-8", newline="") as table:
+        for sentence, name, reference, *_ in csv.reader(table, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if len(chosen) < count and sentence not in seen and name in recordings:
+                seen.add(sentence)
+                chosen.append(Clip(reference, read_wav(recordings[name])))
+    return chosen
+
+
+def join(clips: list[Clip], pause: float = PAUSE_SECONDS) -> tuple[np.ndarray, list[float]]:
+    """One recording, a pause before each clip and after the last; and where each clip starts, in seconds."""
+    silence = np.zeros(round(pause * RECOGNIZER_RATE), np.float32)
+    pieces, starts, at = [silence], [], silence.size
+    for clip in clips:
+        starts.append(at / RECOGNIZER_RATE)
+        pieces += [clip.samples, silence]
+        at += clip.samples.size + silence.size
+    return np.concatenate(pieces), starts
+
+
+@dataclass
+class Judged:
+    score: Score
+    first_right: int
+    first_total: int
+    ended: int  # sentences whose last line closes with an end mark
+    sentences: int
+
+
+def no_digits(reference: str) -> bool:
+    return not any(character.isdigit() for character in reference)
+
+
+def judge(events: list[RecognitionEvent], clips: list[Clip], starts: list[float], first: int,
+          show=None, keep=None) -> Judged:
+    """Each clip scored on the lines that start in its own stretch; a token may be timed a little early.
+    keep(reference) says which clips count; None counts all."""
+    total = Judged(Score(0, 0), 0, 0, 0, 0)
+    for number, clip in enumerate(clips):
+        if keep is not None and not keep(clip.reference):
+            continue
+        total.sentences += 1
+        begin = starts[number] - 0.3
+        end = starts[number + 1] - 0.3 if number + 1 < len(clips) else float("inf")
+        heard = " ".join(event.text for event in events if event.kind == FINAL and begin <= event.start < end)
+        total.score += score(clip.reference, heard)
+        total.first_right += first_units_right(clip.reference, heard, first)
+        total.first_total += min(first, len(tokens(clip.reference)))
+        total.ended += heard.rstrip()[-1:] in END_MARKS and bool(heard.strip())
+        if show:
+            show(f"    said:  {clip.reference}\n    heard: {heard}")
+    return total
+
+
+def spoken_choice(spoken: str) -> tuple[str, str]:
+    """The model a spoken-language setting needs, and the language it is told."""
+    if spoken == "en_zh":
+        return EN_ZH, ""
+    if spoken == "detect":
+        return MANY, DETECT
+    if spoken in models.load_model_spec(MANY).languages:
+        return MANY, spoken
+    raise ValueError(f"{spoken}: not a spoken language the app offers")
+
+
+class WordDelays:
+    """Stands in front of one source's engine: how long after being spoken each new word shows."""
+
+    def __init__(self, engine, tap: TokenTap, clock=time.perf_counter):
+        self._engine, self._tap, self._clock = engine, tap, clock
+        self._began: float | None = None  # when the stream's first sample was captured
+        self._counted = 0  # the open line's words already timed
+        self.delays: list[float] = []
+
+    def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
+        if self._began is None:
+            self._began = self._clock() - samples.size / RECOGNIZER_RATE
+        events = self._engine.accept(samples)
+        result = self._tap.take()
+        if events and result is not None and len(result.timestamps):
+            line_start = events[-1].end - result.timestamps[-1]  # the model times words from the line's start
+            shown = self._clock() - self._began + WINDOW_SECONDS
+            self.delays += [shown - (line_start + at) for at in result.timestamps[self._counted :]]
+            self._counted = len(result.timestamps)
+        if any(event.kind == FINAL for event in events):
+            self._counted = 0
+        return events
+
+    def finish(self) -> list[RecognitionEvent]:
+        return self._engine.finish()
+
+
+def share_within(delays: list[float], target: float) -> float:
+    return sum(delay <= target for delay in delays) / len(delays)
+
+
+def _folder(spec: models.ModelSpec, root: Path | None) -> Path:
+    return root / spec.key if root else models.model_dir(spec)
+
+
+def _audio_for(spoken: str, seconds: float, offset: float) -> np.ndarray:
+    """The recordings for a spoken language, repeated to last seconds, begun offset of the way through."""
+    if spoken == "en_zh":
+        once = read_wav_16k(slice_dir() / SLICE_WAV)
+    else:
+        languages = ("ja", "ko", "fr", "en") if spoken == "detect" else (spoken,)
+        once, _ = join([clip for code in languages for clip in
+                        clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], 60 // len(languages))])
+    once = np.roll(once, -round(once.size * offset))
+    length = round(seconds * RECOGNIZER_RATE)
+    return np.tile(once, int(np.ceil(length / once.size)))[:length]
+
+
+def load_command(args) -> dict:
+    """Both sources at the live pace for args.minutes."""
+    chosen = {source: spoken for source, spoken in ((PC_AUDIO, args.pc), (MICROPHONE, args.mic)) if spoken != "off"}
+    streams = {source: _audio_for(spoken, args.minutes * 60, 0.5 * number)
+               for number, (source, spoken) in enumerate(chosen.items())}
+    taps, engines, feeds = {}, {}, []
+    for source, spoken in chosen.items():
+        key, language = spoken_choice(spoken)
+        spec = models.load_model_spec(key)
+        feeds.append(Feed(spec.chunk_seconds, spec.lead_seconds, spec.chunk_seconds / 2 if key in taps else 0.0))
+        if key not in taps:
+            taps[key] = TokenTap(load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE))
+        engine = SherpaTransducerEngine(spec, Path(), source, recognizer=taps[key], language=language)
+        engines[source] = WordDelays(engine, taps[key])
+    wall, cpu = time.perf_counter(), time.process_time()
+    results = run_streams([(engines[source], streams[source]) for source in chosen], feeds)
+    wall, cpu = time.perf_counter() - wall, time.process_time() - cpu
+    report = {"minutes": args.minutes, "threads": args.threads, "cpu_percent": round(cpu_percent(cpu, wall, os.cpu_count()), 1),
+              "peak_memory_mb": round(peak_memory_bytes() / 2**20), "streams": {}}
+    for (source, spoken), (_, speed) in zip(chosen.items(), results):
+        delays = engines[source].delays
+        report["streams"][source] = {
+            "spoken": spoken, "real_time_factor": round(speed.real_time_factor, 3),
+            "max_lag_seconds": round(speed.max_lag_seconds, 2), "words": len(delays),
+            "within_target": round(share_within(delays, PARTIAL_TARGET), 3) if delays else None,
+            "delay_p90": round(float(np.percentile(delays, 90)), 2) if delays else None}
+    return report
+
+
+def accuracy_command(args) -> dict:
+    """Each language alone, as fast as the PC can."""
+    spec = models.load_model_spec(MANY)
+    clips = {code: clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], args.clips) for code in args.languages}
+    recognizer = load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE)
+    report = {"told": "the language" if not args.detect else DETECT, "languages": {}}
+    for code in args.languages:
+        audio, starts = join(clips[code])
+        engine = SherpaTransducerEngine(spec, Path(), PC_AUDIO, recognizer=recognizer, language=DETECT if args.detect else code)
+        events, speed = run_stream(engine, audio, spec.chunk_seconds, paced=False, lead_seconds=spec.lead_seconds)
+        first, found = 4 if code in BY_CHARACTER else 2, {"real_time_factor": round(speed.real_time_factor, 3)}
+        for name, keep, show in (("all", None, print if args.show else None), ("without_digits", no_digits, None)):
+            result = judge(events, clips[code], starts, first, show, keep)
+            found[name] = {
+                "errors": result.score.errors, "units": result.score.reference_tokens, "rate": round(result.score.rate, 4),
+                "first_right": result.first_right, "first_total": result.first_total,
+                "ended": result.ended, "sentences": result.sentences}
+        report["languages"][code] = found
+        print(code, json.dumps(report["languages"][code]), flush=True)
+    return report
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Measure the model of many languages on this PC (issue #2).")
+    parser.add_argument("--threads", type=int, default=DEFAULT_THREADS)
+    parser.add_argument("--models", type=Path, help="read the models from this folder instead of the data folder's")
+    commands = parser.add_subparsers(dest="command", required=True)
+    load = commands.add_parser("load", help="both sources at the live pace")
+    load.add_argument("--pc", default="ja", help="a language code, en_zh, detect or off")
+    load.add_argument("--mic", default="en_zh", help="a language code, en_zh, detect or off")
+    load.add_argument("--minutes", type=float, default=10)
+    accuracy = commands.add_parser("accuracy", help="error rates and first words, language by language")
+    accuracy.add_argument("languages", nargs="+", choices=sorted(FOLDERS))
+    accuracy.add_argument("--clips", type=int, default=40, help="sentences a language")
+    accuracy.add_argument("--detect", action="store_true", help="let the model find the language")
+    accuracy.add_argument("--show", action="store_true", help="print each sentence and what was heard")
+    args = parser.parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    report = load_command(args) if args.command == "load" else accuracy_command(args)
+    print(json.dumps(report, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

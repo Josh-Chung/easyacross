@@ -8,6 +8,7 @@ from pathlib import Path
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.pinned import PinnedFile
+from realtime_subtitles.recognition.engine import CHUNK_SECONDS
 
 HUGGING_FACE = "https://huggingface.co/"
 
@@ -35,6 +36,10 @@ class ModelSpec:
     files: tuple[ModelFile, ...]
     punctuation: str = ""  # key of the punctuation model a candidate needs
     vad: str = ""  # key of the voice activity detector a candidate needs
+    chunk_seconds: float = CHUNK_SECONDS  # the audio the model takes at a time (RE2)
+    lead_seconds: float = 0.0  # the audio it wants beyond a piece before it starts on it: the first step is this much longer
+    blank_penalty: float = 0.0  # above 0, the model writes nothing less readily (sherpa-onnx)
+    languages: tuple[str, ...] = ()  # the spoken languages it can be told, by sherpa-onnx's codes; none: it takes no language
 
     def path_of(self, folder: Path, role: str) -> Path:
         """Where the file with this role lives inside the model's folder."""
@@ -75,6 +80,10 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         files=tuple(ModelFile(**file) for file in entry["files"]),
         punctuation=entry.get("punctuation", ""),
         vad=entry.get("vad", ""),
+        chunk_seconds=entry.get("chunk_seconds", CHUNK_SECONDS),
+        lead_seconds=entry.get("lead_seconds", 0.0),
+        blank_penalty=entry.get("blank_penalty", 0.0),
+        languages=tuple(entry.get("languages", ())),
     )
 
 

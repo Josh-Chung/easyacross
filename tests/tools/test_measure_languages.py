@@ -1,0 +1,117 @@
+"""The measuring tool for the model of many languages (issue #2, docs/more-languages-prd.md, the PC test)."""
+
+import struct
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from measure_languages import (WINDOW_SECONDS, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within,
+                               spoken_choice)
+from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, RecognitionEvent
+
+RATE = 16000
+
+
+def wav_bytes(kind: int, data: bytes, width: int, rate: int = RATE) -> bytes:
+    form = struct.pack("<HHIIHH", kind, 1, rate, rate * width, width, width * 8)
+    chunks = b"fmt " + struct.pack("<I", len(form)) + form + b"LIST" + struct.pack("<I", 3) + b"abc\0" \
+        + b"data" + struct.pack("<I", len(data)) + data
+    return b"RIFF" + struct.pack("<I", 4 + len(chunks)) + b"WAVE" + chunks
+
+
+def test_a_recording_is_read_whether_it_holds_whole_numbers_or_decimals(tmp_path):
+    (tmp_path / "whole.wav").write_bytes(wav_bytes(1, struct.pack("<3h", 0, 16384, -32768), 2))
+    (tmp_path / "decimal.wav").write_bytes(wav_bytes(3, struct.pack("<3f", 0.0, 0.5, -1.0), 4))
+    for name in ("whole.wav", "decimal.wav"):
+        samples = read_wav(tmp_path / name)
+        assert samples.dtype == np.float32 and samples.tolist() == [0.0, 0.5, -1.0]
+
+
+def test_a_recording_at_another_rate_is_refused(tmp_path):
+    (tmp_path / "cd.wav").write_bytes(wav_bytes(1, b"\0\0", 2, rate=44100))
+    with pytest.raises(ValueError, match="cd.wav"):
+        read_wav(tmp_path / "cd.wav")
+
+
+def test_each_sentence_is_taken_once_and_only_if_its_recording_is_there(tmp_path):
+    (tmp_path / "wavs").mkdir()
+    for name in ("a.wav", "b.wav", "d.wav"):
+        (tmp_path / "wavs" / name).write_bytes(wav_bytes(1, b"\0\0", 2))
+    (tmp_path / "test.tsv").write_text("7\ta.wav\tUn.\tun\n7\tb.wav\tUn.\tun\n8\tc.wav\tDeux.\tdeux\n9\td.wav\tTrois \"3\".\ttrois\n",
+                                       encoding="utf-8")
+    assert [clip.reference for clip in clips_from(tmp_path, 10)] == ["Un.", "Trois \"3\"."]
+    assert len(clips_from(tmp_path, 1)) == 1
+
+
+def clip(reference: str, seconds: float):
+    return SimpleNamespace(reference=reference, samples=np.ones(round(seconds * RATE), np.float32))
+
+
+def test_the_sentences_are_joined_with_a_pause_before_each():
+    audio, starts = join([clip("a", 1.0), clip("b", 2.0)], pause=2.5)
+    assert starts == [2.5, 6.0] and audio.size == round(10.5 * RATE)
+    assert audio[: 40000].max() == 0 and audio[40000] == 1
+
+
+def final(text, start):
+    return RecognitionEvent(FINAL, text, PC_AUDIO, start, start + 1, "")
+
+
+def test_each_sentence_is_judged_by_the_lines_that_start_in_its_own_stretch():
+    clips = [clip("東京へ行きます。", 1.0), clip("はい、そうです。", 2.0)]
+    events = [final("東京へ", 2.6), RecognitionEvent(PARTIAL, "無視", PC_AUDIO, 2.6, 3, ""), final("行きます。", 3.2),
+              final("そうです", 6.4)]
+    result = judge(events, clips, [2.5, 6.0], first=4)
+    assert (result.score.errors, result.score.reference_tokens) == (2, 13)
+    assert (result.first_right, result.first_total) == (6, 8)  # the second lost はい
+    assert (result.ended, result.sentences) == (1, 2)  # only the first closes with an end mark
+
+
+def test_sentences_with_digits_can_be_judged_apart_for_the_model_writes_numbers_as_words():
+    clips = [clip("78ある。", 1.0), clip("羽を持ち、飛ぶ。", 2.0)]
+    events = [final("七十八ある。", 2.6), final("羽を持ち、飛ぶ。", 6.1)]
+    every, without = (judge(events, clips, [2.5, 6.0], 4, keep=keep) for keep in (None, no_digits))
+    assert (every.score.errors, every.sentences) == (3, 2)
+    assert (without.score.errors, without.first_right, without.first_total, without.sentences) == (0, 4, 4, 1)
+
+
+def test_the_spoken_choice_names_the_model_and_what_it_is_told():
+    small, many = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
+    assert spoken_choice("en_zh") == (small, "")
+    assert spoken_choice("detect") == (many, "auto")
+    assert spoken_choice("ja") == (many, "ja")
+    with pytest.raises(ValueError, match="xx"):
+        spoken_choice("xx")
+
+
+class Clock:
+    now = 100.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_a_word_s_delay_runs_from_when_it_was_spoken_to_when_the_window_shows_it():
+    clock = Clock()
+    results = iter([([0.2], [0.2]), ([0.2, 0.7], [0.2, 0.7])])  # the model's running times, line by line
+
+    class Engine:
+        def accept(self, samples):
+            self.times = next(results)[0]
+            clock.now += 0.1  # the model works 0.1 s on each chunk
+            return [RecognitionEvent(PARTIAL, "x", PC_AUDIO, 1.0, 1.0 + self.times[-1], "")]
+
+    engine = Engine()
+    tap = SimpleNamespace(take=lambda: SimpleNamespace(timestamps=engine.times))
+    delays = WordDelays(engine, tap, clock)
+    chunk = np.zeros(RATE * 2, np.float32)  # captured from 98 to 100 on the clock
+    delays.accept(chunk)
+    assert delays.delays == pytest.approx([100.1 - (98 + 1.2) + WINDOW_SECONDS])
+    clock.now = 102.0
+    delays.accept(chunk)
+    assert delays.delays[1:] == pytest.approx([102.1 - (98 + 1.7) + WINDOW_SECONDS])  # the new word only
+
+
+def test_the_share_within_a_target_is_of_all_the_delays():
+    assert share_within([0.5, 1.0, 1.2, 1.3], 1.2) == 0.75
