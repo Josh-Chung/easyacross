@@ -23,7 +23,7 @@ def chinese_windows(monkeypatch):
     monkeypatch.setattr(choices, "windows_display_language", lambda: "zh-CN")
 
 
-CHOSEN = "x-asr-zh-en-480ms"  # the PC test's choice (docs/pc-test-report.md)
+CHOSEN = models.load_model_spec().key  # the app's default: the PC test's choice (docs/pc-test-report.md)
 
 
 @pytest.fixture(scope="session")

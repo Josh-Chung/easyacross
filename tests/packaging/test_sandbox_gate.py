@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 import sandbox_gate
 
+from realtime_subtitles.recognition import models
+
 APP = Path(r"D:\build\dist\RealtimeSubtitles")
 MODEL = Path(r"D:\models\x-asr & co")  # "&" must survive as XML
 RESULTS = Path(r"D:\results")
@@ -98,6 +100,12 @@ def test_the_installer_runs_as_a_basic_user_and_checks_from_inside_that_it_has_n
     assert helper.index("net session") < helper.index(sandbox_gate.record_exit_code('"%~1\\installer_elevated.txt"'))
     assert helper.index("installer_elevated.txt") < helper.index(f'"%~1\\{SETUP}" /VERYSILENT')
     assert helper.index("/VERYSILENT") < helper.index(sandbox_gate.record_exit_code('"%~1\\install_code.txt"'))
+
+
+def test_the_release_script_looks_for_the_model_the_app_downloads():
+    spec = models.load_model_spec()
+    encoder = f"\\models\\{spec.key}\\{spec.path_of(Path(), 'encoder')}"
+    assert f'{encoder}" (> %R%\\models_before.txt echo present)' in sandbox_gate.release_script(SETUP)
 
 
 def test_the_release_script_plants_the_user_s_files_before_uninstalling_and_checks_them_after():

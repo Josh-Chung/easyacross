@@ -60,7 +60,7 @@ off.
 ## 2. First start: the speech model
 
 Speech is recognized on your PC, so what you hear and say never leaves it.
-That needs a speech model, downloaded once (about 615 MB).
+That needs a speech model, downloaded once (about 134 MB).
 
 1. On the first start, a window names the model, its size, where it comes
    from and where it goes. Nothing is downloaded until you click

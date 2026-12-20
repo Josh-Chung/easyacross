@@ -155,7 +155,7 @@ Windows 10 22H2 or Windows 11, x64.
    ```
 
 4. Turn on the privacy guard once per clone: `git config core.hooksPath scripts/hooks`.
-5. Download the default recognition model (about 615 MB) into the data
+5. Download the default recognition model (about 134 MB) into the data
    folder's `models/`. The data folder holds models, PC-test recordings and
    test sets: `%LOCALAPPDATA%\RealtimeSubtitles` by default, or the folder in
    the environment variable `RTS_DATA_DIR` (for a larger drive). The file
@@ -343,7 +343,7 @@ Windows 10 22H2 or Windows 11, x64.
    .venv/Scripts/python packaging/sandbox_gate.py --release
    ```
 
-   It installs silently, downloads the speech model (615 MB; the Sandbox gets
+   It installs silently, downloads the speech model (134 MB; the Sandbox gets
    the network for this run only) and checks every file, decodes the test
    recording with the installed app, runs Test my PC with its shortest runs
    (one pass of the test slice, about 6 minutes each, to keep the gate short)

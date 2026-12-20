@@ -35,6 +35,7 @@ def start_thread(work) -> None:
 class ModelDownloadWindow(Page):
     ready = Signal()  # every file downloaded and matching its pin
     _progressed = Signal(int, int)  # from the download thread
+    _unpacking = Signal()  # from the download thread: an archive has arrived and is being taken apart
     _finished = Signal(object)  # from the download thread: the problems left, or None when stopped
 
     def __init__(self, planner=plan_download, opener=pinned.open_url, runner=start_thread, pause=time.sleep):
@@ -71,6 +72,7 @@ class ModelDownloadWindow(Page):
         self.cancel.clicked.connect(self._cancel)
         self.not_now.clicked.connect(self.close)
         self._progressed.connect(self._show_progress)
+        self._unpacking.connect(self._show_unpacking)
         self._finished.connect(self._show_result)
 
     def open(self, failing=()) -> None:
@@ -98,10 +100,18 @@ class ModelDownloadWindow(Page):
         self._complete = not plan.needed
         if self._complete:
             self.size.setText(t("Already downloaded"))
-            self._say(t("The speech model is in place: press Start to begin."), [], t("Close"))
+            self._say(self._with_old(t("The speech model is in place: press Start to begin.")), [], t("Close"))
         else:
             self.size.setText(megabytes(plan.bytes_left))
             self._say("", [] if plan.room else [no_room(plan)], t("Download") if plan.room else t("Retry"))
+
+    def _with_old(self, text: str) -> str:
+        """Once the model is in place, the folder of the one it replaced may go; only the user deletes it."""
+        if self._plan.old is None:
+            return text
+        folder, size = self._plan.old
+        return f"{text} " + t("The earlier speech model in {folder} ({size}) is no longer used: you can delete that "
+                              "folder.", folder=folder, size=megabytes(size))
 
     def _say(self, status: str, problems: list[str], action: str) -> None:
         self.status.say(status)
@@ -132,7 +142,7 @@ class ModelDownloadWindow(Page):
         """The download thread: never touches a widget, only emits."""
         try:
             left = model_download.run(plan, self._opener, progress=self._progressed.emit,
-                                      cancelled=self._stop.is_set, pause=self._pause)
+                                      cancelled=self._stop.is_set, pause=self._pause, unpacking=self._unpacking.emit)
         except pinned.Cancelled:
             left = None
         except Exception as error:  # never a window left waiting for an end that never comes
@@ -146,6 +156,9 @@ class ModelDownloadWindow(Page):
     def _show_progress(self, done: int, total: int) -> None:
         self.bar.setValue(done * STEPS // total if total else STEPS)
         self.status.say(t("{done} of {total}", done=megabytes(done), total=megabytes(total)))
+
+    def _show_unpacking(self) -> None:
+        self.status.say(t("Unpacking ..."))
 
     def _show_result(self, left) -> None:
         self._working = False
@@ -171,5 +184,5 @@ class ModelDownloadWindow(Page):
         self._complete = True
         self.bar.setValue(STEPS)
         self.not_now.setHidden(True)
-        self._say(t("The speech model is downloaded and checked: press Start to begin."), [], t("Close"))
+        self._say(self._with_old(t("The speech model is downloaded and checked: press Start to begin.")), [], t("Close"))
         self.ready.emit()

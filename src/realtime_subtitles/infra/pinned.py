@@ -13,6 +13,10 @@ asks the server for the rest; a server that ignores the request sends the
 whole file again. The size is compared first, since it is free; the SHA-256
 then catches a file whose bytes changed but whose length did not.
 
+A model published as one archive is fetched the same way, then unpack takes
+the named files out of it: each is written under its own pinned name, never
+under a path the archive gives, and checked like any other.
+
 Certificates are checked the way Windows checks them, through truststore
 (which the app bundles for its translators): Python's own check reads only
 the root certificates already on the PC, and a fresh Windows fetches a
@@ -22,7 +26,9 @@ app's packages; there, Python's own check serves.
 """
 
 import hashlib
+import shutil
 import ssl
+import tarfile
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,6 +129,38 @@ def fetch(files: list[PinnedFile], folder: Path, opener=open_url, *, resume: boo
             part.unlink(missing_ok=True)
             left.append(wrong)
     return left
+
+
+class _Read:
+    """A file being read that can be stopped between reads."""
+
+    def __init__(self, stream, cancelled: Callable[[], bool] | None):
+        self._stream, self._cancelled = stream, cancelled
+
+    def read(self, count: int) -> bytes:
+        if self._cancelled and self._cancelled():
+            raise Cancelled
+        return self._stream.read(count)
+
+
+def unpack(archive: Path, wanted: dict[str, PinnedFile], folder: Path,
+           cancelled: Callable[[], bool] | None = None) -> list[str]:
+    """Take the wanted files, named by their paths inside the archive, out into folder; return the problems left."""
+    missing, left = dict(wanted), []
+    with archive.open("rb") as raw, tarfile.open(fileobj=_Read(raw, cancelled), mode="r|*") as tar:  # read once, in order
+        for entry in tar:
+            if not entry.isfile() or entry.name not in missing:
+                continue
+            file = missing.pop(entry.name)
+            part = folder / (file.name + PART)
+            with part.open("wb") as out:
+                shutil.copyfileobj(tar.extractfile(entry), out, CHUNK)
+            if wrong := problem(file, part):
+                part.unlink()
+                left.append(wrong)
+            else:
+                part.replace(folder / file.name)
+    return left + [f"{file.name}: missing" for file in missing.values()]
 
 
 def _download(file, part, opener, had, done, total, chunk, tell, cancelled) -> int:

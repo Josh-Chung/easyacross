@@ -74,7 +74,7 @@ def test_a_missing_speech_model_is_named_and_nothing_is_loaded(monkeypatch, tmp_
     with pytest.raises(ModelNotReady, match="speech model") as raised:
         SpeechModel().ready(told.append, 2, 1.2)
     assert told == [] and isinstance(raised.value, FileNotFoundError)
-    assert raised.value.failing == {"encoder-480ms.onnx", "decoder-480ms.onnx", "joiner-480ms.onnx", "tokens.txt"}
+    assert raised.value.failing == {"encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"}
 
 
 class Loaded:

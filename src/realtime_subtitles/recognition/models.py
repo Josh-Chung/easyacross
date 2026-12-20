@@ -8,9 +8,10 @@ from pathlib import Path
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.pinned import PinnedFile
-from realtime_subtitles.recognition.engine import CHUNK_SECONDS
+from realtime_subtitles.recognition.engine import CHUNK_SECONDS, DETECT, EN_ZH
 
 HUGGING_FACE = "https://huggingface.co/"
+ARCHIVE_PIN = "archive sha256 "  # a release archive's revision: this, then its published SHA-256
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class ModelSpec:
     chunk_seconds: float = CHUNK_SECONDS  # the audio the model takes at a time (RE2)
     lead_seconds: float = 0.0  # the audio it wants beyond a piece before it starts on it: the first step is this much longer
     blank_penalty: float = 0.0  # above 0, the model writes nothing less readily (sherpa-onnx)
+    archive_size: int = 0  # above 0: the files come together in one release archive of this size
+    replaces: str = ""  # key of the model this one took the place of
     languages: tuple[str, ...] = ()  # the spoken languages it can be told, by sherpa-onnx's codes; none: it takes no language
 
     def path_of(self, folder: Path, role: str) -> Path:
@@ -83,8 +86,22 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         chunk_seconds=entry.get("chunk_seconds", CHUNK_SECONDS),
         lead_seconds=entry.get("lead_seconds", 0.0),
         blank_penalty=entry.get("blank_penalty", 0.0),
+        archive_size=entry.get("archive_size", 0),
+        replaces=entry.get("replaces", ""),
         languages=tuple(entry.get("languages", ())),
     )
+
+
+def for_spoken(spoken: str) -> tuple[ModelSpec, str]:
+    """The model for what a source speaks -- EN_ZH, DETECT or one language's code -- and the language it is told.
+
+    The default model hears English and Chinese without being told (issue #2, PRD F5)."""
+    if spoken == EN_ZH:
+        return load_model_spec(), ""
+    many = load_model_spec(_model_list()["many_languages"])
+    if spoken != DETECT and spoken not in many.languages:
+        raise ValueError(f"{spoken}: not a spoken language the app offers")
+    return many, spoken
 
 
 def model_dir(spec: ModelSpec) -> Path:
@@ -94,20 +111,34 @@ def model_dir(spec: ModelSpec) -> Path:
 
 def check_files(spec: ModelSpec, folder: Path) -> list[str]:
     """Every problem with the model's files; empty when all match their pins (RE5, infra/pinned.py)."""
-    return pinned.problems([PinnedFile(file.local_name, "", file.size, file.sha256) for file in spec.files], folder)
+    return pinned.problems(installed_files(spec), folder)
+
+
+def installed_files(spec: ModelSpec) -> list[PinnedFile]:
+    """The model's files as they stand in its folder, with their pins."""
+    return [PinnedFile(file.local_name, "", file.size, file.sha256) for file in spec.files]
+
+
+def archived_files(spec: ModelSpec) -> dict[str, PinnedFile]:
+    """For a model published as one archive: each file by its path inside it; empty for any other."""
+    return {file.remote_path: pin for file, pin in zip(spec.files, installed_files(spec))} if spec.archive_size else {}
 
 
 def download_files(spec: ModelSpec) -> list[PinnedFile]:
-    """The model's files with the address each downloads from, at the pinned revision (RE5, PK3).
+    """What to download for the model, each with its address, at the pinned revision (RE5, PK3).
 
-    A Hugging Face model comes from its repository at the pinned commit; a
-    model published as one release file comes from that file. A model inside
-    an archive cannot be fetched file by file, so it is refused by name.
+    A Hugging Face model's files come from its repository at the pinned
+    commit, one by one; a model published as one release file comes from that
+    file. A model in a release archive is that one download, to be unpacked
+    (archived_files); one whose archive has no pinned size is refused by name.
     """
+    if spec.archive_size:
+        return [PinnedFile(spec.source.rsplit("/", 1)[-1], spec.source, spec.archive_size,
+                           spec.revision.removeprefix(ARCHIVE_PIN))]
     if spec.source.startswith(HUGGING_FACE):
         urls = [f"{spec.source}/resolve/{spec.revision}/{file.remote_path}" for file in spec.files]
     elif len(spec.files) == 1 and spec.source.endswith("/" + spec.files[0].remote_path):
         urls = [spec.source]
     else:
-        raise ValueError(f"{spec.name} comes inside an archive, which the app cannot download yet")
+        raise ValueError(f"{spec.name} comes inside an archive with no pinned size, which the app cannot download")
     return [PinnedFile(file.local_name, url, file.size, file.sha256) for file, url in zip(spec.files, urls)]

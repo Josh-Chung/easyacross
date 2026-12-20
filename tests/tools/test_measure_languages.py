@@ -6,8 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from measure_languages import (WINDOW_SECONDS, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within,
-                               spoken_choice)
+from measure_languages import (WINDOW_SECONDS, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
 from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, RecognitionEvent
 
 RATE = 16000
@@ -74,15 +73,6 @@ def test_sentences_with_digits_can_be_judged_apart_for_the_model_writes_numbers_
     every, without = (judge(events, clips, [2.5, 6.0], 4, keep=keep) for keep in (None, no_digits))
     assert (every.score.errors, every.sentences) == (3, 2)
     assert (without.score.errors, without.first_right, without.first_total, without.sentences) == (0, 4, 4, 1)
-
-
-def test_the_spoken_choice_names_the_model_and_what_it_is_told():
-    small, many = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
-    assert spoken_choice("en_zh") == (small, "")
-    assert spoken_choice("detect") == (many, "detect")
-    assert spoken_choice("ja") == (many, "ja")
-    with pytest.raises(ValueError, match="xx"):
-        spoken_choice("xx")
 
 
 class Clock:

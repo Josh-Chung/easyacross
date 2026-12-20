@@ -261,6 +261,11 @@ limit come first; the change to RE4 is
 [proposed](instruction-file-proposals-2026-12-20.md), and issue #2 is not
 merged before it.
 
+The public slice decoded alone scores 103 errors in 1,057 tokens (9.7%) with
+the small X-ASR (measured 2026-12-21, against the big one's 108).
+[`test_chosen_model.py`](../tests/pctest/test_chosen_model.py) checks that
+number now.
+
 The new model on the first 40 sentences of FLEURS' test split per language
 (Japanese and Korean count per character, French and English per word; first
 words: the first 4 characters or 2 words after a pause):

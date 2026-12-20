@@ -32,6 +32,7 @@ from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, Line
 from realtime_subtitles.pipeline.session import SessionStarted
 from realtime_subtitles.pipeline.stream_worker import (BUSY, CAUGHT_UP, DISCONNECTED, FALLING_BEHIND, LISTENING,
                                                        STOPPED, stream_message)
+from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.translation.presets import PRESETS, PRICES, build_provider
@@ -399,7 +400,7 @@ def pc_test_window(threads, fake):
     return window
 
 
-PC_TEST_NAMES = ["X-ASR-zh-en, streaming, 480 ms chunks", "Test CPU"]  # the model's and the processor's own names
+PC_TEST_NAMES = [models.load_model_spec().name, "Test CPU"]  # the model's and the processor's own names
 
 
 @pytest.mark.parametrize("threads, factors, choice", [(1, (0.2,), "apply"), (2, (0.9, 0.2), "apply"),

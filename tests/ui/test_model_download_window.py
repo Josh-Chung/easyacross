@@ -1,6 +1,7 @@
 """The first-run window (PK3): the size first, nothing fetched until asked; progress; refusal and retry."""
 
 import io
+from dataclasses import replace
 from functools import partial
 
 import pytest
@@ -9,7 +10,8 @@ from realtime_subtitles.app.model_download import plan_download
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.recognition import models
 from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
-from tests.app.test_model_download import CONTENT, FakeServer, Flaky, plenty, tiny_spec
+from tests.app.test_model_download import (CONTENT, ArchiveServer, FakeServer, Flaky, plenty, tiny_archived_spec,
+                                           tiny_spec)
 
 
 @pytest.fixture
@@ -32,7 +34,7 @@ def make(qapp, tmp_path):
 
 
 def test_it_shows_the_model_its_size_its_source_and_its_folder_and_fetches_nothing_until_asked(make, tmp_path):
-    window = make(spec=models.load_model_spec())
+    window = make(spec=models.load_model_spec("x-asr-zh-en-480ms"))
     assert window.size.text() == "615 MB" and window.model.text() == "X-ASR-zh-en, streaming, 480 ms chunks"
     assert window.source.text() == "https://huggingface.co/GilgameshWind/X-ASR-zh-en" and window.folder.text() == str(tmp_path)
     assert window.action.text() == "Download" and window.action.isEnabled() and window.bar.isHidden()
@@ -45,6 +47,24 @@ def test_download_fills_the_bar_checks_every_file_and_says_the_model_is_ready(ma
     assert models.check_files(tiny_spec(), tmp_path) == []
     assert window.bar.value() == window.bar.maximum() and "checked: press Start" in window.status.text()
     assert window.readies == [True] and window.action.text() == "Close" and window.warning.isHidden()
+
+
+def test_a_model_in_an_archive_says_it_is_being_unpacked(make, tmp_path):
+    window, said = make(server=ArchiveServer(), spec=tiny_archived_spec()), []
+    window._unpacking.connect(lambda: said.append(window.status.text()))
+    window.action.click()
+    assert "Unpacking" in said[0] and window.readies == [True] and models.check_files(tiny_archived_spec(), tmp_path) == []
+
+
+def test_the_model_it_replaces_is_named_with_its_folder_and_size_once_this_one_is_in_place(make, monkeypatch, tmp_path):
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
+    old = models.model_dir(models.load_model_spec("x-asr-zh-en-480ms"))
+    old.mkdir(parents=True)
+    (old / "encoder-480ms.onnx").write_bytes(b"x" * 2_000_000)
+    window = make(server=ArchiveServer(), spec=replace(tiny_archived_spec(), replaces="x-asr-zh-en-480ms"))
+    assert "no longer used" not in window.status.text()  # still needed until the new one is there
+    window.action.click()
+    assert f"{old}" in window.status.text() and "2 MB" in window.status.text() and (old / "encoder-480ms.onnx").exists()
 
 
 def test_a_file_with_the_wrong_checksum_is_refused_and_retry_fetches_it_again(make, tmp_path):

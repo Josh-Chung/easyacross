@@ -20,3 +20,5 @@
 "The connection dropped {attempts} times in a row: check that this PC is online, then Retry. Details: {detail}" = "连接已连续断开 {attempts} 次：请确认这台电脑已联网，然后点击“重试”。详细信息：{detail}"
 "The speech model is downloaded and checked: press Start to begin." = "语音模型已下载并校验完毕：按“开始”即可使用。"
 "Not enough free space for the speech model in {folder}: it needs {needed}, and {free} is free." = "{folder} 中没有足够的空间存放语音模型：需要 {needed}，可用 {free}。"
+"Unpacking ..." = "正在解压..."
+"The earlier speech model in {folder} ({size}) is no longer used: you can delete that folder." = "{folder} 中的旧语音模型（{size}）已不再使用：你可以删除该文件夹。"

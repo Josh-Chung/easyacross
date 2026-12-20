@@ -10,16 +10,19 @@ tried again by itself, three tries in all as for translation (TR8), before
 anyone is asked. A file that fails its check is deleted and never tried
 again by itself: the next try is the user's.
 
---download-model runs it from the command line (the clean-sandbox gate uses
-it); the first-run window (ui/model_download_window.py) runs the same plan
-with a progress bar. It covers the default model, the only one the app
-loads; Test my PC (RE6) extends it when it needs another.
+A model published as one archive (the small X-ASR) is downloaded as that,
+checked, unpacked into the model's folder, and the archive removed. Stopped
+while unpacking, the archive stays, so nothing is downloaded twice.
+
+--download-model runs it from the command line for the default model (the
+clean-sandbox gate uses it); the download window
+(ui/model_download_window.py) runs the same plan with a progress bar.
 """
 
 import shutil
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -50,14 +53,21 @@ class DownloadPlan:
     files: tuple[PinnedFile, ...]  # the files still to fetch
     bytes_left: int
     free_bytes: int
+    inside: dict[str, PinnedFile] = field(default_factory=dict)  # files to take out of the archive, by path inside it
+    old: tuple[Path, int] | None = None  # the folder, and its size, of the model this one replaced; never deleted by the app
 
     @property
     def needed(self) -> bool:
         return bool(self.files)
 
     @property
+    def bytes_needed(self) -> int:
+        """On the disk, while the archive and what came out of it are both there."""
+        return self.bytes_left + sum(file.size for file in self.inside.values())
+
+    @property
     def room(self) -> bool:
-        return self.free_bytes >= self.bytes_left
+        return self.free_bytes >= self.bytes_needed
 
 
 def megabytes(count: int) -> str:
@@ -75,28 +85,52 @@ def disk_free(folder: Path) -> int:
         return 0
 
 
+def replaced(spec: ModelSpec) -> tuple[Path, int] | None:
+    """The folder of the model this one took the place of, and its size, while it is still on this PC."""
+    if not spec.replaces:
+        return None
+    folder = models.model_dir(models.load_model_spec(spec.replaces))
+    size = sum(path.stat().st_size for path in folder.glob("*") if path.is_file())
+    return (folder, size) if size else None
+
+
+def _bytes_left(file: PinnedFile, folder: Path) -> int:
+    whole = folder / file.name
+    if whole.is_file() and whole.stat().st_size == file.size:  # an archive whose unpacking was stopped
+        return 0
+    return file.size - min(pinned.part_bytes(file, folder), file.size)
+
+
 def plan_download(spec: ModelSpec | None = None, folder: Path | None = None, failing=(),
                   free: Callable[[Path], int] = disk_free) -> DownloadPlan:
     """What the model still needs. A quick look, by size, which needs no reading of the files;
     failing names files a full check already found wrong, though their size is right."""
     spec = spec or models.load_model_spec()
     folder = folder or models.model_dir(spec)
-    todo = tuple(file for file in models.download_files(spec)
-                 if file.name in failing or not (folder / file.name).is_file()
-                 or (folder / file.name).stat().st_size != file.size)
+    wrong = {file.name for file in models.installed_files(spec)
+             if file.name in failing or not (folder / file.name).is_file()
+             or (folder / file.name).stat().st_size != file.size}
+    inside = {path: file for path, file in models.archived_files(spec).items() if file.name in wrong}
+    if inside:
+        (archive,) = models.download_files(spec)
+        return DownloadPlan(spec.name, spec.source, folder, (archive,), _bytes_left(archive, folder), free(folder), inside,
+                            replaced(spec))
+    todo = tuple(file for file in models.download_files(spec) if file.name in wrong)
     left = sum(file.size - min(pinned.part_bytes(file, folder), file.size) for file in todo)
-    return DownloadPlan(spec.name, spec.source, folder, todo, left, free(folder))
+    return DownloadPlan(spec.name, spec.source, folder, todo, left, free(folder), old=replaced(spec))
 
 
 def no_room(plan: DownloadPlan) -> str:
     return t("Not enough free space for the speech model in {folder}: it needs {needed}, and {free} is free.",
-             folder=plan.folder, needed=megabytes(plan.bytes_left), free=megabytes(plan.free_bytes))
+             folder=plan.folder, needed=megabytes(plan.bytes_needed), free=megabytes(plan.free_bytes))
 
 
-def run(plan: DownloadPlan, opener=pinned.open_url, progress=None, cancelled=None, pause=time.sleep) -> list[str]:
+def run(plan: DownloadPlan, opener=pinned.open_url, progress=None, cancelled=None, pause=time.sleep,
+        unpacking=None) -> list[str]:
     """Fetch the plan's files, resuming any part; the problems left, empty when all match their pins.
 
-    progress(done, total) counts over the whole plan, across tries.
+    progress(done, total) counts over the whole plan, across tries. unpacking()
+    is called once an archive has arrived and is being taken apart.
     """
     files, settled = list(plan.files), []
     whole = sum(file.size for file in files)
@@ -111,7 +145,17 @@ def run(plan: DownloadPlan, opener=pinned.open_url, progress=None, cancelled=Non
         files = [file for file in files if any(problem.startswith(f"{file.name}: ") for problem in dropped)]
         if not files:
             break
-    return settled + dropped
+    if settled or dropped or not plan.inside:
+        return settled + dropped
+    if unpacking:
+        unpacking()
+    archive = plan.folder / plan.files[0].name
+    try:
+        left = pinned.unpack(archive, plan.inside, plan.folder, cancelled)
+    except OSError as error:  # the disk: the archive itself matched its pin
+        return [f"{archive.name}: {error}"]
+    archive.unlink()
+    return left
 
 
 def download_command(spec: ModelSpec | None = None, folder: Path | None = None, out=sys.stdout,
@@ -119,7 +163,7 @@ def download_command(spec: ModelSpec | None = None, folder: Path | None = None, 
     """--download-model: the plan, a line every tenth, then the result; 0 when every file matches its pin."""
     spec = spec or models.load_model_spec()
     folder = folder or models.model_dir(spec)
-    wrong = {file.name for file in pinned.failing(models.download_files(spec), folder)}  # a full check: time is no issue here
+    wrong = {file.name for file in pinned.failing(models.installed_files(spec), folder)}  # a full check: time is no issue here
     plan = plan_download(spec, folder, failing=wrong, free=free)
     if not plan.needed:
         print(f"The speech model is in place and checked: {folder}", file=out)
@@ -136,7 +180,7 @@ def download_command(spec: ModelSpec | None = None, folder: Path | None = None, 
             shown[0] = tenth
             print(f"  {tenth * 10}% ({megabytes(done)} of {megabytes(total)})", file=out, flush=True)
 
-    left = run(plan, opener, progress=tenths)
+    left = run(plan, opener, progress=tenths, unpacking=lambda: print("Unpacking ...", file=out, flush=True))
     for problem in left:
         print(problem, file=out)
     if left:

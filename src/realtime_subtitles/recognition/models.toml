@@ -5,10 +5,13 @@
 # `checked` (entry file B4). Model files are downloaded to the user's models
 # folder and never bundled in the build (RE5).
 
-default = "x-asr-zh-en-480ms"
+# For English and Chinese, and what every command without a choice of language uses
+default = "x-asr-zh-en-480ms-int8"
+# For every other spoken language, and to detect it (issue #2; Josh, 2026-12-20, docs/pc-test-report.md)
+many_languages = "nemotron-3.5-asr-streaming-0.6b-560ms"
 # The PC test's candidates (RE3), the default first. The other entries are
 # helper models a candidate names: punctuation and voice activity detection.
-shortlist = ["x-asr-zh-en-480ms", "zipformer-bilingual-zh-en-2023-02-20", "sense-voice-small-2024-07-17"]
+shortlist = ["x-asr-zh-en-480ms-int8", "x-asr-zh-en-480ms", "zipformer-bilingual-zh-en-2023-02-20", "sense-voice-small-2024-07-17"]
 
 [models.x-asr-zh-en-480ms]
 name = "X-ASR-zh-en, streaming, 480 ms chunks"
@@ -176,6 +179,9 @@ license = "Apache-2.0"
 source = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2"
 # A release asset has no git revision: the archive's published SHA-256 pins it.
 revision = "archive sha256 fa5f63d618e5a01526e275a358bb7772e403f84808a4769fba52cffd8160bf74"
+archive_size = 133895136
+# The app's model until issue #2: its folder is no longer used, and never deleted by the app
+replaces = "x-asr-zh-en-480ms"
 checked = "2026-12-20"
 kind = "transducer"
 model_type = "zipformer2"

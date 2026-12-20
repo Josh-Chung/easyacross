@@ -47,10 +47,9 @@ from realtime_subtitles.pctest.scoring import Score, first_units_right, score, t
 from realtime_subtitles.pctest.speed import Feed, cpu_percent, peak_memory_bytes, run_stream, run_streams
 from realtime_subtitles.pctest.test_set import SLICE_WAV, read_wav_16k, slice_dir
 from realtime_subtitles.recognition import models
-from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
-from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, DETECT, SherpaTransducerEngine, load_transducer
+from realtime_subtitles.recognition.engine import DETECT, EN_ZH, FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, SherpaTransducerEngine, load_transducer
 
-EN_ZH, MANY = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
 FOLDERS = {"ar": "ar_eg", "de": "de_de", "en": "en_us", "es": "es_419", "fr": "fr_fr", "hi": "hi_in", "it": "it_it",
            "ja": "ja_jp", "ko": "ko_kr", "nl": "nl_nl", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "uk": "uk_ua",
            "vi": "vi_vn", "zh": "cmn_hans_cn"}  # FLEURS' own folder names
@@ -145,17 +144,6 @@ def judge(events: list[RecognitionEvent], clips: list[Clip], starts: list[float]
     return total
 
 
-def spoken_choice(spoken: str) -> tuple[str, str]:
-    """The model a spoken-language setting needs, and the language it is told."""
-    if spoken == "en_zh":
-        return EN_ZH, ""
-    if spoken == "detect":
-        return MANY, DETECT
-    if spoken in models.load_model_spec(MANY).languages:
-        return MANY, spoken
-    raise ValueError(f"{spoken}: not a spoken language the app offers")
-
-
 class WordDelays:
     """Stands in front of one source's engine: how long after being spoken each new word shows."""
 
@@ -193,10 +181,10 @@ def _folder(spec: models.ModelSpec, root: Path | None) -> Path:
 
 def _audio_for(spoken: str, seconds: float, offset: float) -> np.ndarray:
     """The recordings for a spoken language, repeated to last seconds, begun offset of the way through."""
-    if spoken == "en_zh":
+    if spoken == EN_ZH:
         once = read_wav_16k(slice_dir() / SLICE_WAV)
     else:
-        languages = ("ja", "ko", "fr", "en") if spoken == "detect" else (spoken,)
+        languages = ("ja", "ko", "fr", "en") if spoken == DETECT else (spoken,)
         once, _ = join([clip for code in languages for clip in
                         clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], 60 // len(languages))])
     once = np.roll(once, -round(once.size * offset))
@@ -211,8 +199,8 @@ def load_command(args) -> dict:
                for number, (source, spoken) in enumerate(chosen.items())}
     taps, engines, feeds = {}, {}, []
     for source, spoken in chosen.items():
-        key, language = spoken_choice(spoken)
-        spec = models.load_model_spec(key)
+        spec, language = models.for_spoken(spoken)
+        key = spec.key
         feeds.append(Feed(spec.chunk_seconds, spec.lead_seconds, spec.chunk_seconds / 2 if key in taps else 0.0))
         if key not in taps:
             taps[key] = TokenTap(load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE))
@@ -235,7 +223,7 @@ def load_command(args) -> dict:
 
 def accuracy_command(args) -> dict:
     """Each language alone, as fast as the PC can."""
-    spec = models.load_model_spec(MANY)
+    spec, _ = models.for_spoken(DETECT)
     clips = {code: clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], args.clips) for code in args.languages}
     recognizer = load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE)
     report = {"told": "the language" if not args.detect else DETECT, "languages": {}}

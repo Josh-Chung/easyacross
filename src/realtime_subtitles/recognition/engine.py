@@ -17,6 +17,7 @@ PC_AUDIO = "pc_audio"
 MICROPHONE = "microphone"
 SHORT_LABELS = {PC_AUDIO: "PC", MICROPHONE: "Mic"}  # the source marks: window, transcript, CLI (TF3, DI3)
 
+EN_ZH = "en_zh"  # a source speaks English and Chinese, also mixed in one sentence
 DETECT = "detect"  # what a source is told is spoken when it may be any of the model's languages (issue #2)
 
 CHUNK_SECONDS = 0.48  # audio fed to a recognizer at a time: 480-960 ms, not 160 ms (RE2)
