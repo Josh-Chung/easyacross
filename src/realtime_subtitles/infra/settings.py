@@ -5,6 +5,11 @@ copy in its bundle (packaging/realtime_subtitles.spec). Each user's own
 choices live in %APPDATA%\\RealtimeSubtitles\\settings.json: only what the user
 changed, layered over the defaults, as plain JSON. Keys never go there
 (TR9), and nothing from speech does (B1).
+
+The file says which version of it this is. One without a version is from
+before the languages could be chosen (issue #2): its user goes on with
+Chinese and English, whatever language Windows speaks, so an update changes
+nothing for them. A new user has no file, and starts from Windows' language.
 """
 
 import copy
@@ -17,6 +22,8 @@ from pathlib import Path
 from realtime_subtitles.infra.paths import settings_root
 
 USER_FILE = "settings.json"
+VERSION = 2  # the user file's: 2 since the [languages] section
+_BEFORE_LANGUAGES = {"translate_into": "zh-Hans", "second": "en", "pc_audio": "en_zh", "microphone": "en_zh"}
 
 
 def _defaults_path() -> Path:
@@ -28,7 +35,6 @@ def _defaults_path() -> Path:
 def load_defaults() -> dict:
     """Every default setting, as nested tables."""
     return tomllib.loads(_defaults_path().read_text(encoding="utf-8"))
-
 
 
 def user_settings_path() -> Path:
@@ -43,7 +49,12 @@ def _user_choices(path: Path) -> dict:
         return {}
     except (OSError, ValueError):  # damaged or unreadable: the defaults stand, and the next save replaces it
         return {}
-    return {section: values for section, values in choices.items() if isinstance(values, dict)} if isinstance(choices, dict) else {}
+    if not isinstance(choices, dict):
+        return {}
+    choices = {section: values for section, values in choices.items() if isinstance(values, dict)}
+    if "version" not in choices.get("settings_file", {}):
+        choices["languages"] = {**_BEFORE_LANGUAGES, **choices.get("languages", {})}
+    return choices
 
 
 def load_settings(path: Path | None = None) -> dict:
@@ -59,6 +70,7 @@ def save_setting(section: str, key: str, value, path: Path | None = None) -> Non
     path = path or user_settings_path()
     choices = _user_choices(path)
     choices.setdefault(section, {})[key] = value
+    choices["settings_file"] = {"version": VERSION}
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(choices, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

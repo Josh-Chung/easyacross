@@ -14,10 +14,25 @@ A lookup (#7) has neither guess nor previous line: a tie is translated into
 the language the interface shows (Josh, 2026-12-19, URD open point 6).
 """
 
+from dataclasses import dataclass
+
 from realtime_subtitles.pipeline.stumbles import CHINESE, TOKEN
+from realtime_subtitles.translation.languages import same_language
 
 ENGLISH = "en"
 CHINESE_LANGUAGE = "zh"
+
+
+@dataclass(frozen=True)
+class Targets:
+    """What lines go into (issue #2, PRD F3): your language, or the second one when the line is already in yours."""
+
+    yours: str
+    second: str = ""  # "": off
+
+    def for_language(self, language: str) -> str:
+        """The language a line in this one goes into; "": nowhere, it is in yours and there is no second one."""
+        return self.second if same_language(language, self.yours) else self.yours
 
 
 def direction(final: str, pair: tuple[str, str], guess: str = "", previous: str = "") -> tuple[str, str]:

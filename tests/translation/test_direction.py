@@ -2,7 +2,7 @@
 
 import pytest
 
-from realtime_subtitles.translation.direction import direction
+from realtime_subtitles.translation.direction import Targets, direction
 
 PAIR = ("en", "zh")
 
@@ -29,6 +29,19 @@ CASES = [
 def test_the_larger_count_names_the_source_language(case, final, guess, previous, source):
     target = "zh" if source == "en" else "en"
     assert direction(final, PAIR, guess, previous) == (source, target)
+
+
+@pytest.mark.parametrize("line, yours, second, into", [
+    ("ja", "fr", "en", "fr"),  # any other language goes into yours
+    ("fr", "fr", "en", "en"),  # yours goes into the second one
+    ("fr", "fr", "", ""),  # with no second one, nowhere: no request
+    ("fr-CA", "fr", "en", "en"),  # a variant of yours is yours
+    ("zh-Hans", "zh-Hant", "en", "en"),  # Chinese is never "translated" between its two scripts
+    ("en", "zh-Hans", "en", "zh-Hans"), ("zh-Hans", "zh-Hans", "en", "en"),  # as before issue #2
+    ("", "fr", "en", "fr")])  # not known yet
+def test_a_line_goes_into_your_language_or_into_the_second_when_it_is_already_yours(line, yours, second, into):
+    """Issue #2, PRD F3."""
+    assert Targets(yours, second).for_language(line) == into
 
 
 def test_the_tr3_example_is_translated_into_english():

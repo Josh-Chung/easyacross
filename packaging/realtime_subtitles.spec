@@ -40,6 +40,8 @@ a = Analysis(
     binaries=collect_dynamic_libs("sherpa_onnx"),
     datas=[
         (str(ROOT / "src" / "realtime_subtitles" / "recognition" / "models.toml"), "realtime_subtitles/recognition"),
+        # The languages to translate into (translation/languages.py, issue #2)
+        (str(ROOT / "src" / "realtime_subtitles" / "translation" / "languages.toml"), "realtime_subtitles/translation"),
         # The test slice's pins, for Test my PC (RE6); the slice itself is downloaded
         (str(ROOT / "src" / "realtime_subtitles" / "pctest" / "test_slice.toml"), "realtime_subtitles/pctest"),
         # The subtitle typeface, its license and its pins (M5)

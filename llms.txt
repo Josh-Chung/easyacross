@@ -60,6 +60,7 @@ Read these points before answering questions about the project:
 - [Pipeline timing tool](tools/measure_pipeline.py): Plays the public test slice through a real session from stand-in devices and judges each Step 3 target it can measure; numbers only
 - [Spoken times](tools/spoken_times.py): For the timing tool, when each word and each line was spoken, read from the model's own token times without changing the app, and what closed each line; times only
 - [Translation record](tools/translation_record.py): For the timing tool, every translation attempt -- when, how long, and how it ended, by the connector's code -- and the translation line for each ten minutes; times, counts and codes only
+- [Language list tool](tools/make_language_list.py): Writes the app's list of 154 languages to translate into (`translation/languages.toml`) from Microsoft Translator's own, with each name in the interface's languages
 - [Languages measuring tool](tools/measure_languages.py): For more spoken languages (issue #2), two models at the live pace, one per source (speed, CPU, memory, word delays), and error rates, first words after a pause and end marks on FLEURS sentences
 - [Process load](tools/process_load.py): For the timing tool, each program's CPU use every 5 s through Windows' own calls, so a stream falling behind can be laid against another program's load
 - [Test fixtures](tests/fixtures/README.md): Where the public-domain test WAV comes from, its license, how to rebuild it, and what the model decodes

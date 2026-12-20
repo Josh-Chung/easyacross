@@ -7,8 +7,20 @@
 # Manager (translation.md TR9).
 
 [language]
-# The two languages each final is translated between (TR2)
+# The two languages each final is translated between (TR2), until the choices below are in use
 pair = ["en", "zh"]
+
+[languages]
+# issue #2 (docs/more-languages-prd.md F2). A line goes into your language, or into the second one when it is
+# already in yours. Codes are Microsoft Translator's (translation/languages.toml).
+# translate_into: follow_windows (Windows' display language), or a code. second: automatic (English; off when
+# yours is English), off, or a code; the same language as yours counts as off.
+translate_into = "follow_windows"
+second = "automatic"
+# What each source speaks: automatic (en_zh on an English or Chinese Windows, detect on any other), en_zh
+# (English and Chinese, also mixed), detect, or one language's code
+pc_audio = "automatic"
+microphone = "automatic"
 
 [translator]
 # Microsoft Translator, free tier F0 (TR4). Paid translation stays off until
@@ -78,7 +90,7 @@ threads = 2
 line_closing_silence = 1.2
 
 [interface]
-# The interface's own language (issue #5, docs/interface-language.md); not the language pair above.
+# The interface's own language (issue #5, docs/interface-language.md); not the languages above.
 # follow_windows: Chinese when Windows' display language is Chinese -- Simplified or Traditional --
 # English otherwise. Or en, zh_Hans, zh_Hant. A change applies at the next start.
 language = "follow_windows"
