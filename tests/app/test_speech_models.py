@@ -103,6 +103,7 @@ def test_a_file_the_full_check_finds_wrong_is_reported_and_the_next_start_tries_
 
 def test_a_model_that_is_not_on_this_pc_is_found_at_once_by_its_files(monkeypatch, tmp_path):
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     found = SpeechModels().missing(EN_ZH)
     assert isinstance(found, FileNotFoundError) and "speech model" in str(found) and found.spec.key == SMALL
     assert found.failing == {"encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"}
@@ -112,6 +113,7 @@ def test_a_model_that_is_not_on_this_pc_is_found_at_once_by_its_files(monkeypatc
 def test_a_loaded_model_is_never_looked_for_on_the_disk(loads, monkeypatch, tmp_path):
     """The data folder may be on a sleeping drive, and this is asked on the window's thread."""
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     speech = ready()
     speech.engine(PC_AUDIO, "ja").result(2)
     assert speech.missing("ko") is None and speech.missing(EN_ZH) is not None

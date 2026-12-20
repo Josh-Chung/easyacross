@@ -7,7 +7,8 @@ comes from and where it goes, and fetches nothing until the user clicks
 Download. While it downloads, a bar fills and Cancel stops it; what arrived
 is kept, and the next Download continues from there. A dropped connection is
 tried again by itself first (app/model_download.py). A file that fails its
-SHA-256 check is deleted and named, with Retry. Closing the window stops a
+SHA-256 check is deleted and named, with Retry. Before a download the user can
+choose another folder for the speech models (ui/model_folder.py). Closing the window stops a
 download as Cancel does, and, with the model not in place, means Not now. The
 download runs on its own thread; the window
 hears its progress through queued signals.
@@ -26,24 +27,23 @@ from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.models import ModelSpec
-from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, style_sheet
+from realtime_subtitles.ui.model_folder import ModelFolder
+from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, start_thread, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
 STEPS = 1000  # the bar counts in thousandths, whatever the size
 
 
-def start_thread(work) -> None:
-    threading.Thread(target=work, name="model-download", daemon=True).start()
-
-
 class ModelDownloadWindow(Page):
     ready = Signal()  # every file downloaded and matching its pin
     declined = Signal()  # closed with the model not in place: not now
+    working = Signal(bool)  # a download, or a copy to another folder, is going on
     _progressed = Signal(int, int)  # from the download thread
     _unpacking = Signal()  # from the download thread: an archive has arrived and is being taken apart
     _finished = Signal(object)  # from the download thread: the problems left, or None when stopped
 
-    def __init__(self, planner=plan_download, opener=pinned.open_url, runner=start_thread, pause=time.sleep):
+    def __init__(self, planner=plan_download, opener=pinned.open_url, runner=start_thread, pause=time.sleep,
+                 folder: str = "", pick_folder=None):
         super().__init__()
         self.setWindowFlag(Qt.WindowType.Window)
         self.setWindowTitle(t("Speech model - {app}", app=APP_NAME))
@@ -68,6 +68,10 @@ class ModelDownloadWindow(Page):
         self.row(t("Size"), self.size)
         self.row(t("From"), self.source)
         self.row(t("Saved in"), self.folder)
+        self.folder_choice = ModelFolder(self, folder, pick_folder, runner)
+        self.folder_choice.chosen.connect(lambda chosen: self.changed.emit("speech_models", "folder", chosen))
+        self.folder_choice.busy.connect(lambda on: self.action.setEnabled(not on))
+        self.folder_choice.busy.connect(self.working)
         self.bar = QProgressBar()
         self.bar.setRange(0, STEPS)
         self.bar.setTextVisible(False)  # the words below say it
@@ -91,6 +95,20 @@ class ModelDownloadWindow(Page):
     def set_running(self, running: bool) -> None:
         self._running = running
 
+    def hold(self, on: bool) -> None:
+        """The settings window is copying the models to another folder: no download and no other choice meanwhile."""
+        self.action.setEnabled(not on)
+        self.folder_choice.set_enabled(not on)
+
+    def reflect(self, section: str, key: str, value) -> None:
+        """Another folder for the models, chosen here or in the settings, and saved: look there."""
+        if (section, key) == ("speech_models", "folder"):
+            self.folder_choice.reflect(value)
+            if self.isVisible() and not self._working:
+                self._replan()
+                if self._complete:  # the model was there already
+                    self.ready.emit()
+
     def open(self, failing=(), spec: ModelSpec | None = None) -> None:
         """Shown with the model as it is now (None: the default one); while one downloads, only brought forward."""
         if not self._working:
@@ -102,6 +120,7 @@ class ModelDownloadWindow(Page):
 
     def closeEvent(self, event) -> None:
         self._stop.set()  # closing stops a download, as Cancel does; what arrived is kept
+        self.folder_choice.stop()
         super().closeEvent(event)
         if not self._complete:
             self.declined.emit()
@@ -149,6 +168,8 @@ class ModelDownloadWindow(Page):
 
     def _start(self, plan: DownloadPlan) -> None:
         self._working = True
+        self.working.emit(True)
+        self.folder_choice.set_enabled(False)
         self._stop.clear()
         self.action.setHidden(True)
         self.not_now.setHidden(True)
@@ -183,6 +204,8 @@ class ModelDownloadWindow(Page):
 
     def _show_result(self, left) -> None:
         self._working = False
+        self.working.emit(False)
+        self.folder_choice.set_enabled(True)
         self.cancel.setHidden(True)
         self.not_now.setHidden(False)
         self.action.setHidden(False)

@@ -18,6 +18,12 @@ second = "automatic"
 pc_audio = "automatic"
 microphone = "automatic"
 
+[speech_models]
+# Where the speech models are kept (docs/more-languages-prd.md F14): empty is models\ in the data folder, which is
+# %LOCALAPPDATA%\RealtimeSubtitles, or the folder RTS_DATA_DIR names. Only the models: a slow or full drive is the
+# reason to choose another. The app copies the models it has there before it uses the new folder
+folder = ""
+
 [translator]
 # Microsoft Translator, free tier F0 (TR4). Paid translation stays off until
 # the user switches it on (B2); its connectors and presets arrive in M4 with

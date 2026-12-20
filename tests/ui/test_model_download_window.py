@@ -7,6 +7,7 @@ import pytest
 
 from realtime_subtitles.app.model_download import ModelNotReady, plan_download
 from realtime_subtitles.infra import pinned
+from realtime_subtitles.infra.settings import save_setting
 from realtime_subtitles.recognition import models
 from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
 from tests.app.test_model_download import (CONTENT, ArchiveServer, FakeServer, Flaky, plenty, tiny_archived_spec,
@@ -61,6 +62,7 @@ def test_a_model_in_an_archive_says_it_is_being_unpacked(make, tmp_path):
 
 def test_the_model_it_replaces_is_named_with_its_folder_and_size_once_this_one_is_in_place(make, monkeypatch, tmp_path):
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     old = models.model_dir(models.load_model_spec("x-asr-zh-en-480ms"))
     old.mkdir(parents=True)
     (old / "encoder-480ms.onnx").write_bytes(b"x" * 2_000_000)
@@ -165,3 +167,72 @@ def test_during_a_session_no_start_is_asked_for(make):
     window.set_running(True)
     window.action.click()
     assert "downloaded and checked" in window.status.text() and "Start" not in window.status.text()
+
+
+@pytest.fixture
+def make_choosing(qapp, monkeypatch, tmp_path):
+    """The window wired as the app wires it: a folder chosen is saved, and said back to every window."""
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))
+    monkeypatch.setattr(models, "app_models", lambda: [tiny_spec()])
+    made = []
+
+    def make(pick, runner=lambda work: work()):
+        window = ModelDownloadWindow(planner=lambda asked, failing=(): plan_download(tiny_spec(), None, failing, plenty),
+                                     opener=FakeServer(), runner=runner, pause=lambda seconds: None,
+                                     pick_folder=lambda current: str(pick))
+        window.readies, window.busy = [], []
+        window.ready.connect(lambda: window.readies.append(True))
+        window.working.connect(window.busy.append)
+        window.changed.connect(lambda *change: (save_setting(*change), window.reflect(*change)))
+        window.open()
+        made.append(window)
+        return window
+
+    yield make
+    for window in made:
+        window.close()
+
+
+def test_another_folder_can_be_chosen_before_the_download(make_choosing, tmp_path):
+    """Issue #2, PRD F14: a full C: drive is no reason to download there first."""
+    window = make_choosing(tmp_path / "roomy")
+    window.folder_choice.browse_button.click()
+    model = tmp_path / "roomy" / tiny_spec().key
+    assert window.folder.text() == str(model) and window.action.text() == "Download" and window.readies == []
+    window.action.click()
+    assert models.check_files(tiny_spec(), model) == [] and window.readies == [True] and window.busy == [True, False]
+    assert not (tmp_path / "data" / "models" / tiny_spec().key).exists()
+
+
+def test_choosing_a_folder_that_has_the_model_needs_no_download(make_choosing, tmp_path):
+    model = tmp_path / "copied" / tiny_spec().key
+    model.mkdir(parents=True)
+    for role, data in CONTENT.items():
+        (model / f"{role}.bin").write_bytes(data)
+    window = make_choosing(tmp_path / "copied")
+    window.folder_choice.browse_button.click()
+    assert window.size.text() == "Already downloaded" and window.readies == [True]  # what waited for it goes on
+
+
+def test_the_folder_stays_while_a_model_is_downloaded_or_the_settings_copy_them(make_choosing, tmp_path):
+    works = []
+    window = make_choosing(tmp_path / "other", runner=works.append)
+    window.hold(True)
+    assert not window.action.isEnabled() and not window.folder_choice.browse_button.isEnabled()
+    window.hold(False)
+    window.action.click()
+    assert window.busy == [True] and not window.folder_choice.browse_button.isEnabled()
+    works.pop()()
+    assert window.busy == [True, False] and window.folder_choice.browse_button.isEnabled()
+
+
+def test_closing_the_window_stops_a_copy_and_the_folder_stays(make_choosing, tmp_path):
+    works, window = [], make_choosing(tmp_path / "other", runner=lambda work: works.append(work))
+    window.action.click()
+    works.pop()()  # downloaded into the data folder
+    window.folder_choice.browse_button.click()
+    assert not window.action.isEnabled()
+    window.close()
+    works.pop()()
+    assert models.models_root() == tmp_path / "data" / "models" and window.action.isEnabled()

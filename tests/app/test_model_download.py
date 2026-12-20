@@ -266,6 +266,7 @@ def test_the_command_downloads_a_model_in_an_archive_too(tmp_path):
 def test_the_folder_of_the_model_this_one_replaces_is_found_with_its_size(monkeypatch, tmp_path):
     """The app never deletes it; the window says it may go (issue #2, PRD F5)."""
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     assert model_download.replaced(models.load_model_spec()) is None
     old = models.model_dir(models.load_model_spec("x-asr-zh-en-480ms"))
     old.mkdir(parents=True)

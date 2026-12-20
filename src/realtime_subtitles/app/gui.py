@@ -247,7 +247,11 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.finished.connect(switch_window.close)
     controller.message.connect(lambda text: tray.icon.showMessage(APP_NAME, text))
     controller.finished.connect(settings_window.close)  # its level meter lets go of the microphone
-    download_window = ModelDownloadWindow()
+    download_window = ModelDownloadWindow(folder=settings["speech_models"]["folder"])
+    download_window.changed.connect(controller.apply_setting)  # another folder for the speech models
+    controller.setting_changed.connect(download_window.reflect)
+    download_window.working.connect(lambda on: settings_window.models_folder.set_enabled(not on))  # one at a time
+    settings_window.models_folder.busy.connect(download_window.hold)
     controller.model_needed.connect(download_window.ask)
     controller.running_changed.connect(download_window.set_running)
     download_window.ready.connect(controller.model_ready)

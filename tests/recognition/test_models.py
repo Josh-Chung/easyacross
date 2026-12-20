@@ -6,6 +6,8 @@ from dataclasses import replace
 
 import pytest
 
+from realtime_subtitles.infra.paths import data_root
+from realtime_subtitles.infra.settings import save_setting
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH
 
@@ -77,12 +79,25 @@ def test_an_unknown_model_is_refused_by_name():
 def test_model_files_are_found_in_the_users_models_folder(monkeypatch, tmp_path):
     monkeypatch.delenv("RTS_DATA_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     assert models.model_dir(models.load_model_spec()) == tmp_path / "RealtimeSubtitles" / "models" / "x-asr-zh-en-480ms-int8"
 
 
 def test_model_files_follow_the_data_folder(monkeypatch, tmp_path):
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     assert models.model_dir(models.load_model_spec()) == tmp_path / "models" / "x-asr-zh-en-480ms-int8"
+
+
+def test_the_folder_chosen_in_the_settings_holds_the_models_and_nothing_else_moves(monkeypatch, tmp_path):
+    """Issue #2, PRD F14: every caller asks model_dir, so Test my PC's own process and the tools follow it too."""
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))
+    save_setting("speech_models", "folder", str(tmp_path / "fast drive"))
+    assert models.model_dir(models.load_model_spec()) == tmp_path / "fast drive" / "x-asr-zh-en-480ms-int8"
+    assert data_root() == tmp_path / "data"
+    save_setting("speech_models", "folder", "")
+    assert models.models_root() == models.default_root() == tmp_path / "data" / "models"
 
 
 def tiny_model(folder):

@@ -70,8 +70,11 @@ That needs a speech model, downloaded once (about 134 MB).
 3. Every file is checked against its checksum. A file that does not match
    is deleted and named; click **Retry**.
 
-The model goes to `%LOCALAPPDATA%\RealtimeSubtitles\models`. Uninstalling
-removes it.
+The model goes to `%LOCALAPPDATA%\RealtimeSubtitles\models`. To keep it on
+another drive, click **Browse...** in that window, or later in
+**Settings...**, **Languages**; the app copies the model there for you. Pick
+a drive inside the PC: from a slow USB drive the model can take minutes to
+load. Uninstalling removes the model, wherever you keep it.
 
 **Where the app lives:** its icon sits in the taskbar's notification area,
 near the clock (it may hide behind the **^** arrow). Right-click the icon

@@ -60,6 +60,12 @@ def test_uninstalling_deletes_the_models_and_the_test_slice_and_nothing_else_of_
     assert not re.search(r"\{(userappdata|appdata|userdocs|mydocs)\}", SCRIPT)  # settings and the save folder stay
 
 
+def test_uninstalling_has_the_app_remove_its_models_from_a_folder_the_user_chose():
+    """PK2 and issue #2's F14: before the program goes, since only it can read the settings and name its own files."""
+    run = SCRIPT.split("[UninstallRun]", 1)[1].split("[Code]", 1)[0]
+    assert r'Filename: "{app}\RealtimeSubtitles-cli.exe"; Parameters: "--remove-models"; Flags: runhidden' in run
+
+
 def test_a_build_folder_missing_a_program_or_the_notices_is_named(tmp_path):
     (tmp_path / "RealtimeSubtitles.exe").write_bytes(b"MZ")
     assert make_installer.missing(tmp_path) == ["RealtimeSubtitles-cli.exe", "THIRD-PARTY-NOTICES.txt"]

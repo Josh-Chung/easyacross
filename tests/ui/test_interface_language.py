@@ -38,11 +38,12 @@ from realtime_subtitles.translation.presets import PRESETS, PRICES, build_provid
 from realtime_subtitles.translation.provider import KeyRejected, ProviderReply
 from realtime_subtitles.translation.quota import FREE_CHARACTERS, Usage
 from realtime_subtitles.translation.translator import KEY_REJECTED, PAUSED, TranslationNotice, Translator
-from realtime_subtitles.ui import settings_saving, theme
+from realtime_subtitles.ui import model_folder, settings_saving, theme
 from realtime_subtitles.ui import test_my_pc_window as pc_window
 from realtime_subtitles.ui.hotkeys import HotkeyHost
 from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
 from realtime_subtitles.ui.settings_general import GeneralPage
+from realtime_subtitles.ui.settings_languages import LanguagesPage
 from realtime_subtitles.ui.settings_look import LookPage
 from realtime_subtitles.ui.settings_sources import SourcesPage
 from realtime_subtitles.ui.settings_translation import TranslationPage
@@ -234,6 +235,22 @@ def test_the_saving_page_shows_no_english(qapp, chinese, monkeypatch):
     page.reflect("save_folder", "path", "D:/Elsewhere")
     assert not (page.transcript_note.isHidden() or page.folder_note.isHidden() or page.onedrive_warning.isHidden())
     assert english_left(shown_texts(page, names_shown=[page.folder_path])) == []  # a path is a name
+
+
+def test_the_languages_page_shows_no_english(qapp, chinese, monkeypatch, tmp_path):
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))  # no model there: never this PC's own
+    monkeypatch.setattr(model_folder, "in_onedrive", lambda folder: True)
+    page = LanguagesPage(copy.deepcopy(load_defaults()), pick_folder=lambda current: str(tmp_path / "new"))
+    page.folder.browse_button.click()
+    texts = [page.title] + shown_texts(page, names_shown=[page.folder_path])
+    assert not page.folder.warning.isHidden()
+    for left in (["tokens.txt"], None):  # a copy that failed, one that was stopped, and one on its way
+        page.folder._show_result("", str(tmp_path), left)
+        texts += [page.folder.warning.text(), page.folder.note.text()]
+    page.folder._show_progress(1, 2)
+    page.folder._take("", tmp_path, moved=True)
+    texts += [page.folder.note.text().replace(str(tmp_path), "")]
+    assert english_left(texts, names=["tokens.txt", "OneDrive", "USB"]) == []
 
 
 class NearTheLimit:

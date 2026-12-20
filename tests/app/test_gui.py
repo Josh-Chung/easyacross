@@ -198,6 +198,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
 
     made = {}
     build, build_settings = controllers.Controller, settings_window.SettingsWindow
+    build_download = model_download_window.ModelDownloadWindow
 
     def keep(name, thing):
         made[name] = thing
@@ -218,6 +219,16 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
             flipped(source, controller.tray._sources[source].trigger)
             flipped(source, boxes[source].click)
         flipped(MICROPHONE, lambda: controller.hotkeys.pressed.emit("toggle_microphone"))
+        # issue #2's F14: one folder for the models in both windows, and never a download beside a copy
+        folder, download = made["settings"].models_folder, made["download"]
+        folder.chosen.emit(str(tmp_path / "chosen"))
+        assert models.models_root() == folder.root == download.folder_choice.root == tmp_path / "chosen"
+        download.working.emit(True)
+        folder.busy.emit(True)
+        assert not folder.browse_button.isEnabled() and not download.action.isEnabled()
+        download.working.emit(False)
+        folder.busy.emit(False)
+        assert folder.browse_button.isEnabled() and download.action.isEnabled()
         controller.quit()
         controller.wait_idle()
         controller.tray.icon.hide()
@@ -229,6 +240,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
     monkeypatch.setattr(controllers, "Controller", lambda *args: keep("controller", build(*args)))
     monkeypatch.setattr(settings_window, "SettingsWindow", lambda settings: keep("settings", build_settings(
         settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys())))
+    monkeypatch.setattr(model_download_window, "ModelDownloadWindow", lambda **asked: keep("download", build_download(**asked)))
     monkeypatch.setattr(hotkeys, "HotkeyHost", FakeHotkeys)
     monkeypatch.setattr(gui, "start_interface_language", lambda app, settings: None)
     monkeypatch.setattr(gui.SpeechModels, "missing", lambda self, spoken: None)

@@ -7,6 +7,7 @@ styles (H4): a heading, the body, and help text. Rows stay on one left edge
 words, starting with "Warning:", never by color alone (H5).
 """
 
+import threading
 from html import escape
 
 from PySide6.QtCore import QPointF, Qt, Signal
@@ -85,6 +86,11 @@ def style_sheet() -> str:
         f" QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}"
         f" QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}"
     )
+
+
+def start_thread(work) -> None:
+    """Work too long for a window's own thread; it may only emit signals."""
+    threading.Thread(target=work, name="window-work", daemon=True).start()
 
 
 def paint_arrow(widget: QWidget, area, up: bool, enabled: bool) -> None:

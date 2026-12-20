@@ -168,6 +168,10 @@ Windows 10 22H2 or Windows 11, x64.
    .venv/Scripts/python -m realtime_subtitles.app.main --download-model
    ```
 
+   The app can keep the models alone in another folder (Settings,
+   Languages); this command and the tools then use that folder too. A drive
+   inside the PC loads them fastest.
+
    The desktop app does the same by itself: opened without its model, it
    shows the download size and fetches the model once you click Download.
 
@@ -334,8 +338,9 @@ Windows 10 22H2 or Windows 11, x64.
    It writes `build/installer/RealtimeSubtitles-Setup-<version>.exe`, which
    installs into the user's own Programs folder with no admin rights and adds
    a Start menu entry. Its uninstaller removes the program, the downloaded
-   models and Test my PC's test slice, and keeps the save folder, the
-   settings and Test my PC's results.
+   models (in a folder the user chose, only the app's own files) and Test my
+   PC's test slice, and keeps the save folder, the settings and Test my PC's
+   results.
 
    Then test the installer in a clean Windows Sandbox:
 

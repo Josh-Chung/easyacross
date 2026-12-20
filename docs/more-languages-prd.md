@@ -256,6 +256,31 @@ translator tells it.
   `llms.txt`, and the third-party notices: both model files, OpenMDW-1.1, and
   FLEURS (CC BY 4.0) as a test set.
 
+**F14. The folder the speech models are kept in** (asked for and built
+2026-12-21; `app/model_folder.py`, `ui/model_folder.py`)
+
+- **Why:** from a slow USB drive, one model took over two minutes to load;
+  from the PC's own disk, four seconds. And a full C: drive has no room.
+- **Where to choose it:** Settings → Languages → Speech models, and the
+  download window, so a new user can choose before anything is downloaded.
+  **Browse...** picks a folder, **Default folder** goes back to `models\`
+  in the data folder.
+- **The app never loses a model by it:** the models it has are copied, each
+  file is checked against its SHA-256, and only then is the new folder used.
+  A copy that fails or is stopped changes nothing.
+- A folder that already holds the models is used at once. Picking a whole
+  data folder means the `models\` inside it.
+- **The old files stay.** The page names their folder; only the user deletes
+  them.
+- A folder in OneDrive gets a warning: OneDrive would upload the models, and
+  may remove them from the PC.
+- A download and a copy never run at the same time.
+- **Uninstalling** removes the app's own files from the chosen folder by
+  name, and nothing else in it (PK2).
+- Only the models move. Logs, recordings and test sets stay in the data
+  folder. The developer tools look for their candidate models in the chosen
+  folder too, and the app copies only its own two.
+
 ### The PC test (RE4), first
 
 On Josh's laptop, mains power, the app closed. Nothing for Josh to record:

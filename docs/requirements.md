@@ -53,6 +53,7 @@ microphone on Input 1.
 | 22 | Tell when a copy pushes out a clipboard history entry | On: after a copy that pushed the oldest entry out of a full clipboard history (25 entries), the popup says so; its Don't tell me again turns this off, and Settings, General turns it back on (Josh, 2026-12-19) | Issue #7 |
 | 23 | Save lookups | Off; when on, each translated lookup is added to `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text and its translation, a part hidden from the translator saved as `[hidden]`; the file is only ever added to; switched in the tray menu and in Settings, Saving (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)) | Issue #7 |
 | 24 | Subtitle window shown | Yes; remembered: the app starts with the window shown or hidden as it was left (the tray's Show subtitle window, Ctrl+Alt+H, a click on the tray icon), and starting a session shows it (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)) | Issue #7 |
+| 25 | Speech models' folder | `models` in the data folder; another folder is chosen in Settings, Languages, or in the download window, and the models are copied and checked before it is used (added 2026-12-21, [more-languages-prd.md](more-languages-prd.md) F14) | Issue #2 |
 
 Keys never go in this table, in `config/defaults.toml` or in any other file;
 they go in Windows Credential Manager (TR9).

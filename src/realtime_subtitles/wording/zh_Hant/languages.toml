@@ -1,0 +1,16 @@
+# The settings window's Languages page (ui/settings_languages.py, ui/model_folder.py, app/model_folder.py), Traditional Chinese.
+# Terms: ../terms.toml.
+"Languages" = "語言"
+"Speech models" = "語音模型"
+"English and Chinese" = "英文和中文"
+"Other languages" = "其他語言"
+"Downloaded ({size})" = "已下載（{size}）"
+"Not downloaded ({size})" = "未下載（{size}）"
+"A model loads fastest from a drive inside the PC; from a slow USB drive it can take minutes." = "模型放在電腦內建硬碟上載入最快；放在較慢的 USB 硬碟上可能需要幾分鐘。"
+"Choose the folder for the speech models" = "選擇存放語音模型的資料夾"
+"The speech models cannot be kept in {folder}: {problem}" = "無法將語音模型存放在 {folder}：{problem}"
+"Copying the speech models: {done} of {total}" = "正在複製語音模型：{done} / {total}"
+"Copying stopped: the folder is not changed." = "複製已停止：資料夾沒有變更。"
+"The folder is not changed, because copying failed: {problem}" = "複製失敗，因此資料夾沒有變更：{problem}"
+"The speech models are in the new folder. Those in {folder} are no longer used: you can delete them." = "語音模型已在新資料夾中。{folder} 中的模型不再使用：你可以刪除它們。"
+"This folder is inside OneDrive, which uploads the speech models and may remove them from this PC. Choose a local folder." = "此資料夾位於 OneDrive 中，OneDrive 會上傳語音模型，還可能將它們從這台電腦上移除。請選擇本機資料夾。"

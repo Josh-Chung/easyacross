@@ -8,9 +8,11 @@ from pathlib import Path
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.pinned import PinnedFile
+from realtime_subtitles.infra.settings import load_settings
 from realtime_subtitles.recognition.engine import CHUNK_SECONDS, DETECT, EN_ZH
 
 HUGGING_FACE = "https://huggingface.co/"
+MODELS = "models"  # their folder inside the data folder
 ARCHIVE_PIN = "archive sha256 "  # a release archive's revision: this, then its published SHA-256
 
 
@@ -92,6 +94,11 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
     )
 
 
+def app_models() -> list[ModelSpec]:
+    """The models the app itself uses: the default one, and the one of many languages."""
+    return [load_model_spec(), load_model_spec(_model_list()["many_languages"])]
+
+
 def spoken_languages() -> tuple[str, ...]:
     """The languages a source can be told it speaks, besides English and Chinese together, and DETECT."""
     return load_model_spec(_model_list()["many_languages"]).languages
@@ -109,9 +116,20 @@ def for_spoken(spoken: str) -> tuple[ModelSpec, str]:
     return many, spoken
 
 
+def default_root() -> Path:
+    """Where the models are kept unless the user chose a folder: inside the data folder, outside the app (RE5)."""
+    return data_root() / MODELS
+
+
+def models_root() -> Path:
+    """Where the models are kept: the folder chosen in the settings (issue #2, PRD F14), or default_root."""
+    chosen = load_settings().get("speech_models", {}).get("folder", "")
+    return Path(chosen) if chosen else default_root()
+
+
 def model_dir(spec: ModelSpec) -> Path:
-    """The model's folder inside the data folder, outside the app (RE5)."""
-    return data_root() / "models" / spec.key
+    """The model's own folder."""
+    return models_root() / spec.key
 
 
 def check_files(spec: ModelSpec, folder: Path) -> list[str]:
