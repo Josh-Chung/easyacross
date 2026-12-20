@@ -79,7 +79,7 @@ def test_sentences_with_digits_can_be_judged_apart_for_the_model_writes_numbers_
 def test_the_spoken_choice_names_the_model_and_what_it_is_told():
     small, many = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
     assert spoken_choice("en_zh") == (small, "")
-    assert spoken_choice("detect") == (many, "auto")
+    assert spoken_choice("detect") == (many, "detect")
     assert spoken_choice("ja") == (many, "ja")
     with pytest.raises(ValueError, match="xx"):
         spoken_choice("xx")

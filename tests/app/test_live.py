@@ -86,7 +86,7 @@ from dataclasses import replace
 
 from realtime_subtitles.app import live
 from realtime_subtitles.app.live import LiveReport, describe, show_item
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Line
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, TRANSLATED, Line
 from realtime_subtitles.pipeline.stream_worker import LISTENING, StreamNotice
 from realtime_subtitles.recognition.engine import FINAL, RecognitionEvent
 from realtime_subtitles.translation.provider import ProviderReply
@@ -106,6 +106,9 @@ def test_a_translated_line_shows_once_then_its_translation():
     show_item(replace(a_line(2, "a second line"), status=NOT_TRANSLATED), report, True, seen.append)
     assert seen == ["[Mic] hello there", "      -> 你好", "[Mic] a second line", "      -> (not translated)"]
     assert (report.lines[MICROPHONE], report.translated, report.not_translated) == (2, 1, 1)
+    before = list(seen)
+    show_item(replace(a_line(3), status=NOT_NEEDED), report, True, seen.append)  # already in the user's language
+    assert seen == before and (report.translated, report.not_translated) == (1, 1)
 
 
 def test_without_a_translator_a_line_shows_once_with_no_mark():

@@ -1,12 +1,12 @@
 """What the [languages] settings choose, with Windows' display language for what the user has not chosen (issue #2, PRD F2)."""
 
 from realtime_subtitles.infra.display_language import windows_display_language
+from realtime_subtitles.recognition.engine import DETECT
 from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.languages import ENGLISH, from_windows, languages, same_language
 
 OFF = "off"  # no second language
 EN_ZH = "en_zh"  # a source speaks English and Chinese, also mixed in one sentence
-DETECT = "detect"  # a source may speak any of the new model's languages
 
 
 def targets_from(chosen: dict, windows: str) -> Targets:

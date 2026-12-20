@@ -66,6 +66,7 @@ start_log_file(data_root() / "logs")
 settings = load_defaults()
 settings["lookups"]["save"] = mode != "off"
 settings["save_folder"]["path"] = str(save)
+settings["languages"]["translate_into"] = "zh-Hans"  # whatever this PC's Windows speaks
 save_setting("lookups", "save", mode != "off")  # a settings file, to be searched too
 shown = queue.Queue()
 lookups = flow.Lookups(settings, shown.put, Usage(usage_file()),
@@ -115,10 +116,14 @@ def holders(folder: Path, needles) -> list[str]:
 
 
 def answer(record):
-    """Microsoft's replies: a translation that keeps the marker it was sent; the language list, with its ETag."""
+    """Microsoft's replies: a translation that keeps the marker it was sent; the language list, with its ETag.
+
+    A text sent without its language is said to be in the one asked for, so it is sent once more, the other way."""
     if record["method"] == "POST":
-        sent = record["body"]["inputs"][0]["text"]
-        return 200, {}, {"value": [{"translations": [{"text": f"译文：{sent}", "language": "zh-Hans"}]}]}
+        [asked] = record["body"]["inputs"]
+        into = asked["targets"][0]["language"]
+        found = {} if "language" in asked else {"detectedLanguage": {"language": into, "score": 1.0}}
+        return 200, {}, {"value": [{**found, "translations": [{"text": f"译文：{asked['text']}", "language": into}]}]}
     return 200, {"ETag": '"languages-1"'}, {"translation": {}}
 
 
@@ -150,10 +155,11 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     assert stub in reached and set(reached) <= {stub, "name 127.0.0.1"}  # the translator's address, and nowhere else
     posts = [record for record in server.records if record["method"] == "POST"]
     warm_ups = [record for record in server.records if record["method"] == "GET"]
-    assert len(posts) == 1 and posts[0]["path"] == "/translate"
-    sent = json.dumps(posts[0]["body"], ensure_ascii=False)
-    assert all(phrase in sent for phrase in PHRASES) and not any(part in sent for part in HIDDEN)
-    assert posts[0]["headers"]["Ocp-Apim-Subscription-Key"] == KEY  # the key really was used
+    assert [post["path"] for post in posts] == ["/translate", "/translate"]  # both ways (issue #2, PRD F4)
+    for post in posts:
+        sent = json.dumps(post["body"], ensure_ascii=False)
+        assert all(phrase in sent for phrase in PHRASES) and not any(part in sent for part in HIDDEN)
+        assert post["headers"]["Ocp-Apim-Subscription-Key"] == KEY  # the key really was used
     assert warm_ups and all(record["path"] == "/languages" and record["body"] is None
                             and "Ocp-Apim-Subscription-Key" not in record["headers"] for record in warm_ups)
 

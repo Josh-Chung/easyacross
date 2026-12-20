@@ -13,7 +13,7 @@ import numpy as np
 import sherpa_onnx
 
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
-from realtime_subtitles.recognition.engine import FINAL, Engine, RecognitionEvent, SentenceTracker
+from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, RecognitionEvent, SentenceTracker
 from realtime_subtitles.recognition.models import ModelSpec, load_model_spec, model_dir
 
 # Silence fed after the last chunk so the model decodes the stream's tail:
@@ -25,7 +25,7 @@ DEFAULT_THREADS = 2
 # 20 s phrase limit.
 VAD_BUFFER_SECONDS = 30
 LANGUAGE_TAG = re.compile(r"<\|(zh|en)\|>")
-DETECT = "auto"  # the language a model of many languages is told when it should find it itself (issue #2)
+SHERPA_DETECT = "auto"  # sherpa-onnx's word for DETECT
 
 
 def load_transducer(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS,
@@ -73,8 +73,8 @@ class SherpaTransducerEngine:
     it goes on finishing a piece at each step.
 
     A model of many languages is told the spoken language, or DETECT to find
-    it; its events carry the language it was told, never one it detected,
-    which sherpa-onnx does not pass on.
+    it; its events carry what it was told (spoken), never a language it
+    detected, which sherpa-onnx does not pass on.
     """
 
     def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None,
@@ -82,7 +82,7 @@ class SherpaTransducerEngine:
         self.recognizer = recognizer or load_transducer(spec, folder, num_threads)
         self._language = language
         self._stream = self._fresh_stream()
-        self._tracker = SentenceTracker(source, spec.language_guess if language in ("", DETECT) else language)
+        self._tracker = SentenceTracker(source, spec.language_guess, spoken=language)
         self._lead = round(spec.lead_seconds * RECOGNIZER_RATE)
         self._before = np.zeros(0, np.float32)  # the lead's worth of audio before the latest chunk
         self._fed = 0  # samples accepted before the latest chunk
@@ -91,7 +91,7 @@ class SherpaTransducerEngine:
     def _fresh_stream(self):
         stream = self.recognizer.create_stream()
         if self._language:
-            stream.set_option("language", self._language)
+            stream.set_option("language", SHERPA_DETECT if self._language == DETECT else self._language)
         return stream
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:

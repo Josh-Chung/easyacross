@@ -9,16 +9,17 @@ from pathlib import Path
 import pytest
 
 from realtime_subtitles.app import lookups
-from realtime_subtitles.app.lookups import (ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING, HIDE, NO_TRANSLATOR,
-                                            NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
-                                            TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
-                                            Lookups)
+from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
+                                            HIDE, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE,
+                                            READING, SEND, TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING,
+                                            UNREADABLE, Lookups)
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.lookup import copying, selection
 from realtime_subtitles.lookup.clipboard_history import DELETED, NOT_FOUND
 from realtime_subtitles.lookup.copying import Copied
 from realtime_subtitles.lookup.selection import Reading
 from realtime_subtitles.output.lookups_file import LookupsFile
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.provider import ProviderReply, Refused
 from realtime_subtitles.translation.quota import Usage
 from tests.translation.test_translator import StubProvider, log_lines  # noqa: F401 (a fixture)
@@ -32,7 +33,7 @@ def make_lookups():
     """make(*selections, ...) -> (the flow, the queue of shown states, the provider, the provider_for calls)."""
     made = []
 
-    def make(*selected, provider=None, problem="", usage=None, chinese=False, settings=None, keys=None,
+    def make(*selected, provider=None, problem="", usage=None, settings=None, keys=None,
              warm_for=lookups.WARM_SECONDS, warm_gap=lookups.WARM_GAP_SECONDS, copier=None, may_copy=True,
              clipboard=(True, False), remembered=None, save_lookup=None):
         shown, asked = queue.Queue(), []
@@ -41,7 +42,7 @@ def make_lookups():
         readings = [item if isinstance(item, Reading) else Reading(selection.READ, item, "Discord.exe")
                     for item in selected]
         flow = Lookups(settings or copy.deepcopy(load_defaults()), shown.put, usage or Usage(None),
-                       interface_is_chinese=chinese, read=lambda: readings.pop(0),
+                       read=lambda: readings.pop(0),
                        provider_for=lambda translator: asked.append(dict(translator)) or
                        ((None, problem) if problem else (provider, "")),
                        key_of=lambda provider: keys.get(provider), run=lambda work: work(),
@@ -77,9 +78,10 @@ def test_a_lookup_shows_at_once_then_translates_the_selection(make_lookups):
 
     states = shown_until(shown, TRANSLATED)
     assert [s.kind for s in states] == [READING, TRANSLATING, TRANSLATED]
-    assert (states[-1].text, states[-1].translation) == ("look this up", "<zh> look this up")
+    assert (states[-1].text, states[-1].translation) == ("look this up", "<zh-Hans> look this up")
     request = provider.attempts[0][1]
-    assert (request.text, request.source, request.target, request.lookup) == ("look this up", "en", "zh", True)
+    assert (request.text, request.source, request.target, request.lookup) == ("look this up", "", "zh-Hans", True)
+    assert request.targets == Targets("zh-Hans", "en") and states[-1].into == "zh-Hans"
 
 
 def test_nothing_selected_says_so_and_sends_nothing(make_lookups):
@@ -246,12 +248,35 @@ def test_a_choice_for_an_older_lookup_never_answers_the_newer_one_s_question(mak
     assert CARD not in sent(provider)[0]
 
 
-@pytest.mark.parametrize("chinese, target", [(True, "zh"), (False, "en")])
-def test_a_tie_is_translated_into_the_interface_s_language(make_lookups, chinese, target):
-    flow, shown, provider, _ = make_lookups("OK 好", chinese=chinese)
+def test_a_chinese_lookup_of_a_chinese_user_takes_one_request_into_the_second_language(make_lookups):
+    """As quick as before issue #2 (PRD F8): tried in the second language first."""
+    flow, shown, provider, _ = make_lookups("这个词什么意思", provider=StubProvider(
+        lambda request, timeout, attempt: ProviderReply("what it means", detected="zh-Hans", score=1.0)))
     flow.look_up()
-    shown_until(shown, TRANSLATED)
-    assert provider.attempts[0][1].target == target
+    assert shown_until(shown, TRANSLATED)[-1].into == "en" and len(provider.attempts) == 1
+
+
+def test_a_language_chosen_in_settings_reaches_the_next_lookup(make_lookups):
+    settings = copy.deepcopy(load_defaults())
+    flow, shown, provider, asked = make_lookups("one", "two", settings=settings)
+    for yours in ("zh-Hans", "fr"):
+        settings["languages"]["translate_into"] = yours
+        flow.look_up()
+        assert shown_until(shown, TRANSLATED)[-1].into == yours
+    assert len(asked) == 1  # the same translator: each lookup brings its own languages
+
+
+def test_a_text_already_in_your_language_says_so_and_is_neither_kept_nor_marked_failed(make_lookups):
+    """Issue #2, PRD F8: the second language is off."""
+    settings, saved = copy.deepcopy(load_defaults()), []
+    settings["languages"].update(translate_into="fr", second="off")
+    settings["lookups"]["save"] = True
+    flow, shown, _, _ = make_lookups("bonjour", settings=settings, save_lookup=lambda *lookup: saved.append(lookup),
+                                     provider=StubProvider(lambda request, timeout, attempt: ProviderReply(
+                                         request.text, detected="fr", score=1.0)))
+    flow.look_up()
+    last = shown_until(shown, ALREADY_YOURS)[-1]
+    assert (last.text, last.translation, last.into) == ("bonjour", "", "fr") and saved == []
 
 
 def test_the_translator_is_built_once_and_again_when_its_settings_change(make_lookups):
@@ -540,7 +565,7 @@ def test_a_translated_lookup_is_saved_in_the_save_folder_while_save_lookups_is_o
 
     flow.look_up()
 
-    assert saved.get(timeout=3) == (Path(r"C:\Saves"), "look this up", "<zh> look this up", ())
+    assert saved.get(timeout=3) == (Path(r"C:\Saves"), "look this up", "<zh-Hans> look this up", ())
 
 
 def test_nothing_is_saved_while_save_lookups_is_off_as_it_is_by_default(make_lookups):
@@ -615,6 +640,6 @@ def test_with_save_lookups_on_the_day_s_file_holds_the_lookup_and_with_it_off_no
     files = [path for path in tmp_path.rglob("*") if path.is_file()]
     if on:
         assert files == [folder / f"lookups_{date.today():%Y-%m-%d}.txt"]
-        assert files[0].read_text(encoding="utf-8").endswith("\nlook this up\n<zh> look this up\n\n")
+        assert files[0].read_text(encoding="utf-8").endswith("\nlook this up\n<zh-Hans> look this up\n\n")
     else:
         assert files == []

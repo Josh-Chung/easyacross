@@ -6,10 +6,6 @@
 # Keys are NEVER stored here, or in any file: they live in Windows Credential
 # Manager (translation.md TR9).
 
-[language]
-# The two languages each final is translated between (TR2), until the choices below are in use
-pair = ["en", "zh"]
-
 [languages]
 # issue #2 (docs/more-languages-prd.md F2). A line goes into your language, or into the second one when it is
 # already in yours. Codes are Microsoft Translator's (translation/languages.toml).

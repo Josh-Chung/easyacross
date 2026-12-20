@@ -16,7 +16,7 @@ from pathlib import Path
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.save_folder import SAVING_MOVED, SAVING_STOPPED, SavingNotice, session_name
-from realtime_subtitles.pipeline.coordinator import TRANSLATED, Line
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, TRANSLATED, Line
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO, SHORT_LABELS
 
 NOT_TRANSLATED_MARK = "(not translated)"
@@ -31,8 +31,11 @@ def _one_line(text: str) -> str:
     return _BREAKS.sub(" ", text).strip()
 
 
-def _translation(line: Line) -> str:
-    return _one_line(line.translation) if line.status == TRANSLATED else NOT_TRANSLATED_MARK
+def _beneath(line: Line, indent: str = "") -> str:
+    """The translation's own line; nothing for a line that needed none."""
+    if line.status == NOT_NEEDED:
+        return ""
+    return f"{indent}{_one_line(line.translation) if line.status == TRANSLATED else NOT_TRANSLATED_MARK}\n"
 
 
 def _create(path: Path):
@@ -50,7 +53,7 @@ class PlainTextTranscript:
         clock = (self._wall_start + timedelta(seconds=line.final.start)).strftime("%H:%M:%S")
         mark = PLAIN_MARKS.get(line.final.source, PLAIN_MARKS[PC_AUDIO]).ljust(PLAIN_MARK_WIDTH)
         head = f"[{clock}] {mark}"
-        self._file.write(f"{head}{_one_line(line.final.text)}\n{' ' * len(head)}{_translation(line)}\n")
+        self._file.write(f"{head}{_one_line(line.final.text)}\n{_beneath(line, ' ' * len(head))}")
         self._file.flush()
 
     def close(self) -> None:
@@ -79,7 +82,7 @@ class SrtTranscript:
         original = _one_line(line.final.text)
         if line.final.source == MICROPHONE:
             original = f"{PLAIN_MARKS[MICROPHONE]} {original}"
-        self._file.write(f"{self._count}\n{_srt_time(start)} --> {_srt_time(end)}\n{original}\n{_translation(line)}\n\n")
+        self._file.write(f"{self._count}\n{_srt_time(start)} --> {_srt_time(end)}\n{original}\n{_beneath(line)}\n")
         self._file.flush()
 
     def close(self) -> None:

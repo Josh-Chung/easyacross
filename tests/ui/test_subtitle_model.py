@@ -4,13 +4,13 @@ from dataclasses import replace
 
 from realtime_subtitles.output.save_folder import SAVING_MOVED, SAVING_STOPPED, SavingNotice
 from realtime_subtitles.output.transcript import NOT_TRANSLATED_MARK
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Line, SentenceClosed
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, TRANSLATED, Line, SentenceClosed
 from realtime_subtitles.pipeline.session import SavingEnded, SessionStarted, SessionStopped, SourceSwitched
 from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, FALLING_BEHIND, LISTENING, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.translation.translator import PAUSED, RESUMED, TranslationNotice
 from realtime_subtitles.ui.subtitle_model import (
-    FINAL_ROW, PARTIAL_ROW, PENDING_TEXT, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE,
+    FINAL_ROW, NONE_STATE, PARTIAL_ROW, PENDING_TEXT, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE,
     TRANSLATION_PAUSED, SubtitleModel,
 )
 
@@ -42,6 +42,13 @@ def test_a_line_not_translated_shows_the_mark():
     model = SubtitleModel()
     model.handle(replace(final_line(1), status=NOT_TRANSLATED))
     assert model.rows()[0].translation == NOT_TRANSLATED_MARK and model.rows()[0].translation_state == NOT_TRANSLATED
+
+
+def test_a_line_that_needs_no_translation_shows_nothing_beneath():
+    """Issue #2, PRD F3. Its row keeps the empty line, so no row moves as the dots go."""
+    model = SubtitleModel()
+    model.handle(replace(final_line(1), status=NOT_NEEDED))
+    assert (model.rows()[0].translation, model.rows()[0].translation_state) == ("", NONE_STATE)
 
 
 def test_the_newest_pairs_show_oldest_first_and_older_ones_count_their_age():

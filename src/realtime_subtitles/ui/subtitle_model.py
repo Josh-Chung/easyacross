@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.save_folder import SAVING_STOPPED, SavingNotice
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, PENDING, Line, SentenceClosed
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, Line, SentenceClosed
 from realtime_subtitles.pipeline.session import SavingEnded, SessionStarted, SessionStopped, SourceSwitched
 from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, LISTENING, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
@@ -66,6 +66,8 @@ def _final_row(line: Line, age: int) -> Row:
         beneath, state = PENDING_TEXT, PENDING_STATE
     elif line.status == NOT_TRANSLATED:
         beneath, state = t("(not translated)"), NOT_TRANSLATED  # the saved files keep theirs in English (TF3)
+    elif line.status == NOT_NEEDED:
+        beneath, state = "", NONE_STATE
     else:
         beneath, state = line.translation, TRANSLATED_STATE
     return Row(line.final.source, line.final.text, beneath, FINAL_ROW, state, age, (FINAL_ROW, line.number))

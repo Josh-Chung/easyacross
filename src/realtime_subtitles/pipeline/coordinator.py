@@ -23,6 +23,7 @@ from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO,
 PENDING = "pending"  # shown; its translation line shows "..." (TR8)
 TRANSLATED = "translated"
 NOT_TRANSLATED = "not_translated"  # failed, paused or given up: kept with a dim mark (TR8)
+NOT_NEEDED = "not_needed"  # already in the user's language, with no second one: kept alone, no mark (issue #2)
 
 # PC finals kept for the echo guard: far more than its 5 s window, so a
 # microphone stream running a little behind is still compared fairly
@@ -50,7 +51,7 @@ class SentenceClosed:
 
 @dataclass(frozen=True)
 class Translation:
-    """The translator's answer for a line: its text, or None when it gave up (TR8)."""
+    """The translator's answer for a line: its text, "" when it needs none, or None when it gave up (TR8)."""
 
     number: int
     text: str | None
@@ -100,7 +101,8 @@ class Coordinator:
         elif isinstance(item, Translation):
             line = self._pending.pop(item.number, None)
             if line is not None:  # None: already given up at Stop
-                self._finish(replace(line, translation=item.text or "", status=TRANSLATED if item.text else NOT_TRANSLATED))
+                status = NOT_TRANSLATED if item.text is None else TRANSLATED if item.text else NOT_NEEDED
+                self._finish(replace(line, translation=item.text or "", status=status))
         elif item.kind == PARTIAL:
             if item.source == PC_AUDIO:
                 self._pc_open = item.text

@@ -7,6 +7,7 @@ from realtime_subtitles.pctest.test_set import read_wav_16k, slice_dir
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import CHUNK_SECONDS, FINAL, MICROPHONE
 from realtime_subtitles.recognition.sherpa_engine import create_engine
+from realtime_subtitles.translation import choices
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +15,12 @@ def english_interface():
     """Every test starts and ends with the English interface: a test that loads a catalog never leaks it (issue #5)."""
     yield
     wording.use(wording.ENGLISH)
+
+
+@pytest.fixture(autouse=True)
+def chinese_windows(monkeypatch):
+    """Every test sees a Chinese Windows, so the languages a new user starts with never depend on this PC (issue #2)."""
+    monkeypatch.setattr(choices, "windows_display_language", lambda: "zh-CN")
 
 
 CHOSEN = "x-asr-zh-en-480ms"  # the PC test's choice (docs/pc-test-report.md)

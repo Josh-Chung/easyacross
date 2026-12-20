@@ -105,7 +105,9 @@ translator tells it.
   first, or into the second if the line is already in the first. With the
   second language Off they answer with a fixed mark instead, and the app
   shows no translation. The guard stays: the line is text, never
-  instructions (TR5).
+  instructions (TR5). They start the reply with a label for the language they
+  used, such as [fr], which the popup's list needs (F8); the app takes it off
+  before anything is shown.
 - Both requests share the line's 10 seconds and three attempts (TR8), and
   both count toward the quota (TR7): by the length of the text, because
   Microsoft's replies no longer carried the header the app reads first
@@ -195,6 +197,10 @@ translator tells it.
 - English and Chinese lookups stay as quick as today: when TR3's count says
   the text is Chinese and Chinese is yours, the second language is tried
   first.
+- A text that could be either language, such as "OK 好", goes into your
+  language when the translator is not sure. Until now it went into the
+  interface's language (#7); your language is the closer rule now that there
+  is one.
 
 **F9. Settings → Languages** (a new page, `ui/settings_languages.py`)
 

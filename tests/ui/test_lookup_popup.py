@@ -9,10 +9,10 @@ from PySide6.QtCore import QByteArray, QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
-from realtime_subtitles.app.lookups import (ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING, HIDE, NO_TRANSLATOR,
-                                            NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
-                                            TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
-                                            CopyNotes, LookupState)
+from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
+                                            HIDE, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE,
+                                            READING, SEND, TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING,
+                                            UNREADABLE, CopyNotes, LookupState)
 from realtime_subtitles.lookup.clipboard_history import DELETED, FAILED, HISTORY_OFF, NOT_FOUND, REFUSED
 from realtime_subtitles.lookup.privacy import find_private
 from realtime_subtitles.ui import lookup_popup, theme
@@ -60,6 +60,13 @@ def test_a_translation_is_shown_with_copy_which_copies_it(popup):
     assert popup.translation.text() == "查一下" and buttons_shown(popup) == ["Copy"]
     click(popup, "Copy")
     assert popup.copied == ["查一下"]
+
+
+def test_a_text_already_in_your_language_says_which(popup):
+    """Issue #2, PRD F8."""
+    popup.show_state(LookupState(1, ALREADY_YOURS, "bonjour", into="fr"))
+    assert "This text is already in French." in popup.message.text() and not popup.message.isHidden()
+    assert popup.translation.isHidden() and buttons_shown(popup) == []
 
 
 def test_a_hidden_part_the_translation_lost_is_shown_after_it(popup):

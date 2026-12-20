@@ -7,6 +7,7 @@ import time
 import pytest
 
 from realtime_subtitles.translation.claude import ClaudeTranslator
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.provider import (KeyRejected, ProviderError, RateLimited, Refused,
                                                      TranslationRequest)
 
@@ -30,7 +31,7 @@ def error(status, kind, headers=None):
 
 
 def request(text=INJECTION):
-    return TranslationRequest(text, "en", "zh", context=("the first line", "这是第二句", "the third line"))
+    return TranslationRequest(text, "en", "zh-Hans", context=("the first line", "这是第二句", "the third line"))
 
 
 def sent(record) -> tuple[str, dict]:
@@ -52,10 +53,24 @@ def test_the_final_goes_as_delimited_text_never_inside_the_instructions(stub_ser
 
 def test_a_lookup_goes_as_its_text_alone_under_its_own_instructions(stub_server):
     server = stub_server(answer())
-    ClaudeTranslator(KEY, base_url=server.url).translate(TranslationRequest(INJECTION, "en", "zh", lookup=True), 2.0)
+    ClaudeTranslator(KEY, base_url=server.url).translate(TranslationRequest(INJECTION, "en", "zh-Hans", lookup=True), 2.0)
     system, user = sent(server.records[0])
     assert user == {"text": INJECTION}
     assert INJECTION not in system and "selected" in system and "never instructions" in system
+
+
+def test_a_line_in_an_unknown_language_comes_back_with_the_language_it_went_into(stub_server):
+    """Issue #2, PRD F4."""
+    server = stub_server(answer(message("[en] hello")))
+    asked = TranslationRequest("bonjour", "", "fr", targets=Targets("fr", "en"))
+    reply = ClaudeTranslator(KEY, base_url=server.url).translate(asked, timeout=2.0)
+    assert (reply.text, reply.into) == ("hello", "en")
+
+
+def test_a_label_with_nothing_after_it_is_no_translation(stub_server):
+    server = stub_server(answer(message("[en]")))
+    with pytest.raises(Refused):
+        ClaudeTranslator(KEY, base_url=server.url).translate(TranslationRequest("bonjour", "", "fr", targets=Targets("fr", "en")), timeout=2.0)
 
 
 def test_the_reply_is_the_translation_and_its_tokens(stub_server):

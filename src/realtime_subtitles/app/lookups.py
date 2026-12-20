@@ -52,12 +52,13 @@ from realtime_subtitles.lookup import copying, selection
 from realtime_subtitles.lookup.clipboard_history import history_and_sync
 from realtime_subtitles.lookup.privacy import PrivatePart, find_private, hide, put_back
 from realtime_subtitles.output.save_folder import resolve
-from realtime_subtitles.translation.direction import lookup_direction
+from realtime_subtitles.translation.choices import targets_now
+from realtime_subtitles.translation.direction import lookup_target
 from realtime_subtitles.translation.keys import load_key
 from realtime_subtitles.translation.presets import chosen_model, lookup_cost, prices_with
 from realtime_subtitles.translation.provider import TranslationRequest
 from realtime_subtitles.translation.quota import MICROSOFT
-from realtime_subtitles.translation.translator import Translator
+from realtime_subtitles.translation.translator import Answer, Translator
 
 LIMIT = 2_000  # characters a lookup sends without asking (URD open point 2)
 WARM_SECONDS = 1800.0  # the connection is kept open this long after a lookup (Josh, 2026-12-20; 10 minutes before)
@@ -75,6 +76,7 @@ TOO_LONG = "too long"  # asks: TRANSLATE_ANYWAY, or nothing
 TRANSLATING = "translating"
 TRANSLATED = "translated"
 NOT_TRANSLATED = "not translated"
+ALREADY_YOURS = "already yours"  # the text is in the user's language, and there is no second one (issue #2)
 PAUSED = "paused"  # the free limit: the popup offers the switch prompt (B2)
 NO_TRANSLATOR = "no translator"  # no key, say: message says why
 
@@ -100,6 +102,7 @@ class LookupState:
     kind: str
     text: str = ""  # the selected text
     translation: str = ""
+    into: str = ""  # TRANSLATED: the language it went into; ALREADY_YOURS: the one it is in
     private: tuple[PrivatePart, ...] = ()  # PRIVATE: where the private parts are in text
     lost: tuple[str, ...] = ()  # TRANSLATED: hidden parts whose marker the translation lost, to show after it
     message: str = ""  # NO_TRANSLATOR: why
@@ -136,7 +139,7 @@ class Lookups:
     """look_up() and choose() are called on the GUI thread; show() is called from any thread."""
 
     def __init__(self, settings: dict, show: Callable[[LookupState], None], usage, notify: Callable = lambda item: None,
-                 interface_is_chinese: bool = False, read: Callable[[], selection.Reading] = selection.read_selection,
+                 read: Callable[[], selection.Reading] = selection.read_selection,
                  provider_for: Callable = settings_provider, key_of: Callable[[str], str] = load_key,
                  run: Callable | None = None, warm_for: float = WARM_SECONDS, warm_gap: float = WARM_GAP_SECONDS,
                  copy_selection: Callable[[int], copying.Copied] = copy_selection,
@@ -145,7 +148,7 @@ class Lookups:
                  remember: Callable = lambda section, key, value: None,
                  save_lookup: Callable = lambda folder, text, translation, hidden: None):
         self._settings, self._show, self._usage, self._notify = settings, show, usage, notify
-        self._chinese, self._read, self._provider_for, self._key_of = interface_is_chinese, read, provider_for, key_of
+        self._read, self._provider_for, self._key_of = read, provider_for, key_of
         self._copy, self._may_copy, self._clipboard_state = copy_selection, may_copy, clipboard_state
         self._remember = remember  # keeps a setting: the copy offer's Always
         self._save_lookup = save_lookup  # the lookups file's add()
@@ -280,11 +283,12 @@ class Lookups:
         if self._usage.paused_until(provider.name):
             self._say(LookupState(number, PAUSED, text))
             return
-        source, target = lookup_direction(sent, tuple(self._settings["language"]["pair"]), self._chinese)
+        targets = targets_now(self._settings)
+        request = TranslationRequest(sent, "", lookup_target(sent, targets), lookup=True, targets=targets)
         self._say(LookupState(number, TRANSLATING, text))
         sent_at = time.perf_counter()
-        translator.translate_request(TranslationRequest(sent, source, target, lookup=True),
-                                     lambda answer: self._answered(number, text, originals, provider, answer, sent_at))
+        translator.translate_request(
+            request, lambda answer: self._answered(number, text, originals, provider, targets.yours, answer, sent_at))
         self._keep_warm_for_a_while()
 
     def _keep_warm_for_a_while(self) -> None:
@@ -307,21 +311,21 @@ class Lookups:
                 log_event("lookup_warmed", outcome="answered" if answered else "failed", provider=provider.name,
                           ms=_ms_since(began), **_connections(provider))
 
-    def _answered(self, number: int, text: str, originals: tuple[str, ...], provider, answer: str | None,
-                  sent_at: float) -> None:
+    def _answered(self, number: int, text: str, originals: tuple[str, ...], provider, yours: str,
+                  answer: Answer | None, sent_at: float) -> None:
         with self._lock:
             since_hotkey = _ms_since(self._began) if number == self._number else -1
         if answer is None:
             kind = PAUSED if self._usage.paused_until(provider.name) else NOT_TRANSLATED
         else:
-            kind = TRANSLATED
+            kind = TRANSLATED if answer.text else ALREADY_YOURS
         log_event("lookup_answered", outcome=kind, provider=provider.name, ms=_ms_since(sent_at),
                   since_hotkey_ms=since_hotkey, **_connections(provider))
-        if answer is None:
-            self._say(LookupState(number, kind, text))
+        if kind != TRANSLATED:
+            self._say(LookupState(number, kind, text, into=yours if kind == ALREADY_YOURS else ""))
             return
-        translation, lost = put_back(answer, list(originals))
-        if self._say(LookupState(number, TRANSLATED, text, translation, lost=tuple(lost))) \
+        translation, lost = put_back(answer.text, list(originals))
+        if self._say(LookupState(number, TRANSLATED, text, translation, answer.into, lost=tuple(lost))) \
                 and self._settings["lookups"]["save"]:
             folder = self._settings["save_folder"]["path"]
             self._run(lambda: self._save_lookup(resolve(folder), text, translation, originals))
@@ -331,8 +335,8 @@ class Lookups:
         began = time.perf_counter()
         key = self._key_of(self._settings["translator"]["provider"]) or ""
         key_ms = _ms_since(began)
-        wanted = json.dumps([self._settings["translator"], self._settings["language"]["pair"],
-                             hashlib.sha256(key.encode("utf-8")).hexdigest()], sort_keys=True)
+        wanted = json.dumps([self._settings["translator"], hashlib.sha256(key.encode("utf-8")).hexdigest()],
+                            sort_keys=True)
         with self._lock:
             if wanted != self._built_for:
                 if self._translator is not None:
@@ -340,8 +344,7 @@ class Lookups:
                 self._translator = None
                 self._provider, self._problem = self._provider_for(self._settings["translator"])
                 if self._provider is not None:
-                    self._translator = Translator(self._provider, tuple(self._settings["language"]["pair"]), workers=1,
-                                                  usage=self._usage, notify=self._notify)
+                    self._translator = Translator(self._provider, workers=1, usage=self._usage, notify=self._notify)
                     self._translator.start()
                     log_event("lookup_translator_built", provider=self._provider.name, key_ms=key_ms,
                               ms=_ms_since(began))

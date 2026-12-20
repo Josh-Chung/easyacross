@@ -97,6 +97,7 @@ from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, FALLING_BEHIND,
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import CHUNK_SECONDS, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.recognition.sherpa_engine import EngineMaker
+from realtime_subtitles.translation.choices import targets_now
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import TranslationNotice, Translator
 from realtime_subtitles.ui.qt_bridge import UI_PUMP_MS
@@ -384,7 +385,7 @@ def measure(seconds: float, settings: dict, make_engine, samples: np.ndarray, ou
     translator = attempts = None
     if provider is not None:
         attempts = AttemptLog(provider, clock)
-        translator = Translator(attempts, tuple(settings["language"]["pair"]), usage=usage, notify=ui.put)
+        translator = Translator(attempts, targets_now(settings), usage=usage, notify=ui.put)
     session = Session(plans, ui, dict, translate=translator and translator.translate,
                       echo_guard=echo_guard_from(settings),
                       clean_up=settings["cleanup"]["repeats_and_fillers"],

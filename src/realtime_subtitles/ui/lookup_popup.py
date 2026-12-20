@@ -33,13 +33,15 @@ from PySide6.QtCore import QEvent, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication, QTextLayout
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from realtime_subtitles.app.lookups import (ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING, HIDE, LIMIT, NO_TRANSLATOR,
-                                            NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
+from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
+                                            HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
                                             TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
                                             CopyNotes, LookupState)
+from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.clipboard_history import FAILED, REFUSED
 from realtime_subtitles.lookup.privacy import CARD, ID, KEY, PASSWORD
+from realtime_subtitles.translation.languages import languages
 from realtime_subtitles.ui import foreground, theme, tokens
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME
@@ -237,6 +239,8 @@ class LookupPopup(QFrame):
             return state.message
         if state.kind == NOT_TRANSLATED:
             return t("Could not translate it. Try again in a moment.")
+        if state.kind == ALREADY_YOURS:
+            return t("This text is already in {language}.", language=languages()[state.into].name(wording.language()))
         if state.kind == TRANSLATED and state.lost:
             return t("Not placed in the translation: {parts}", parts=t(", ", context="list").join(state.lost))
         return ""

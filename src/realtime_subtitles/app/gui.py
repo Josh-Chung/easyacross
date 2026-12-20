@@ -203,7 +203,6 @@ def run_app(argv: list[str] | None = None) -> int:
 
     from realtime_subtitles.app.controller import Controller
     from realtime_subtitles.app.lookups import Lookups
-    from realtime_subtitles.infra import wording
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.settings import load_settings, save_setting
@@ -238,7 +237,6 @@ def run_app(argv: list[str] | None = None) -> int:
     controller = Controller(settings, session_maker(ui, SpeechModel(), default_folder, usage), save_setting,
                             window, tray, hotkeys, os.startfile, default_folder)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put,
-                      interface_is_chinese=wording.language() != wording.ENGLISH,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
     popup = LookupPopup(give_back=lambda: link.give_back())

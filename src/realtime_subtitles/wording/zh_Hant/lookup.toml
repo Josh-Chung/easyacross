@@ -16,6 +16,7 @@
 "Estimated cost: about ${cost:.4f}." = "估計費用：約 ${cost:.4f}。"
 "Translation is paused: the free limit is reached for this month." = "翻譯已暫停：本月免費額度已用完。"
 "Could not translate it. Try again in a moment." = "無法翻譯。請稍後再試。"
+"This text is already in {language}." = "這段文字已經是{language}。"
 "Not placed in the translation: {parts}" = "未放進譯文：{parts}"
 "Read it by copying" = "透過複製讀取"
 "Always read it by copying" = "總是透過複製讀取"

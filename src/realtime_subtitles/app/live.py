@@ -32,13 +32,14 @@ from realtime_subtitles.app.translate import chosen_provider, usage_file
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, PENDING, TRANSLATED, Line
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, TRANSLATED, Line
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO, SHORT_LABELS, Engine
 from realtime_subtitles.recognition.sherpa_engine import create_engines
+from realtime_subtitles.translation.choices import targets_now
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import RESUMED, TranslationNotice, Translator
 
@@ -100,7 +101,7 @@ def show_item(item, report: LiveReport, show_text: bool, out) -> None:
         report.lines[item.final.source] += 1
         if show_text:
             out(f"[{SHORT_LABELS[item.final.source]}] {item.final.text}")
-    if not report.translating or item.status == PENDING:
+    if not report.translating or item.status in (PENDING, NOT_NEEDED):
         return
     if item.status == TRANSLATED:
         report.translated += 1
@@ -127,7 +128,7 @@ class LiveSession:
         self._monitor = DeviceMonitor(self._on_change)
         self._translator = None
         if provider is not None:
-            self._translator = Translator(provider, tuple(settings["language"]["pair"]), usage=usage, notify=ui.put)
+            self._translator = Translator(provider, targets_now(settings), usage=usage, notify=ui.put)
         self._session = Session(plans_from(settings, self._host, make_engine), ui, open_sinks,
                                 translate=self._translator and self._translator.translate,
                                 echo_guard=echo_guard_from(settings), clean_up=settings["cleanup"]["repeats_and_fillers"],

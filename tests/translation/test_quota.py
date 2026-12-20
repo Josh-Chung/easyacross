@@ -13,11 +13,12 @@ import pytest
 from realtime_subtitles.infra import log
 from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, Coordinator, Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, RecognitionEvent
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.provider import KeyRejected, ProviderReply, QuotaExceeded
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import KEY_REJECTED, PAUSED, RESUMED, WARNED, Translator
 
-PAIR = ("en", "zh")
+TARGETS = Targets("zh-Hans", "en")
 FAST = dict(line_seconds=2.0, attempt_seconds=0.4, backoff=(0.05, 0.1), min_attempt_seconds=0.1)
 TODAY = date(2026, 12, 10)
 SRC = Path(__file__).resolve().parents[2] / "src" / "realtime_subtitles"
@@ -57,7 +58,7 @@ def make_translator():
     made = []
 
     def make(provider, usage, notices=None):
-        translator = Translator(provider, PAIR, usage=usage, notify=(notices or queue.Queue()).put, **FAST)
+        translator = Translator(provider, TARGETS, usage=usage, notify=(notices or queue.Queue()).put, **FAST)
         translator.start()
         made.append(translator)
         return translator
@@ -195,7 +196,7 @@ def test_a_session_start_check_resumes_translation_once_the_limit_resets(usage_p
     assert kinds(notices) == [RESUMED]
     assert usage.paused_until("microsoft") is None
     translator.translate(line(1, "a new line"), inbox.put)
-    assert answers(inbox, 1) == {1: "<zh>"}
+    assert answers(inbox, 1) == {1: "<zh-Hans>"}
     assert provider.texts == ["Hello", "a new line"]
 
 
@@ -204,7 +205,7 @@ def test_an_unpaused_session_start_sends_no_check(usage_path, make_translator):
     translator = make_translator(provider, Usage(usage_path, today=lambda: TODAY))
     time.sleep(0.2)
     translator.translate(line(1, "a new line"), inbox.put)
-    assert answers(inbox, 1) == {1: "<zh>"}
+    assert answers(inbox, 1) == {1: "<zh-Hans>"}
     assert provider.texts == ["a new line"]  # no "Hello" check went first
 
 

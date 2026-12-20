@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from realtime_subtitles.recognition import sherpa_engine
-from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, RecognitionEvent, SentenceTracker
+from realtime_subtitles.recognition.engine import DETECT, FINAL, PARTIAL, PC_AUDIO, RecognitionEvent, SentenceTracker
 from realtime_subtitles.recognition.models import load_model_spec
 from realtime_subtitles.recognition.sherpa_engine import SherpaTransducerEngine
 
@@ -130,12 +130,14 @@ def test_a_model_told_no_language_gets_no_language_option():
     assert recognizer.streams[0].options == {}
 
 
-def test_an_engine_reports_the_language_it_was_told_and_none_when_it_detects():
+def test_an_engine_s_events_carry_what_it_was_told_is_spoken_never_as_a_guess():
+    """The translator needs to know: one language, detect, or "" for English and Chinese told apart by counting."""
     spec = load_model_spec("nemotron-3.5-asr-streaming-0.6b-560ms")
-    for told, reported in (("ja", "ja"), ("auto", "")):
+    for told, option in (("ja", "ja"), (DETECT, "auto")):  # "auto" is sherpa-onnx's own word
         recognizer = ScriptedRecognizer([("はい", 0.0, 0.5, False)])
         engine = SherpaTransducerEngine(spec, Path("unused"), PC_AUDIO, recognizer=recognizer, language=told)
-        assert [event.language for event in engine.accept(np.zeros(8960, np.float32))] == [reported]
+        assert [(event.spoken, event.language) for event in engine.accept(np.zeros(8960, np.float32))] == [(told, "")]
+        assert recognizer.streams[0].options == {"language": option}
 
 
 def test_a_model_is_loaded_with_its_own_blank_penalty(monkeypatch):

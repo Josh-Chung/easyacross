@@ -5,6 +5,7 @@ import re
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -227,6 +228,8 @@ def test_source_and_language_pass_through_and_times_never_go_back():
     out = run([[p("好。你好。我们", 0.0, 3.0)], [p("好。你好。我们走。他", 0.0, 4.0)]], [f("好。你好。我们走。他来。", 0.0, 5.0)])
     events = [event for step in out for event in step]
     assert {(e.source, e.language) for e in events} == {(PC_AUDIO, "zh")}
+    told = [event for step in run([[replace(f("はい。", 0.0, 1.0), spoken="ja")]]) for event in step]
+    assert [e.spoken for e in told] == ["ja"]  # what the source was told is spoken, for the translator (issue #2)
     finals = [e for e in events if e.kind == FINAL]
     assert all(e.end >= e.start for e in events)
     assert [e.start for e in finals] == sorted(e.start for e in finals)

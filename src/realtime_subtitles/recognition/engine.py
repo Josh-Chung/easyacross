@@ -17,6 +17,8 @@ PC_AUDIO = "pc_audio"
 MICROPHONE = "microphone"
 SHORT_LABELS = {PC_AUDIO: "PC", MICROPHONE: "Mic"}  # the source marks: window, transcript, CLI (TF3, DI3)
 
+DETECT = "detect"  # what a source is told is spoken when it may be any of the model's languages (issue #2)
+
 CHUNK_SECONDS = 0.48  # audio fed to a recognizer at a time: 480-960 ms, not 160 ms (RE2)
 
 
@@ -26,6 +28,8 @@ class RecognitionEvent:
 
     start and end are seconds since the stream began. language is the
     model's own guess ("zh" or "en"), or "" for a model that gives none.
+    spoken is what the source was told is spoken: one language's code, DETECT,
+    or "" for English and Chinese, told apart line by line (TR3).
     """
 
     kind: str
@@ -34,6 +38,7 @@ class RecognitionEvent:
     start: float
     end: float
     language: str
+    spoken: str = ""
 
 
 class Engine(Protocol):
@@ -55,9 +60,10 @@ class SentenceTracker:
     is not repeated, an endpoint (a pause) closes the sentence as a final.
     """
 
-    def __init__(self, source: str, language: str = ""):
+    def __init__(self, source: str, language: str = "", spoken: str = ""):
         self._source = source
         self._language = language
+        self._spoken = spoken
         self._text = ""
         self._start = 0.0
         self._end = 0.0
@@ -66,7 +72,7 @@ class SentenceTracker:
         """Report the sentence's current text and times; return new events."""
         events = []
         if text and text != self._text:
-            events.append(RecognitionEvent(PARTIAL, text, self._source, start, end, self._language))
+            events.append(RecognitionEvent(PARTIAL, text, self._source, start, end, self._language, self._spoken))
         self._text, self._start, self._end = text, start, end
         if at_endpoint:
             events += self.close()
@@ -76,6 +82,6 @@ class SentenceTracker:
         """Close the open sentence as a final, if it has any text."""
         if not self._text:
             return []
-        final = RecognitionEvent(FINAL, self._text, self._source, self._start, self._end, self._language)
+        final = RecognitionEvent(FINAL, self._text, self._source, self._start, self._end, self._language, self._spoken)
         self._text = ""
         return [final]

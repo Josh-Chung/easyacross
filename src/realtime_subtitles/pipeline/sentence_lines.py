@@ -182,5 +182,5 @@ class SentenceLines:
         start, end = self._start, max(event.end, self._start)
         shares = list(accumulate(max(width(text), 1) for text in texts))
         times = [start] + [start + (end - start) * share / shares[-1] for share in shares]
-        return [RecognitionEvent(FINAL, text, event.source, times[k], times[k + 1], event.language)
+        return [RecognitionEvent(FINAL, text, event.source, times[k], times[k + 1], event.language, event.spoken)
                 for k, text in enumerate(texts)]

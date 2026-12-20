@@ -13,6 +13,7 @@ from realtime_subtitles.infra import log
 from realtime_subtitles.pipeline.coordinator import Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, RecognitionEvent
 from realtime_subtitles.translation import keys
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.keys import load_key, masked, save_key, set_key_command
 from realtime_subtitles.translation.microsoft import MicrosoftTranslator
 from realtime_subtitles.translation.quota import Usage
@@ -106,7 +107,7 @@ def test_no_key_text_in_config_files_logs_or_usage(tmp_path, stub_server):
     log_path = log.start_log_file(tmp_path / "logs")
     try:
         usage = Usage(tmp_path / "settings" / "usage.json", today=lambda: date(2026, 12, 10))
-        translator = Translator(MicrosoftTranslator(load_key("microsoft", store), endpoint=server.url), ("en", "zh"),
+        translator = Translator(MicrosoftTranslator(load_key("microsoft", store), endpoint=server.url), Targets("zh-Hans", "en"),
                                 usage=usage, notify=queue.Queue().put)
         translator.start()
         inbox = queue.Queue()

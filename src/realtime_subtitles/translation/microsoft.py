@@ -14,13 +14,15 @@ translate page, both read 2026-12-10; the translate page was updated
   {"value": [{"translations": [{"text", "language"}]}]};
 - the X-metered-usage header: "the number of characters for which the user
   is charged";
-- language codes "en" and "zh-Hans" (language-support page);
+- language codes as in languages.toml, read from its languages method;
+- an input without "language" is detected, and its value then also holds
+  "detectedLanguage": {"language", "score"} (checked live 2026-12-20);
 - errors {"error": {"code", "message"}}: 403001 the free quota is used up,
   401000 missing or invalid credentials, 429000-429002 request limits, 503
   retry (status-response-codes page).
 
-Only the final's text and its two languages are sent (B1); the context is
-for the AI connectors.
+Only the final's text and its languages are sent (B1); the context is for
+the AI connectors.
 
 An idle connection is kept open for KEEP_ALIVE_SECONDS. httpx2's default
 (2.18.1: Limits.keepalive_expiry 5.0, read from the installed package
@@ -54,7 +56,6 @@ from realtime_subtitles.translation.provider import (KeyRejected, ProviderError,
 ENDPOINT = "https://api.cognitive.microsofttranslator.com"
 API_VERSION = "2026-06-06"
 LANGUAGES_API_VERSION = "3.0"  # the languages method's only version (its page, read 2026-12-19)
-LANGUAGE_CODES = {"en": "en", "zh": "zh-Hans"}
 FREE_QUOTA_USED_UP = 403001
 KEEP_ALIVE_SECONDS = 120.0  # a pause in speech this long still finds the connection open (see above)
 
@@ -74,8 +75,8 @@ class MicrosoftTranslator:
         self.connections = 0  # opened so far, through a proxy or not
 
     def translate(self, request: TranslationRequest, timeout: float) -> ProviderReply:
-        body = {"inputs": [{"text": request.text, "language": LANGUAGE_CODES[request.source],
-                            "targets": [{"language": LANGUAGE_CODES[request.target]}]}]}
+        told = {"language": request.source} if request.source else {}
+        body = {"inputs": [{"text": request.text, **told, "targets": [{"language": request.target}]}]}
         try:
             response = self._client.post("/translate", params={"api-version": API_VERSION}, json=body,
                                          headers=self._headers, timeout=timeout,
@@ -85,13 +86,16 @@ class MicrosoftTranslator:
         if response.status_code != 200:
             raise _failure(response)
         try:
-            text = response.json()["value"][0]["translations"][0]["text"]
-        except (ValueError, KeyError, IndexError, TypeError):
+            value = response.json()["value"][0]
+            text, found = value["translations"][0]["text"], value.get("detectedLanguage") or {}
+            detected, score = str(found.get("language", "")), float(found.get("score", 0.0))
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
             raise ProviderError("unreadable reply") from None
         if not text:
             raise Refused("empty translation")
         metered = response.headers.get("X-metered-usage", "")
-        return ProviderReply(text, characters=int(metered) if metered.isdigit() else len(request.text))
+        return ProviderReply(text, characters=int(metered) if metered.isdigit() else len(request.text),
+                             detected=detected, score=score)
 
     def warm(self, timeout: float) -> bool:
         """Keep the connection open with a request that carries no key and no text; says whether an answer came."""

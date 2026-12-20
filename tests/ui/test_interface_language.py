@@ -302,6 +302,7 @@ def popup_states(no_translator: str = "") -> list:
             state(1, flow.TOO_LONG, "x" * 3000), state(1, flow.TOO_LONG, "x" * 3000, paid=True, cost=0.0123),
             state(1, flow.TOO_LONG, "x" * 3000, paid=True), state(1, flow.TRANSLATING, "text"),
             state(1, flow.TRANSLATED, "text", "译文", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
+            state(1, flow.ALREADY_YOURS, "text", into="fr"),
             state(1, flow.PAUSED, "text"), state(1, flow.NO_TRANSLATOR, "text", message=no_translator)]
 
 

@@ -13,10 +13,11 @@ import pytest
 from realtime_subtitles.infra import log
 from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Coordinator, Line, Translation
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.provider import KeyRejected, ProviderError, ProviderReply, RateLimited
 from realtime_subtitles.translation.translator import Translator
 
-PAIR = ("en", "zh")
+TARGETS = Targets("zh-Hans", "en")
 FAST = dict(line_seconds=2.0, attempt_seconds=0.4, backoff=(0.05, 0.1), min_attempt_seconds=0.1)
 
 
@@ -60,7 +61,7 @@ def make_translator():
     made = []
 
     def make(provider, **settings):
-        translator = Translator(provider, PAIR, **{**FAST, **settings})
+        translator = Translator(provider, TARGETS, **{**FAST, **settings})
         translator.start()
         made.append(translator)
         return translator
@@ -106,7 +107,7 @@ def test_only_finals_reach_the_translator(make_translator):
         coordinator.handle(Translation(*reply))
     assert sorted(provider.texts()) == sorted(["so the next step", "好的我们开始"])
     shown = [item for item in list(ui.queue) if isinstance(item, Line) and item.status == TRANSLATED]
-    assert {item.translation for item in shown} == {"<zh> so the next step", "<en> 好的我们开始"}
+    assert {item.translation for item in shown} == {"<zh-Hans> so the next step", "<en> 好的我们开始"}
 
 
 def test_a_request_carries_the_direction_rule(make_translator):
@@ -115,7 +116,7 @@ def test_a_request_carries_the_direction_rule(make_translator):
     make_translator(provider).translate(line(1, "这个 PR 我等下 review"), inbox.put)
     assert replies_from(inbox, 1) == {1: "<en> 这个 PR 我等下 review"}
     request = provider.attempts[0][1]
-    assert (request.source, request.target) == ("zh", "en")
+    assert (request.source, request.target) == ("zh-Hans", "en")
 
 
 def test_a_tie_follows_the_same_sources_previous_line(make_translator):
@@ -285,5 +286,5 @@ def test_a_worker_survives_an_unexpected_error(make_translator, log_lines):
     assert replies_from(inbox, 1) == {1: None}
     translator.set_provider(StubProvider())
     translator.translate(line(2, "second"), inbox.put)
-    assert replies_from(inbox, 1) == {2: "<zh> second"}  # the only worker is still alive
+    assert replies_from(inbox, 1) == {2: "<zh-Hans> second"}  # the only worker is still alive
     assert any("not_translated" in l and "ZeroDivisionError" in l for l in log_lines())

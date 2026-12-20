@@ -10,7 +10,7 @@ import srt
 
 from realtime_subtitles.infra import wording
 from realtime_subtitles.output.transcript import NOT_TRANSLATED_MARK, PlainTextTranscript, SrtTranscript
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Line
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, TRANSLATED, Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
 
 WALL_START = datetime(2026, 12, 8, 14, 3, 9)
@@ -62,6 +62,17 @@ def test_a_line_not_translated_carries_the_mark_in_both_files(tmp_path):
     write_all(SrtTranscript(tmp_path / "a.srt"), failed)
     assert (tmp_path / "a.txt").read_text(encoding="utf-8").splitlines()[1].strip() == NOT_TRANSLATED_MARK
     assert srt.parse((tmp_path / "a.srt").read_text(encoding="utf-8")).__next__().content.splitlines() == [PC_TEXT, NOT_TRANSLATED_MARK]
+
+
+def test_a_line_that_needs_no_translation_is_saved_alone_in_both_files(tmp_path):
+    """Issue #2, PRD F3: it is already in the user's language, and there is no second one."""
+    alone = [line(1, PC_AUDIO, PC_TEXT, 12.48, 16.02, status=NOT_NEEDED), EXAMPLE[1]]
+    write_all(PlainTextTranscript(tmp_path / "a.txt", WALL_START), alone)
+    write_all(SrtTranscript(tmp_path / "a.srt"), alone)
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8").splitlines() == [
+        f"[14:03:21] [PC]  {PC_TEXT}", f"[14:03:30] [Mic] {MIC_TEXT}", f"                 {MIC_TRANSLATION}"]
+    assert (tmp_path / "a.srt").read_text(encoding="utf-8").startswith(
+        f"1\n00:00:12,480 --> 00:00:16,020\n{PC_TEXT}\n\n2\n")
 
 
 def test_line_breaks_inside_a_text_never_break_an_entry_or_a_cue(tmp_path):
