@@ -8,8 +8,8 @@ link here.
 **Status: done (2026-12-10).** The gate run passed. RE4's decision rule
 picked X-ASR-zh-en, the default, and Josh approved it, with one loaded model
 shared by both streams. A second test, for
-[more languages](#more-languages-issue-2-measured-2026-12-20), is measured
-and waits for Josh's decision.
+[more languages](#more-languages-issue-2-measured-2026-12-20), chose two
+models that take over when issue #2 is merged.
 
 ## The PC
 
@@ -210,9 +210,10 @@ differ from the table above; the PC audio gave 45 lines instead of 15.
 
 ## More languages (issue #2, measured 2026-12-20)
 
-**Status: measured; waiting for Josh's decision on the models.** The plan is in
-[more-languages-prd.md](more-languages-prd.md), "The PC test". Two
-candidates, meant to run side by side:
+**Status: decided by Josh, 2026-12-20: both models below are used, Japanese
+marked as less accurate.** A blind second opinion made the same choice. The
+plan is in [more-languages-prd.md](more-languages-prd.md), "The PC test".
+The two run side by side:
 
 | Key | For | How it decodes | License |
 |---|---|---|---|
@@ -254,9 +255,11 @@ English and Chinese, same recordings as the gate run (1,684 tokens):
 
 This is a tie: 0.4 points apart. RE4 reads "The default wins a tie within 1
 point", which would keep the default. Beside the new model, though, the
-default reached 1,497 MB in a 12-second run without the window
-([more-languages.md](more-languages.md)), against Step 3's 1.5 GB for the
-whole app. Josh decides which rule gives way.
+default takes 1,496 MB (a 2-minute run) without the window and the
+translator, against Step 3's 1.5 GB for the whole app. Josh let the memory
+limit come first; the change to RE4 is
+[proposed](instruction-file-proposals-2026-12-20.md), and issue #2 is not
+merged before it.
 
 The new model on the first 40 sentences of FLEURS' test split per language
 (Japanese and Korean count per character, French and English per word; first

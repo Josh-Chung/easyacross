@@ -134,6 +134,12 @@ translator tells it.
   another thread never waited more than 20 ms during a 139 s load from
   Josh's external drive (measured 2026-12-20).
 - The line-closing silence (1.2 s) and the thread setting hold for both.
+- **Two sources on the new model work half a step apart** (0.28 s), whenever
+  each one starts. At the same moment they took 0.49 to 0.61 s of computing
+  for each second of audio, over the limit of 0.5; apart, 0.34 to 0.36
+  (measured 2026-12-20).
+- **The new model's first step is 110 ms longer,** the extra sound it waits
+  for, so each later step finishes on time.
 - **People who already use the app** download the small X-ASR once after the
   update. The big one's folder (615 MB) is then no longer used. The app never
   deletes it; the download window names the folder and its size.
@@ -167,6 +173,10 @@ translator tells it.
 - While a source's model loads, its row in the subtitle area says "Loading
   the speech model...", where its words will appear.
 - Locked, the window has no buttons, as today; Settings has every choice.
+- **Japanese is marked "less accurate"** wherever a spoken language is
+  chosen, here and in Settings (Josh, 2026-12-20): it missed both targets of
+  the PC test. The mark is a fact in the model list, so a better model
+  removes it there.
 - Josh sees pictures of the button and its menu in all four themes before
   they are built (the direction rule).
 
@@ -264,6 +274,12 @@ his mixed speech from 2026-12-10 is still in the data folder.
 the first words stay under 80%, or a limit is missed, nothing goes further
 without Josh's word.
 
+**Decided (Josh, 2026-12-20,
+[the numbers](pc-test-report.md#more-languages-issue-2-measured-2026-12-20)):**
+the small X-ASR for English and Chinese, and the new model for the rest, with
+Japanese marked as less accurate. A blind second opinion made the same
+choice.
+
 **One rule needs Josh's reading there.** RE4 says: "among candidates that
 pass the speed bar, the lowest mixed error rate wins. The default wins a tie
 within 1 point, or any unclear result." The two X-ASR sizes are so far within
@@ -271,7 +287,9 @@ half a point (103 and 108 errors in 1,057), which would keep the big one.
 But with the big one beside the new model, memory reached 1,497 MB without
 the app's window, so the app would pass Step 3's limit ("memory at most
 1.5 GB"). Both cannot hold. Claude's reading: the memory limit comes first,
-so the small one is the only candidate that fits.
+so the small one is the only candidate that fits. Josh agreed; the rule's new
+words are [proposed](instruction-file-proposals-2026-12-20.md), and this work
+is not merged before RE4 has changed.
 
 ### Affected milestones, and the checks each gate gains
 
@@ -323,13 +341,17 @@ so the small one is the only candidate that fits.
 
 ### Build order
 
-1. The PC test above. **Stop: Josh decides on the models.**
-2. Two splits, with no change in behavior, because the files are nearly at
+1. The PC test above. **Stop: Josh decides on the models.** Done 2026-12-20.
+2. (Done 2026-12-20.) Two splits, with no change in behavior, because the files are nearly at
    the 32 KB limit: the window's buttons into `ui/window_controls.py`, and
    their tests out of `tests/ui/test_subtitle_window.py` (43 bytes left).
 3. The language list, the settings, and F3's rule.
 4. Detecting through the translators.
 5. Two models in the app: loading, downloading, changing during a session.
+   Then the 10-minute run with both sources on the new model again, in the
+   app; and **Josh plays a Japanese, a Korean and a French video** before
+   anything is drawn, because the PC test used only clean sentences read
+   aloud.
 6. Lines, echo guard and cleanup in other scripts.
 7. Pictures for Josh, then the button, the popup's list, the Settings page,
    fonts and right-to-left.
