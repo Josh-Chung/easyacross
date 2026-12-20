@@ -145,14 +145,23 @@ def test_pieces_end_on_the_session_s_clock_with_the_two_sources_half_a_piece_apa
     stream = FakeStream(device(kind, 1), [np.full(4 * RATE, LEVEL, np.float32)])
     heard_at = RecognitionEvent(FINAL, "bonjour", source, silent / RATE, silent / RATE + 1, "", "fr")
     engine, out = Long([heard_at]), queue.Queue()
-    worker = StreamWorker(source, Opener(stream), engine, out)
-    worker.start(time.monotonic() - joined_at, joined_at)
-    time.sleep(0.3)
+    opened_after = []  # seconds: a busy PC opens a device late
+
+    def open_device():
+        opened_after.append(time.monotonic() - began)
+        return stream
+
+    worker = StreamWorker(source, open_device, engine, out)
+    began = time.monotonic()
+    worker.start(began - joined_at, joined_at)
+    deadline = began + 10
+    while len(engine.samples) < 4 and time.monotonic() < deadline:
+        time.sleep(0.02)
     worker.stop()
     sizes = [piece.size for piece in engine.samples]
     assert sizes[0] == Long.PIECE + Long.LEAD and set(sizes[1:-1]) == {Long.PIECE}
-    first_sound = np.flatnonzero(engine.samples[0])[0]  # silence in front, up to its place on the clock
-    assert silent <= first_sound < silent + 0.05 * RATE  # and for the moment the device took to open
+    first_sound = np.flatnonzero(engine.heard())[0]  # silence in front, up to its place on the clock
+    assert silent <= first_sound <= silent + opened_after[0] * RATE + 1  # and for the moment the device took to open
     final = next(item for item in drain(out) if item.kind == FINAL)
     assert (final.start, final.end) == pytest.approx((joined_at, joined_at + 1))
 
@@ -161,17 +170,20 @@ def test_one_source_changes_its_engine_in_a_running_session_and_the_other_loses_
     ui, switches, loading = queue.Queue(), Switches(transcript=True), Future()
     session = Session([StreamPlan(PC_AUDIO, Devices(), lambda: ClockEngine(PC_AUDIO)),
                        StreamPlan(MICROPHONE, Devices(), lambda: ClockEngine(MICROPHONE))], ui, switches, echo_guard=None)
+    began = time.monotonic()
     session.start()
     time.sleep(0.6)
     session.change_engine(MICROPHONE, loading)
+    changed_at = time.monotonic() - began  # as it happened: a busy PC sleeps longer
     time.sleep(0.3)
     loading.set_result(ClockEngine(MICROPHONE))
     time.sleep(0.6)
+    stopped_at = time.monotonic() - began
     session.stop()
     lines = [(line.final.source, round(line.final.end, 1)) for line in switches.opened[0]["transcript"].lines]
     assert [source for source, _ in lines] in ([MICROPHONE, PC_AUDIO, MICROPHONE], [MICROPHONE, MICROPHONE, PC_AUDIO])
-    assert lines[0][1] == pytest.approx(0.6, abs=0.3)  # the change closed the microphone's sentence, and only its
-    assert all(end == pytest.approx(1.5, abs=0.3) for _, end in lines[1:])
+    assert lines[0][1] == pytest.approx(changed_at, abs=0.3)  # the change closed the microphone's sentence, and only its
+    assert all(end == pytest.approx(stopped_at, abs=0.3) for _, end in lines[1:])
     notices = [(item.source, item.kind) for item in drain(ui) if isinstance(item, StreamNotice)]
     assert (MICROPHONE, LOADING) in notices and (MICROPHONE, READY) in notices and (PC_AUDIO, LOADING) not in notices
 

@@ -156,7 +156,8 @@ def test_the_switch_window_fits_its_words(qapp, language):
 
 
 def test_the_model_download_window_fits_its_words(qapp, language, tmp_path):
-    window = ModelDownloadWindow(planner=partial(plan_download, tiny_spec(), tmp_path, free=lambda folder: 10**9),
+    planner = partial(plan_download, folder=tmp_path, free=lambda folder: 10**9)
+    window = ModelDownloadWindow(planner=lambda spec, failing: planner(tiny_spec(), failing=failing),
                                  opener=FakeServer(), runner=lambda work: work(), pause=lambda seconds: None)
     try:
         window.open()
