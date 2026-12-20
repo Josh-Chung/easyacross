@@ -221,17 +221,27 @@ candidates, meant to run side by side:
 
 ### Load: 10 minutes at the live pace, 2 threads, mains power
 
-| PC audio | Microphone | RTF | Worst lag | CPU % | Peak memory | Words on screen within 1.2 s |
+| PC audio | Microphone | RTF | Worst lag | CPU % | Peak memory | Tokens on screen within 1.2 s |
 |---|---|---|---|---|---|---|
 | Small X-ASR | Small X-ASR | 0.124 / 0.122 | 0.11 s | 10 | 501 MB | not measured in this run |
 | New model (Japanese) | New model (Korean) | 0.419 / 0.408 | 0.62 s | 28 | 904 MB | 99.7% / 99.8% |
 | New model (Japanese) | Small X-ASR | 0.392 / 0.123 | 0.49 s | 23 | 1,104 MB | 100% / 100% |
 | *Limit* | | *0.5* | | *50* | *1,536 MB* | *90%* |
 
-All three pass. These are the models alone, without the window and the
-translator; the whole app is measured again when it is built. The new model
-was read from the internal drive, where it loads in 4 s; from the data
-folder's slow USB drive it took 136 s. Loading is not part of the runs.
+Every limit that was measured is met, with these bounds:
+
+- **The second row holds only with the half-step gap** between the two
+  sources (below), which the app does not have yet: it starts both on one
+  clock. Without the gap, 30-second runs gave a real-time factor of 0.49 to
+  0.61, over the limit. The app must add the gap, and this run is repeated
+  in the app.
+- The window and the translator are not in these numbers; Python and the
+  loaded test audio are. The whole app is measured when it is built.
+- Delays count the model's tokens (parts of words), not whole words as
+  Step 3 does.
+- The new model was read from the internal drive, where it loads in 4 s;
+  from the data folder's slow USB drive it took 136 s. Loading is not part
+  of the runs.
 
 ### Accuracy
 
@@ -241,6 +251,12 @@ English and Chinese, same recordings as the gate run (1,684 tokens):
 |---|---|---|---|
 | `x-asr-zh-en-480ms` (default) | 169 (10.0%) | 107 | 62 |
 | `x-asr-zh-en-480ms-int8` | 162 (9.6%) | 106 | 56 |
+
+This is a tie: 0.4 points apart. RE4 reads "The default wins a tie within 1
+point", which would keep the default. Beside the new model, though, the
+default reached 1,497 MB in a 12-second run without the window
+([more-languages.md](more-languages.md)), against Step 3's 1.5 GB for the
+whole app. Josh decides which rule gives way.
 
 The new model on the first 40 sentences of FLEURS' test split per language
 (Japanese and Korean count per character, French and English per word; first
@@ -259,8 +275,11 @@ words: the first 4 characters or 2 words after a pause):
   on both sides, Japanese has 12.5% errors, inside its target, and 78% of
   first words, still under 80%. (A one-time script did this; the tool
   instead gives each score again without the sentences that hold digits.)
-- **What is left in Japanese** is mostly a word of the same or a close sound
-  written with other characters (地殻 "crust" as 近く "near").
+  Only Japanese was scored this way; the other languages' references hold
+  digits too, so their errors are counted on the strict side.
+- **Other Japanese errors** include words of the same or a close sound
+  written with other characters (地殻 "crust" as 近く "near"); not counted.
+- **French passes the first-words target by one word** (64 of 80 is 80%).
 - **French often ends without a full stop.** Such a line still closes after
   the 1.2 s pause; within unbroken speech, one line can hold two sentences.
 
@@ -278,6 +297,17 @@ words: the first 4 characters or 2 words after a pause):
 At both settings the new model wrote nothing in 20 s each of silence, three
 levels of noise, and tones.
 
+### What this test does not show
+
+- **Real videos and talk.** The sentences are clean, read aloud, and 2.5 s
+  apart: no conversation, music, or fast speech.
+- **The other 11 languages** of the new model were not scored here. By its
+  maker's own figures ([more-languages.md](more-languages.md)), Ukrainian
+  (15.6%) is worse than Japanese (12.4%).
+- **`blank_penalty` 2 was chosen on sentences that are also scored here**, so
+  these results may flatter it a little.
+- The runs' raw output was not kept, only these figures.
+
 ### Commands
 
 ```sh
@@ -286,6 +316,9 @@ python tools/measure_languages.py load --pc ja --mic ko --minutes 10
 python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
 python tools/measure_languages.py accuracy ja ko fr en --clips 40 [--detect]
 ```
+
+The second tool was given `--models <folder>` before the subcommand, a copy
+of both models on the internal drive.
 
 ## Earlier runs (superseded by the gate run)
 
