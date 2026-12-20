@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QSystemTrayIcon
 
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.tray import Tray
-from tests.ui.test_subtitle_window import grey
+from tests.ui.test_window_controls import grey
 
 ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line", "Show subtitle window",
          "Lock window", "Reset position", "Save transcript",

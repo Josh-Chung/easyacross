@@ -581,7 +581,7 @@ def test_the_microphone_hotkey_works_while_the_window_s_buttons_cannot_be_reache
     else:
         app.tray.lock_toggled.emit(True)
     assert app.window.isVisible() == (away == "locked")
-    assert not any(button.isVisible() for button in app.window.source_buttons.values())
+    assert not any(button.isVisible() for button in app.window.controls.source_buttons.values())
     host = HotkeyHost()
     host.pressed.connect(app.hotkeys.pressed)
     try:
@@ -597,7 +597,7 @@ def test_the_microphone_hotkey_works_while_the_window_s_buttons_cannot_be_reache
 
 def shown_sources(controller) -> list[dict]:
     """Each source's state as the window's buttons and the tray's check marks show it."""
-    window = {source: button.isChecked() for source, button in controller.window.source_buttons.items()}
+    window = {source: button.isChecked() for source, button in controller.window.controls.source_buttons.items()}
     tray = {source: action.isChecked() for source, action in controller.tray._sources.items()}
     return [window, tray]
 
@@ -607,7 +607,7 @@ def test_the_window_buttons_the_hotkey_and_the_tray_always_show_one_state(app, q
     app.launch()
     settle(app, qapp)
     assert shown_sources(app) == [{PC_AUDIO: True, MICROPHONE: True}] * 2
-    app.window.source_buttons[MICROPHONE].click()
+    app.window.controls.source_buttons[MICROPHONE].click()
     assert app.settings["sources"][MICROPHONE] is False
     assert shown_sources(app) == [{PC_AUDIO: True, MICROPHONE: False}] * 2
     app.hotkeys.pressed.emit("toggle_microphone")

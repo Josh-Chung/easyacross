@@ -1,4 +1,4 @@
-# The subtitle window (ui/subtitle_window.py) and its marks (ui/subtitle_model.py), Simplified Chinese.
+# The subtitle window (ui/subtitle_window.py), its buttons (ui/window_controls.py) and its marks (ui/subtitle_model.py), Simplified Chinese.
 "Start" = "开始"
 "Stop" = "停止"
 "PC" = "系统音"

@@ -244,7 +244,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
             assert [*shown_sources(controller), {name: box.isChecked() for name, box in boxes.items()}] == [wanted] * 3
 
         for source in (PC_AUDIO, MICROPHONE):
-            flipped(source, controller.window.source_buttons[source].click)
+            flipped(source, controller.window.controls.source_buttons[source].click)
             flipped(source, controller.tray._sources[source].trigger)
             flipped(source, boxes[source].click)
         flipped(MICROPHONE, lambda: controller.hotkeys.pressed.emit("toggle_microphone"))

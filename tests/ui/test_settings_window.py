@@ -14,7 +14,7 @@ from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.settings_parts import settings_font
 from realtime_subtitles.ui.settings_window import SettingsWindow
-from tests.ui.test_subtitle_window import grey
+from tests.ui.test_window_controls import grey
 
 
 class QuietMeter(QObject):

@@ -1,9 +1,8 @@
 """The subtitle window: frameless, always on top, painted from the subtitle model (DI1-DI3, V1).
 
-Unlocked, it shows its Start and Stop buttons, moves when dragged and
-resizes from its edges. A button that can be clicked deepens one step under
-the mouse, while the pointer stays an arrow, as Windows advises (issue #3).
-Locked, it hides them and lets every click through to the program beneath: Qt's "transparent for input" flag, set on the live
+Unlocked, it shows its buttons (window_controls.py), moves when dragged and
+resizes from its edges. Locked, it hides them and lets every click through
+to the program beneath: Qt's "transparent for input" flag, set on the live
 window so it never hides or flickers (win32_flags reads it back). Outline
 only has no background, and Windows passes clicks through a fully clear
 pixel even when unlocked, so the unlocked panel never goes below the lowest
@@ -29,7 +28,7 @@ be hidden.
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import QGraphicsDropShadowEffect, QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
@@ -39,9 +38,9 @@ from realtime_subtitles.ui.subtitle_model import (
     Row, SubtitleModel,
 )
 from realtime_subtitles.ui.typeface import subtitle_font
+from realtime_subtitles.ui.window_controls import HAIRLINE, WindowControls
 
 PLACEMENT_SETTLE_MS = 500  # a move or resize is reported once the window has stood still this long
-_HAIRLINE = 1.0  # the smallest renderable line: tag borders and icon strokes (T1: not a decision)
 
 
 def screens_now() -> list[placement.Screen]:
@@ -62,7 +61,7 @@ def _wrap(text: str, font, width: float) -> tuple[QTextLayout, list]:
     layout.beginLayout()
     lines = []
     while (line := layout.createLine()).isValid():
-        line.setLineWidth(max(_HAIRLINE, width))
+        line.setLineWidth(max(HAIRLINE, width))
         line.setPosition(QPointF(0, 0))
         lines.append(line)
     layout.endLayout()
@@ -110,23 +109,10 @@ class SubtitleWindow(QWidget):
         self._shadow.setBlurRadius(tokens.SHADOW_TEXT_BLUR)
         self._shadow.setOffset(0, 0)
         self._text.setGraphicsEffect(self._shadow)
-        self._controls = QWidget(self)
-        row = QHBoxLayout(self._controls)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(self._space["space_mark_gap"])
-        self.start_button, self.stop_button = QPushButton(t("Start"), self._controls), QPushButton(t("Stop"), self._controls)
-        for button, signal in ((self.start_button, self.start_requested), (self.stop_button, self.stop_requested)):
-            button.setCursor(Qt.CursorShape.ArrowCursor)
-            button.clicked.connect(signal.emit)
-            row.addWidget(button)
-        row.addSpacing(self._space["space_pair_gap"])  # two groups: the session, then its sources (H2)
-        self.source_buttons = {source: QPushButton(label, self._controls) for source, label in self.source_tags.items()}
-        for source, button in self.source_buttons.items():
-            button.setCheckable(True)  # checked: the source is on
-            button.setProperty("switch", True)
-            button.setCursor(Qt.CursorShape.ArrowCursor)
-            button.clicked.connect(lambda on, source=source: self.source_toggled.emit(source, on))
-            row.addWidget(button)
+        self.controls = WindowControls(self.source_tags, self)
+        self.controls.start_requested.connect(self.start_requested)
+        self.controls.stop_requested.connect(self.stop_requested)
+        self.controls.source_toggled.connect(self.source_toggled)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
         self._settle.timeout.connect(self._report_placement)
         self._targets: dict[tuple, float] = {}  # each shown row's top, as its height above the rows' bottom line, by key
@@ -155,26 +141,7 @@ class SubtitleWindow(QWidget):
         }
         self._shadow.setEnabled(look.effect != theme.OUTLINE)  # Outline only strokes each glyph instead
         self._shadow.setColor(QColor(look.effect_color))
-        colors = theme.settings_colors()
-        radius, space = tokens.RADII["radius_small"], self._space
-        disabled = QColor(look.disabled_surface)
-        disabled.setAlphaF(max(look.background_opacity, tokens.OPACITY_BACKGROUND_RANGE[0]))  # as see-through as its panel
-        off = QColor(look.surface)  # a source switched off: the panel's own fill, as see-through as it (issue #1)
-        off.setAlphaF(disabled.alphaF())
-        self._controls.setStyleSheet(
-            f"QPushButton {{ background: {colors['accent_control']}; color: {colors['text_on_accent']}; border: none;"
-            f" border-radius: {radius}px; padding: {space['space_icon_gap']}px {space['space_pair_gap']}px; }}"
-            f" QPushButton:hover {{ background: {colors['accent_control_hover']}; }}"  # clickable shows by color; the arrow stays
-            f" QPushButton:disabled {{ background: {disabled.name(QColor.NameFormat.HexArgb)}; color: {look.disabled_text}; }}"
-            # PC and Mic: on is filled like Start; off is outlined like a line's tag, so it reads without color (H5);
-            # the outline is always there, so a switch never changes the button's size
-            f' QPushButton[switch="true"] {{ border: {_HAIRLINE:g}px solid transparent; }}'
-            f' QPushButton[switch="true"]:!checked {{ background: {off.name(QColor.NameFormat.HexArgb)}; color: {look.mark};'
-            f" border-color: {look.mark}; }}"
-            f' QPushButton[switch="true"]:!checked:hover {{ color: {look.original}; border-color: {look.original}; }}')
-        for button in (self.start_button, self.stop_button, *self.source_buttons.values()):
-            button.setFont(self._fonts["tag"])
-        self._controls.adjustSize()
+        self.controls.set_look(look, self._fonts["tag"])
         self._show_controls()
         self._settle_rows()
         self.update()
@@ -195,7 +162,7 @@ class SubtitleWindow(QWidget):
     def _show_controls(self) -> None:
         """Unlocked, Start and Stop show; while a session runs, a theme may ask to show them only under the mouse."""
         waits = self.look.controls_on_hover and self.running  # stopped, they stay, so the user sees it is ready
-        self._controls.setVisible(not self.locked and (self._hovered or not waits))
+        self.controls.setVisible(not self.locked and (self._hovered or not waits))
 
     def enterEvent(self, event) -> None:
         self._hovered = True
@@ -209,14 +176,12 @@ class SubtitleWindow(QWidget):
 
     def set_sources(self, sources: dict) -> None:
         """Each source's state as the app has it: shown on PC and Mic without a click going back (issue #1)."""
-        for source, button in self.source_buttons.items():
-            button.setChecked(bool(sources.get(source)))
+        self.controls.set_sources(sources)
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled; stopped, the last lines stay, dimmed (SE3)."""
         self.running = running
-        self.start_button.setEnabled(not running)
-        self.stop_button.setEnabled(running)
+        self.controls.set_running(running)
         self._show_controls()
         self.update()
 
@@ -231,7 +196,7 @@ class SubtitleWindow(QWidget):
             above = starts[key] = kept.get(key, above)
         self._targets = targets
         self._glide.stop()
-        if any(abs(start) >= _HAIRLINE / 2 for start in starts.values()):  # less than half a pixel is no move
+        if any(abs(start) >= HAIRLINE / 2 for start in starts.values()):  # less than half a pixel is no move
             self._starts, self._remaining = starts, 1.0
             self._glide.start()
         else:
@@ -293,7 +258,7 @@ class SubtitleWindow(QWidget):
     def resizeEvent(self, event) -> None:
         self._text.setGeometry(self.rect())
         padding = self._space["space_panel_padding"]
-        self._controls.move(padding, padding)
+        self.controls.move(padding, padding)
         self._settle_rows()  # a new width wraps the lines anew
         self._settle.start()
 
@@ -366,7 +331,7 @@ class SubtitleWindow(QWidget):
 
     def _band_height(self, with_marks: bool) -> float:
         marks = QFontMetricsF(self._fonts["mark"]).height() if with_marks else 0.0
-        controls = 0.0 if self.locked else self._controls.sizeHint().height()
+        controls = 0.0 if self.locked else self.controls.sizeHint().height()
         return max(marks, controls)
 
     def paint_text(self, painter: QPainter, bounds: QRectF) -> None:
@@ -457,10 +422,10 @@ class SubtitleWindow(QWidget):
         box = QRectF(left, line_top + (advance - metrics.height()) / 2, width, metrics.height())
         radius = tokens.RADII["radius_small"]
         if self.look.effect == theme.OUTLINE:
-            painter.setPen(QPen(QColor(self.look.effect_color), _HAIRLINE + self._outline_width(self._fonts["tag"])))
+            painter.setPen(QPen(QColor(self.look.effect_color), HAIRLINE + self._outline_width(self._fonts["tag"])))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box, radius, radius)
-        painter.setPen(QPen(QColor(self.look.mark), _HAIRLINE))
+        painter.setPen(QPen(QColor(self.look.mark), HAIRLINE))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(box, radius, radius)
         origin = QPointF(box.left() + self._space["space_icon_gap"], box.top() + metrics.ascent())
@@ -474,7 +439,7 @@ class SubtitleWindow(QWidget):
         as the panel's width needs, so they never cover a button or run past the panel's left edge."""
         space, metrics = self._space, QFontMetricsF(self._fonts["mark"])
         widths = [metrics.capHeight() + space["space_icon_gap"] + metrics.horizontalAdvance(mark.label) for mark in marks]
-        controls = None if self.locked else self._controls.sizeHint()
+        controls = None if self.locked else self.controls.sizeHint()
         beside = width - (controls.width() + space["space_mark_gap"] if controls else 0.0)
         if sum(widths) + space["space_mark_gap"] * (len(widths) - 1) <= beside:
             return 0.0, [marks]
@@ -508,9 +473,9 @@ class SubtitleWindow(QWidget):
     def _paint_icon(self, painter: QPainter, kind: str, box: QRectF) -> None:
         """A small shape per mark kind, so a mark is told apart without its color; outlined in Outline only."""
         if self.look.effect == theme.OUTLINE:
-            width = _HAIRLINE + self._outline_width(self._fonts["mark"])
+            width = HAIRLINE + self._outline_width(self._fonts["mark"])
             self._icon_shape(painter, kind, box, QColor(self.look.effect_color), width, outlined=True)
-        self._icon_shape(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), _HAIRLINE)
+        self._icon_shape(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), HAIRLINE)
 
     @staticmethod
     def _icon_shape(painter: QPainter, kind: str, box: QRectF, color: QColor, width: float, outlined: bool = False) -> None:
