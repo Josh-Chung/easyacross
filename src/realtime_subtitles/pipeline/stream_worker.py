@@ -16,8 +16,9 @@ fixed places on the session's clock, the microphone's half a piece after PC
 audio's: two sources on one large model then never work at the same moment,
 whenever each one starts. Lines are one sentence each while that setting is
 on, and a switch applies at the end of the line in progress
-(docs/one-sentence-per-line.md). Each line is cleaned of stumble repeats and
-fillers while that setting is on, and a final left empty is dropped
+(docs/one-sentence-per-line.md). Each line in English or Chinese is cleaned
+of stumble repeats and fillers while that setting is on, and a final left
+empty is dropped
 (docs/repeated-word-cleanup.md). Past 3 seconds of backlog the stream shows a
 falling-behind mark and drops partials until it catches up (RE7). A failing
 recognizer stops its own stream only (CA1).
@@ -50,7 +51,7 @@ from realtime_subtitles.audio.watchdog import silence_frames_needed
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
-from realtime_subtitles.pipeline.stumbles import remove_stumbles
+from realtime_subtitles.pipeline.stumbles import CLEANED, remove_stumbles
 from realtime_subtitles.recognition.backlog import AudioBacklog
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, Engine, Pieces, RecognitionEvent, pieces_of
 
@@ -333,6 +334,6 @@ class StreamWorker:
         for event in events:
             if event.kind == PARTIAL and not keep_partials:
                 continue
-            text = remove_stumbles(event.text) if self._clean_up else event.text
+            text = remove_stumbles(event.text) if self._clean_up and event.spoken in CLEANED else event.text
             if text:
                 self._out.put(event if text == event.text else replace(event, text=text))

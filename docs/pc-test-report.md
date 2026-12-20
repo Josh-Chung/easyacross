@@ -232,10 +232,9 @@ The two run side by side:
 Every limit that was measured is met, with these bounds:
 
 - **The second row holds only with the half-step gap** between the two
-  sources (below), which the app does not have yet: it starts both on one
-  clock. Without the gap, 30-second runs gave a real-time factor of 0.49 to
-  0.61, over the limit. The app must add the gap, and this run is repeated
-  in the app.
+  sources (below). Without it, 30-second runs gave a real-time factor of
+  0.49 to 0.61, over the limit. The app has the gap since 2026-12-21, and
+  the run is repeated in it below.
 - The window and the translator are not in these numbers; Python and the
   loaded test audio are. The whole app is measured when it is built.
 - Delays count the model's tokens (parts of words), not whole words as
@@ -243,6 +242,33 @@ Every limit that was measured is met, with these bounds:
 - The new model was read from the internal drive, where it loads in 4 s;
   from the data folder's slow USB drive it took 136 s. Loading is not part
   of the runs.
+
+### The same load in the app (2026-12-21)
+
+The new model on both sources for 10 minutes, through the app's own speech
+models, session and streams, the files read from the data folder. The window
+and the translator are still not in these numbers. Delays count the words of
+the finished lines here, as Step 3 does, a Japanese or Korean character being
+one.
+
+| Run | RTF (Japanese / Korean) | CPU % | Peak memory | Words on screen within 1.2 s | Notices |
+|---|---|---|---|---|---|
+| 1 | 0.464 / 0.457 | 31 | 1,013 MB | 99.1% / 98.5% | The microphone fell behind once and caught up |
+| 2 | 0.409 / 0.415 | 29 | 1,002 MB | 99.7% / 99.8% | None |
+| *Limit* | *0.5* | *50* | *1,536 MB* | *90%* | |
+
+- **Both runs are inside every limit, but the first only just:** its
+  real-time factor was 0.04 under it. What slowed it is not known; the tool
+  did not yet record slow steps. Small file searches ran on the PC during
+  its first minutes. Run 2 had the PC to itself.
+- **Run 2 had 16 steps** in about 2,100 that took longer than the 0.56 s of
+  sound they were given (the longest 0.75 s). No other program was busy at
+  those moments; each stream made up for them within its next steps.
+- **Changing the language works with the real models:** in a 75-second
+  session PC audio went from English and Chinese to Japanese, then to French,
+  while the microphone went on. The open line closed with its last words;
+  Japanese was heard 8 s later, after its model had loaded; French at once,
+  as the model was there.
 
 ### Accuracy
 

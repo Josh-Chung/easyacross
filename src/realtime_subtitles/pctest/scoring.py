@@ -13,13 +13,10 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-# A CJK ideograph, a kana (with the repeat and long-vowel marks) or a Hangul syllable
-CHARACTER = r"\u3005-\u3007\u3041-\u3096\u30a1-\u30fa\u30fc-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3\uf900-\ufaff"
-# Vowel signs and accents that Python does not count as letters: Latin, Arabic, Devanagari
-MARKS = r"\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963"
-_LETTERS = rf"(?:(?![{CHARACTER}])[^\W_]|[{MARKS}])+"
-# One of those characters, or a run of any other script's letters and digits with inner apostrophes (I'm).
-TOKEN = re.compile(rf"[{CHARACTER}]|{_LETTERS}(?:'{_LETTERS})*")
+from realtime_subtitles.pipeline.text_units import CHARACTER, LETTERS
+
+# A character that counts by itself, or a word of any other script, with inner apostrophes (I'm).
+TOKEN = re.compile(rf"[{CHARACTER}]|{LETTERS}(?:'{LETTERS})*")
 
 
 @dataclass(frozen=True)

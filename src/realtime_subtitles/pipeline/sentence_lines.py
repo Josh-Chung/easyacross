@@ -19,6 +19,10 @@ The user can switch it off, for music, whose lyrics it cuts mid-phrase
 switch applies once the engine has no line in progress: inside one, the
 engine's text still holds the sentences already sent, so switching there
 would double or drop words.
+
+Other languages than English and Chinese are cut by the same rules, at their
+own marks too (issue #2, docs/more-languages-prd.md F10). There a period
+after a number ends nothing: "am 3. Oktober" is one sentence.
 """
 
 import re
@@ -27,18 +31,19 @@ from itertools import accumulate
 
 import numpy as np
 
+from realtime_subtitles.pipeline.text_units import CHARACTER, LETTERS
 from realtime_subtitles.recognition.engine import FINAL, Engine, RecognitionEvent
 
-LIMIT = 40  # about two lines in the window: 40 Chinese characters or 20 English words
+LIMIT = 40  # about two lines in the window: 40 Chinese, Japanese or Korean characters, or 20 words
 EARLY_COMMA = 30  # a comma cuts at once when the part before it is wider than this (Josh, 2026-12-14)
-ENDS = "。？！?!"  # each ends a sentence at once; an English "." only before a space
-COMMAS = "，、；："  # each is a place to cut a long sentence; English , ; : only before a space
-CJK = re.compile(r"[㐀-鿿豈-﫿]")
-WORD = re.compile(r"[A-Za-z0-9]+(?:['’.,\-][A-Za-z0-9]+)*")  # 3.5, 1,000 and it's are one word each
+ENDS = "。？！?!\u061f\u0964"  # each ends a sentence at once, the Arabic ? and the Hindi danda too; a "." only before a space
+COMMAS = "，、；：\u060c\u061b"  # each is a place to cut a long sentence, the Arabic , and ; too; , ; : only before a space
+CJK = re.compile(f"[{CHARACTER}]")
+WORD = re.compile(rf"{LETTERS}(?:['\u2019.,\-]{LETTERS})*")  # 3.5, 1,000 and it's are one word each
 
 
 def _widths(text: str) -> list[int]:
-    """widths[k] is the width of text[:k]: a Chinese character 1, an English word or number 2."""
+    """widths[k] is the width of text[:k]: a Chinese, Japanese or Korean character 1, any other word or number 2."""
     marks = [0] * (len(text) + 1)
     for match in CJK.finditer(text):
         marks[match.start() + 1] += 1
@@ -52,7 +57,7 @@ def width(text: str) -> int:
 
 
 def _word_starts(text: str) -> list[int]:
-    """Where each word starts: a Chinese character, or an English word or number, each one word (RE8)."""
+    """Where each word starts: a Chinese, Japanese or Korean character, or any other word or number (RE8)."""
     return sorted([match.start() for match in CJK.finditer(text)] + [match.start() for match in WORD.finditer(text)])
 
 
@@ -66,14 +71,19 @@ def _before_space(text: str, i: int) -> bool:
     return i + 1 < len(text) and text[i + 1].isspace()
 
 
-def cut_points(text: str) -> list[int]:
+def _period_ends(text: str, i: int, after_numbers: bool) -> bool:
+    return text[i] == "." and _before_space(text, i) and (after_numbers or not text[i - 1 : i].isdigit())
+
+
+def cut_points(text: str, after_numbers: bool = True) -> list[int]:
     """Where text's lines end, as indices just after each cut; the text after the last cut is still open.
 
-    A cut, once found, stays where it is however the text grows."""
+    A cut, once found, stays where it is however the text grows. after_numbers: whether a period after a number
+    ends a sentence."""
     w = _widths(text)
     cuts, start, stuck, i = [], 0, False, 0
     while i < len(text):
-        if text[i] in ENDS or (text[i] == "." and _before_space(text, i)):
+        if text[i] in ENDS or _period_ends(text, i, after_numbers):
             end = i + 1
             while end < len(text) and text[end] in ENDS:  # "?!" ends one sentence
                 end += 1
@@ -155,7 +165,7 @@ class SentenceLines:
         rest = self._after_closed(event.text)
         self._open_piece(event, rest)
         out = []
-        if self._early and (cuts := cut_points(rest)):
+        if self._early and (cuts := cut_points(rest, after_numbers=not event.spoken)):
             out = self._finals(event, rest, cuts)
             self._closed += rest[:cuts[-1]]
             rest = rest[cuts[-1]:]
@@ -171,7 +181,8 @@ class SentenceLines:
     def _final(self, event: RecognitionEvent) -> list[RecognitionEvent]:
         rest = self._after_closed(event.text)
         self._open_piece(event, rest)
-        out = self._finals(event, rest, cut_points(rest) + [len(rest)]) if rest.strip() else []
+        cuts = cut_points(rest, after_numbers=not event.spoken) + [len(rest)]
+        out = self._finals(event, rest, cuts) if rest.strip() else []
         self._reset()
         return out
 

@@ -351,14 +351,15 @@ is not merged before RE4 has changed.
 2. (Done 2026-12-20.) Two splits, with no change in behavior, because the files are nearly at
    the 32 KB limit: the window's buttons into `ui/window_controls.py`, and
    their tests out of `tests/ui/test_subtitle_window.py` (43 bytes left).
-3. The language list, the settings, and F3's rule.
-4. Detecting through the translators.
-5. Two models in the app: loading, downloading, changing during a session.
+3. (Done 2026-12-20.) The language list, the settings, and F3's rule.
+4. (Done 2026-12-20.) Detecting through the translators.
+5. (Built and measured 2026-12-21; the videos are still to come.) Two models
+   in the app: loading, downloading, changing during a session.
    Then the 10-minute run with both sources on the new model again, in the
    app; and **Josh plays a Japanese, a Korean and a French video** before
    anything is drawn, because the PC test used only clean sentences read
    aloud.
-6. Lines, echo guard and cleanup in other scripts.
+6. (Done 2026-12-21.) Lines, echo guard and cleanup in other scripts.
 7. Pictures for Josh, then the button, the popup's list, the Settings page,
    fonts and right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.

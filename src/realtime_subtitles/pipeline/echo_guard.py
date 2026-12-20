@@ -5,16 +5,21 @@ counts as an echo when it nearly repeats PC text from the last few seconds,
 measured as containment: one minus the edit distance between the final and
 its best-matching stretch of the PC text, over the final's length. Lengths
 are in units -- each English word and each Chinese character is one, as in
-translation.md TR3.
+translation.md TR3, and so in every other script (pipeline/text_units.py).
+When the two sources are heard in different languages, the same sound comes
+out as different words, and no text can tell an echo (issue #2).
 
 A short final (a reply such as 好的) is more likely the user than an echo,
 so it is dropped only when it matches a whole PC line, never a fragment.
 """
 
+import re
 from dataclasses import dataclass
 
-from realtime_subtitles.pipeline.stumbles import TOKEN
+from realtime_subtitles.pipeline.text_units import CHARACTER, LETTERS
 from realtime_subtitles.recognition.engine import RecognitionEvent
+
+UNIT = re.compile(rf"[{CHARACTER}]|{LETTERS}(?:['\u2019]{LETTERS})*")
 
 
 @dataclass(frozen=True)
@@ -27,7 +32,7 @@ class EchoGuardSettings:
 
 
 def _units(text: str) -> list[str]:
-    return [unit.lower() for unit in TOKEN.findall(text)]
+    return [unit.lower() for unit in UNIT.findall(text)]
 
 
 def _edit_distance(needle: list[str], haystack: list[str], anywhere: bool) -> int:

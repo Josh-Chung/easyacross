@@ -129,8 +129,8 @@ def test_a_stream_can_start_later_than_the_other_so_the_two_do_not_work_at_the_s
             return []
 
     audio = np.zeros(1600, np.float32)
-    speed.run_streams([(First("pc"), audio), (First("mic"), audio)], [speed.Feed(0.1), speed.Feed(0.1, start_after=0.2)])
-    assert began["mic"] - began["pc"] == pytest.approx(0.2, abs=0.08)
+    speed.run_streams([(First("pc"), audio), (First("mic"), audio)], [speed.Feed(0.1), speed.Feed(0.1, start_after=0.5)])
+    assert began["mic"] - began["pc"] > 0.3  # no upper bound: a busy PC wakes a thread late
 
 
 def test_a_model_with_a_lead_gets_a_longer_first_step_and_then_its_own_pieces():

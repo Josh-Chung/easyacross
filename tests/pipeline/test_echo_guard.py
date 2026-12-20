@@ -37,6 +37,16 @@ CASES = [
     ("no PC text at all", mic(LONG_PC_LINE), [], "", False),
     ("a sentence the PC lines cut at a comma", mic("我们今天讨论一下这个项目的进度，然后决定下一步怎么做"),
      [pc("我们今天讨论一下这个项目的进度，", 9.0), pc("然后决定下一步怎么做。", 10.0)], "", True),
+    # other languages, when both sources hear the same one (issue #2, PRD F10)
+    ("a Japanese echo", mic("今日は天気がいいですね"), [pc("今日は天気がいいですね。", 10.0)], "", True),
+    ("another Japanese sentence", mic("明日の会議は何時からですか"), [pc("今日は天気がいいですね。", 10.0)], "", False),
+    ("a Korean echo, one character heard differently", mic("오늘 날씨가 정말 좋내요"), [pc("오늘 날씨가 정말 좋네요.", 10.0)], "", True),
+    ("a French echo with accents", mic("l'été dernier nous étions à la plage"),
+     [pc("L'été dernier, nous étions à la plage.", 10.0)], "", True),
+    ("another French sentence", mic("où est la bibliothèque s'il vous plaît"),
+     [pc("L'été dernier, nous étions à la plage.", 10.0)], "", False),
+    ("an Arabic echo", mic("كيف حالك اليوم يا صديقي"), [pc("كيف حالك اليوم يا صديقي؟", 10.0)], "", True),
+    ("a Hindi echo", mic("आज मौसम बहुत अच्छा है"), [pc("आज मौसम बहुत अच्छा है।", 10.0)], "", True),
 ]
 
 
