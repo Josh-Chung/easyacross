@@ -218,7 +218,11 @@ language a whole-sentence model covers.
 - **Japanese is marked "less accurate"** wherever a spoken language is
   chosen, here and in Settings (Josh, 2026-12-20): it missed both targets of
   the PC test. The mark is a fact in the model list, so a better model
-  removes it there.
+  removes it there. To settle after step 6a's measurements: Japanese now
+  has a better model (F5).
+- **Detect automatically has a note,** here and in Settings: "Choosing the
+  language is more accurate." (Josh, 2026-12-25). Detect always uses
+  Nemotron, never the more accurate re-read models.
 - Josh sees pictures of the button and its menu in all four themes before
   they are built (the direction rule).
 
@@ -244,7 +248,8 @@ language a whole-sentence model covers.
 
 **F9. Settings → Languages** (a new page, `ui/settings_languages.py`)
 
-- **Spoken language:** PC audio and Microphone.
+- **Spoken language:** PC audio and Microphone, with F7's note beside
+  Detect automatically.
 - **Translate into** and **Second language:** lists you can type in to
   search.
 - **Speech models:** each with its size and whether it is downloaded.
@@ -322,6 +327,18 @@ language a whole-sentence model covers.
 - Only the models move. Logs, recordings and test sets stay in the data
   folder. The developer tools look for their candidate models in the chosen
   folder too, and the app copies only its own two.
+
+**F15. A better model is suggested while detecting** (Josh, 2026-12-25;
+planned, not built)
+
+- With Detect automatically on, when a source's lines are clearly in a
+  language that a re-read model hears (F5), the app asks: "This sounds like
+  Japanese. Switch for better accuracy?" One click chooses that language
+  (F6). Nothing changes without the click.
+- sherpa-onnx does not pass on the language Nemotron detected, so the app
+  works it out on the PC from the lines' text.
+- To design after step 6a: how many lines make it "clearly", where the
+  question shows, and how "no" is remembered.
 
 ### The PC test (RE4), first
 
@@ -432,6 +449,7 @@ is not merged before RE4 has changed.
    their downloads with Silero VAD, the Languages page's four models. Then
    the RE4 speed bar with both sources for 10 minutes, the partial and load
    targets, FLEURS and the songs again; then **Josh plays videos and songs**.
+6b. The suggestion while detecting (F15): its details, for Josh to confirm.
 7. Pictures for Josh, then the button, the popup's list, the Settings page,
    fonts and right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.
