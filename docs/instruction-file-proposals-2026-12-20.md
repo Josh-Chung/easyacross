@@ -6,7 +6,8 @@
 languages (GitHub issue #2, [URD](more-languages.md) and
 [PRD](more-languages-prd.md)) on 2026-12-20.
 **Status:** waiting for an answer. Issue #2 is not merged or released until
-the rule has changed (the entry files' "Who Decides What").
+the rules have changed (the entry files' "Who Decides What"). Two more
+sections were added on 2026-12-25, after Josh chose re-reading.
 
 ## RE4: the memory limit comes before the default's tie win
 
@@ -48,3 +49,57 @@ targets.
 
 The measurements are in [pc-test-report.md](pc-test-report.md), "More
 languages".
+
+## RE2 and RE4: re-reading, a third way to decode (added 2026-12-25)
+
+**Where:** `.workflow-references/audio-and-recognition.md`, RE2's last
+sentence and RE4's "Decision rule".
+
+**Now:** RE2: "Two-pass or phrase-by-phrase decoding replaces streaming only
+through the RE4 decision rule." RE4: "Two-pass (streaming partials, each
+final re-decoded offline) or phrase-by-phrase decoding replaces streaming
+only if it beats it by 3 points or more and still passes the speed bar."
+
+**Proposed:** name re-reading beside them, in both places: "Two-pass,
+re-reading (an offline model reads the phrase still being spoken again at
+a fixed step, showing each reading as partial text) or phrase-by-phrase
+decoding ...". For a language beyond English and Chinese, the 3 points are
+measured on a public test set of that language (FLEURS) and on recordings
+of the user's own videos.
+
+**Why:** re-reading is neither two-pass nor phrase-by-phrase. It shows
+partial text, so it keeps what RE4 says phrase-by-phrase loses: Step 3's
+partial target can be measured, the echo guard has an open sentence to
+match (CA6), and partials can be dropped when a stream falls behind (RE7).
+Josh chose it on 2026-12-25 for Japanese, Korean and Parakeet's European
+languages; English and Chinese keep streaming X-ASR.
+
+| | Today (streaming Nemotron) | Re-reading |
+|---|---|---|
+| FLEURS errors, Japanese / Korean / French | 16.3% / 10.0% / 13.3% | 8.4% / 7.9% / 5.5% |
+| Lyrics heard right, Korean song | 25% | 75% |
+| Speech with no new text over 2 s, French film, 2 1/2 min | 18 s | 5 s |
+| Shown characters that change later | 0% | 16-22% |
+
+**Still to measure, in the app:** RE4's speed bar with both streams for 10
+minutes, and Step 3's targets. No target is asked to change now; a language
+that misses one gets its own proposal.
+
+## RE3: Parakeet joins the shortlist for languages beyond the pair (added 2026-12-25)
+
+**Where:** RE3, "Shortlist and licenses".
+
+**Now:** the shortlist names X-ASR, the 2023 bilingual Zipformer and
+SenseVoice-Small, all for English and Chinese.
+
+**Proposed:** a second list for the other languages: SenseVoice-Small
+(Japanese, Korean), Parakeet TDT 0.6B v3 (CC BY 4.0, 25 European languages)
+and Nemotron 3.5 ASR (OpenMDW-1.1, the languages neither covers, and
+detecting the language). Its licenses are recorded in
+`docs/third-party-licenses.md`.
+
+**Why:** RE3 was written for English and Chinese only. Issue #2 needs models
+for other languages, and RE3 lets a candidate in only through its list.
+
+The measurements are in [pc-test-report.md](pc-test-report.md), "Re-reading
+trial".

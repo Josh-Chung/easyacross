@@ -121,10 +121,37 @@ translator tells it.
 **F5. The speech models** (`recognition/models.toml`, `models.py`,
 `sherpa_engine.py`)
 
-| Spoken language | Model | Download |
-|---|---|---|
-| English and Chinese | Small X-ASR (int8, 480 ms chunks), Apache-2.0 | 134 MB |
-| Detect automatically, or one of the 15 | Nemotron 3.5 ASR (int8, 560 ms chunks), OpenMDW-1.1 | 682 MB |
+**Revised by Josh, 2026-12-25,** after his A/B replay of three films and
+three songs compared with their lyrics: the re-reading method for every
+language a whole-sentence model covers.
+
+| Spoken language | Model | How it hears | Download |
+|---|---|---|---|
+| English and Chinese | Small X-ASR (int8, 480 ms chunks), Apache-2.0 | Streaming | 134 MB |
+| Japanese, Korean | SenseVoice-Small (int8) with Silero VAD, FunASR Model License 1.1 (Josh accepted it, 2026-12-25) and MIT | Re-reading | 240 MB |
+| English, French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | Parakeet TDT 0.6B v3 (int8), CC BY 4.0 | Re-reading | about 672 MB |
+| Arabic, Hindi, Turkish, Vietnamese, or Detect automatically | Nemotron 3.5 ASR (int8, 560 ms chunks), OpenMDW-1.1 | Streaming | 682 MB |
+
+- **Re-reading:** a whole-sentence model reads the phrase still being spoken
+  again about every 0.7 s (Parakeet: every 1 s), so its words show while
+  people speak, and a word already shown may still change. A line closes
+  when two readings agree on its sentence, at a pause, or at a quiet moment
+  in a long phrase.
+- **What it gained** (2026-12-21 to 12-25): errors on FLEURS sentences,
+  Japanese 8.4% against 16.3%, Korean 7.9% against 10.0%, French 5.5%
+  against 13.3%; lyrics heard right, Korean 75% against 25%; speech with no
+  new text for over 2 s, French 5 s against 18 s in 2 1/2 minutes. What it
+  costs: 16-22% of the characters shown change a moment later.
+- **A song must not depend on the voice detector.** Fed sound whose
+  loudness boost changed every 0.224 s, the detector heard voice in 17% of a
+  French song (83% at a fixed boost), and most of the song was lost.
+- **Arabic, Hindi, Turkish and Vietnamese** keep Nemotron while a
+  whole-sentence model for them is looked for (Josh, 2026-12-25).
+- **English on its own** goes to Parakeet; English and Chinese together stay
+  on X-ASR, which beat SenseVoice on mixed speech in the PC test (10.0%
+  against 15.5% errors). Claude's default: change it at review.
+- Not merged before the instruction files allow re-reading
+  ([proposal](instruction-file-proposals-2026-12-20.md)).
 
 - The model list gains what the new model needs: its chunk length, its blank
   penalty (2, as measured) and its spoken languages with their codes.
@@ -410,3 +437,5 @@ is not merged before RE4 has changed.
 5. **The window's menu holds 17 languages;** the rest are one click further,
    in Settings (F7).
 6. **The two file splits** in step 2 are part of this plan.
+7. **English on its own uses Parakeet** (F5, 2026-12-25); English and
+   Chinese together stay on X-ASR.

@@ -354,6 +354,57 @@ python tools/measure_languages.py accuracy ja ko fr en --clips 40 [--detect]
 The second tool was given `--models <folder>` before the subcommand, a copy
 of both models on the internal drive.
 
+## Re-reading trial (2026-12-21 to 12-25)
+
+**Why:** after the in-app run, Josh played a Japanese, a Korean and a French
+film and found the text wrong and sometimes standing still. A trial looked
+for a better way, with scripts outside the app, one stream at a time, on
+this laptop. Josh chose re-reading on 2026-12-25 (PRD F5).
+
+**Re-reading:** a whole-sentence model reads the phrase still being spoken
+again every 0.7 s (Parakeet: every 1 s), at most 8-9 s long; a line closes
+when two readings agree on its sentence, at a pause, or at the longest gap
+between words in a long phrase.
+
+**Errors on the first 40 FLEURS test sentences of each language**
+
+| Language | Nemotron (streaming) | Whole-sentence model |
+|---|---|---|
+| Japanese | 16.3% | 8.4% (SenseVoice-Small) |
+| Korean | 10.0% | 7.9% (SenseVoice-Small) |
+| French | 13.3% | 5.5% (Parakeet TDT 0.6B v3) |
+
+**Speed and memory, one stream:** computing 0.46 (Japanese), 0.37 (Korean)
+and 0.44 (French) s for each second of sound; one reading took 0.38, 0.23
+and 0.40 s (median); the script's memory 376-380, 412-659 and 868 MB. Both
+streams for 10 minutes, in the app, are still to be measured (RE4).
+
+**Josh's films, 2 1/2 minutes each, replayed at live pace**
+
+| | Speech with no new text for over 2 s (today / re-reading) | Shown characters that change later (re-reading) |
+|---|---|---|
+| Japanese | 2.9 s / 0 s | 16% |
+| Korean | 15.5 s / 2.5 s | 22% |
+| French | 18.0 s / 5.0 s | 16% |
+
+Today's app changes no character it has shown. Josh judged the two sides
+blind, named A and B.
+
+**Three songs, against their published lyrics** (lyrics never stored)
+
+| Song | Lyrics heard right (today / re-reading) | Error rate (today / re-reading) |
+|---|---|---|
+| Japanese | 48% / 52% | 54% / 49% |
+| Korean | 25% / 75% | 75% / 26% |
+| French | 73% / 70% | 39% / 31% |
+
+The French song first lost most of its words: the voice detector, fed sound
+whose loudness boost followed each 0.224 s piece, heard voice in 17% of it
+(83% at a fixed boost). With a boost that changes slowly it heard 63%, and
+the row above was measured. Parakeet alone, reading plain 8-20 s pieces,
+heard 86-91% of the lyrics. A Japanese word written in kana where the
+lyrics use kanji counts as an error.
+
 ## Earlier runs (superseded by the gate run)
 
 ### Preliminary (2026-12-10, fast, public slice only)
