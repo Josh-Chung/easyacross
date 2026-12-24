@@ -1,0 +1,209 @@
+"""Re-reading: a whole-sentence model shows words while people speak (issue #2, docs/more-languages-prd.md F5).
+
+A whole-sentence model (SenseVoice, Parakeet) hears more accurately than a
+streaming one, but only reads sound that is already there. So the phrase
+still being spoken is read again and again: every read_every seconds of new
+sound, or 1.3 times what the last reading took if that is longer, so
+readings never pile up on a slow PC. Each reading is a partial, and a word
+already shown may still change in the next one.
+
+A line closes as a final in three ways:
+- **A sentence end two readings agree on,** once the words after it are
+  TAIL seconds old: the next words may still join the sentence until then.
+  Its sound is let go, and the phrase goes on from there.
+- **A long phrase** with no such end, past LONG seconds, is cut at its
+  longest gap between two words; past HARD, it closes whole.
+- **The end of the phrase:** voice is heard no more, and the sound has been
+  quiet for PAUSE seconds. Then the whole phrase is read once more.
+
+A song must not depend on the voice detector: fed sound whose loudness boost
+changed with every piece, it heard voice in 17% of a French song (83% at a
+fixed boost), and most of the song was lost (docs/pc-test-report.md,
+"Re-reading trial"). So any sound louder than LOUD keeps a phrase open as
+voice does, and the boost changes slowly (DECAY).
+
+A sentence end at the very edge of the sound is shown only once two readings
+agree on it: a whole-sentence model ends what it reads with a period, which
+the next reading, hearing more, often takes back.
+
+With one sentence per line off (Settings Contract row 17), sentence ends
+close nothing: lines run to a pause, or to LONG. A shown line that ends with
+no words becomes an empty final, so the window lets it go.
+"""
+
+import re
+import time
+from pathlib import Path
+
+import numpy as np
+import sherpa_onnx
+
+from realtime_subtitles.audio.convert import RECOGNIZER_RATE
+from realtime_subtitles.recognition.engine import FINAL, PARTIAL, Pieces, RecognitionEvent
+
+PIECE_SECONDS = 0.224  # the sound taken at a time: seven of the voice detector's 32 ms windows
+READ_EVERY = 0.7  # new sound between two readings, at least, unless the model's spec gives its own
+SLOWER = 1.3  # ... or this many times what the last reading took, when that is longer
+TAIL = 0.9  # a sentence closes only once the words after it are this many seconds old
+LONG = 9.0  # a phrase with no sentence end is cut past this many seconds, at its longest gap
+HARD = 18.0  # past this, a phrase with no gap to cut at closes whole, so a reading never grows without end
+LEAD = 0.5  # sound kept from before the voice starts, so its first syllable is not cut
+PAUSE = 0.6  # quiet that ends a phrase
+LOUD = 0.02  # a piece this loud (root mean square, before the boost) keeps a phrase open, voice or not
+BACK = 0.12  # a cut lets go of the sound up to this long before the next word
+TARGET, MOST, FLOOR = 0.5, 8.0, 0.03  # the boost brings the loudest recent sound to TARGET, at most MOST times
+DECAY = 0.9999  # how fast the loudest recent sound is forgotten, per piece
+ENDS = "。？！.?!\u061f\u0964"
+EDGE = ENDS + "，、,;；:："  # marks hidden at a partial's end until two readings agree
+_UNSPOKEN = re.compile(r"[\s。？！.?!、，,;；:：\u061f\u0964]+")
+
+
+def _plain(text: str) -> str:
+    """The words alone: marks, spaces and case ignored, to tell whether two readings agree."""
+    return _UNSPOKEN.sub("", text).lower()
+
+
+def _text(tokens: list[str]) -> str:
+    return "".join(token.replace("\u2581", " ") for token in tokens)
+
+
+class VoiceDetector:
+    """Silero VAD over one stream: whether a voice is heard now (sherpa-onnx's detector, its phrases unused)."""
+
+    def __init__(self, model: Path, pause: float = PAUSE):
+        config = sherpa_onnx.VadModelConfig()
+        config.silero_vad.model = str(model)
+        config.silero_vad.min_silence_duration = pause
+        config.silero_vad.min_speech_duration = 0.1
+        config.sample_rate = RECOGNIZER_RATE
+        self._vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=30)
+        self._window = config.silero_vad.window_size
+        self._pending = np.zeros(0, np.float32)
+
+    def hears(self, samples: np.ndarray) -> bool:
+        self._pending = np.concatenate([self._pending, samples])
+        whole = len(self._pending) // self._window * self._window
+        for offset in range(0, whole, self._window):
+            self._vad.accept_waveform(self._pending[offset : offset + self._window])
+        self._pending = self._pending[whole:]
+        while not self._vad.empty():  # its phrases are not used: the engine cuts its own
+            self._vad.pop()
+        return self._vad.is_speech_detected()
+
+
+class RereadingEngine:
+    """One source's re-reading over a loaded whole-sentence model, which both sources may share.
+
+    recognizer: a sherpa-onnx offline recognizer, or anything with its create_stream and decode_stream.
+    detector: has hears(samples) -> bool, as VoiceDetector. Used from one stream's thread.
+    """
+
+    def __init__(self, recognizer, detector, source: str, spoken: str = "", read_every: float = READ_EVERY,
+                 clock=time.perf_counter):
+        self.pieces = Pieces(PIECE_SECONDS)
+        self.rewords = True  # a partial may change what it showed: one sentence per line cuts finals only
+        self._recognizer, self._detector, self._clock = recognizer, detector, clock
+        self._source, self._spoken, self._read_every = source, spoken, read_every
+        self._sentences = True  # sentence ends close lines: one sentence per line
+        self._peak = 0.05  # the loudest recent sound, for the boost
+        self._seen = 0  # samples taken
+        self._quiet = PAUSE  # seconds the sound has been quiet
+        self._lead = np.zeros(0, np.float32)  # the sound just before a phrase, while there is none
+        self._phrase: np.ndarray | None = None  # the sound of the phrase being spoken, from where it starts
+        self._at = 0.0  # where the phrase starts on the stream's clock
+        self._read_at = 0.0  # how long the phrase was at its last reading
+        self._cost = 0.0  # what the last reading took
+        self._before = ""  # the open text of the last reading
+        self._shown = ""  # the words a partial of this phrase shows now
+
+    def choose(self, one_sentence: bool) -> None:
+        """Whether sentence ends close lines; from the stream's thread, applied at the next reading."""
+        self._sentences = one_sentence
+
+    def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
+        loud = float(np.sqrt(np.mean(np.square(samples)))) >= LOUD if samples.size else False
+        self._quiet = 0.0 if loud else self._quiet + samples.size / RECOGNIZER_RATE
+        self._peak = max(FLOOR, self._peak * DECAY, float(np.abs(samples).max()) if samples.size else 0.0)
+        samples = np.clip(samples * min(MOST, TARGET / self._peak), -1, 1).astype(np.float32)
+        voice = self._detector.hears(samples) or self._quiet < PAUSE
+        self._seen += samples.size
+        if self._phrase is None:
+            self._lead = np.concatenate([self._lead, samples])[-round(LEAD * RECOGNIZER_RATE):]
+            if not voice:
+                return []
+            self._phrase, self._lead = self._lead, self._lead[:0]
+            self._at, self._read_at, self._before, self._shown = (self._seen - self._phrase.size) / RECOGNIZER_RATE, 0.0, "", ""
+        else:
+            self._phrase = np.concatenate([self._phrase, samples])
+        if not voice:
+            return self._close()
+        long = self._phrase.size / RECOGNIZER_RATE
+        if long - self._read_at < max(self._read_every, SLOWER * self._cost):
+            return []
+        return self._reread(long)
+
+    def finish(self) -> list[RecognitionEvent]:
+        return self._close() if self._phrase is not None else []
+
+    def _read(self, sound: np.ndarray) -> tuple[list[str], list[float]]:
+        began = self._clock()
+        stream = self._recognizer.create_stream()
+        stream.accept_waveform(RECOGNIZER_RATE, sound)
+        self._recognizer.decode_stream(stream)
+        self._cost = self._clock() - began
+        tokens, times = list(stream.result.tokens), list(stream.result.timestamps)
+        return tokens, times + [times[-1] if times else 0.0] * (len(tokens) - len(times))
+
+    def _event(self, kind: str, text: str, start: float, end: float) -> RecognitionEvent:
+        return RecognitionEvent(kind, text, self._source, start, end, "", self._spoken)
+
+    def _close(self) -> list[RecognitionEvent]:
+        """The phrase has ended: read whole once more, it is the line."""
+        tokens, times = self._read(self._phrase)
+        text, end = _text(tokens).strip(), self._at + self._phrase.size / RECOGNIZER_RATE
+        start = self._at + (times[0] if times else 0.0)
+        self._phrase = None
+        if _plain(text):
+            return [self._event(FINAL, text, start, end)]
+        return [self._event(FINAL, "", start, end)] if self._shown else []  # no words after all: the shown ones go
+
+    def _reread(self, long: float) -> list[RecognitionEvent]:
+        tokens, times = self._read(self._phrase)
+        self._read_at, out = long, []
+        if long > LONG and not _plain(_text(tokens)):  # long sound with no words, as music: only the lead is kept
+            where = long - LEAD
+            self._phrase, self._at, self._read_at = self._phrase[-round(LEAD * RECOGNIZER_RATE):], self._at + where, LEAD
+            return out
+        cut = self._cut(tokens, times, long)
+        if cut:
+            head = _text(tokens[:cut]).strip()
+            where = max(0.0, times[cut] - BACK) if cut < len(tokens) else long
+            if _plain(head):
+                out.append(self._event(FINAL, head, self._at + times[0], self._at + where))
+            self._phrase = self._phrase[round(where * RECOGNIZER_RATE):]
+            self._at, self._read_at, self._shown = self._at + where, long - where, ""
+            tokens, times = tokens[cut:], [t - where for t in times[cut:]]
+        text, agreed = _text(tokens).strip(), self._before
+        self._before = text
+        if text.endswith(tuple(EDGE)) and _plain(agreed) != _plain(text):
+            text = text.rstrip(EDGE).rstrip()  # an end at the edge of the sound: shown once two readings agree
+        if _plain(text) and text != self._shown:  # unchanged text is not repeated
+            out.append(self._event(PARTIAL, text, self._at + times[0], self._at + long))
+            self._shown = text
+        return out
+
+    def _cut(self, tokens: list[str], times: list[float], long: float) -> int:
+        """How many of the reading's tokens close as a line now; 0 for none."""
+        cut = 0
+        if self._sentences:
+            agreed = _plain(self._before)
+            for i in range(len(tokens) - 1):
+                mark = tokens[i].strip()[-1:]
+                if mark and mark in ENDS and times[i + 1] < long - TAIL and agreed.startswith(_plain(_text(tokens[: i + 1]))):
+                    cut = i + 1
+        if cut or long <= LONG:
+            return cut
+        gaps = [(times[i + 1] - times[i], i + 1) for i in range(len(tokens) - 1) if long * 0.35 < times[i] < long - TAIL]
+        if gaps:
+            return max(gaps)[1]
+        return len(tokens) if long > HARD else 0  # no gap to cut at: whole, once it is very long

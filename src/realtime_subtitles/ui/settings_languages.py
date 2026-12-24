@@ -1,7 +1,8 @@
 """The settings window's Languages page (issue #2, docs/more-languages-prd.md F9 and F14).
 
-Now it holds the speech models: for each, its size and whether it is on this
-PC, and the folder they are kept in, which the user can change.
+Now it holds the speech models: for each, the languages it hears, its size
+and whether it is on this PC, and the folder they are kept in, which the user
+can change. A re-read model counts its helper, the voice detector, with it.
 """
 
 from typing import Callable
@@ -18,6 +19,13 @@ from realtime_subtitles.ui.model_folder import ModelFolder
 from realtime_subtitles.ui.settings_parts import HelpText, Page, measure, settings_font
 
 
+def heard(spec: models.ModelSpec) -> str:
+    """The spoken languages the app gives the model (models.for_spoken), as people read them."""
+    return {"x-asr-zh-en-480ms-int8": t("English and Chinese"), "sense-voice-small-2024-07-17": t("Japanese and Korean"),
+            "parakeet-tdt-0.6b-v3-int8": t("English and European languages"),
+            "nemotron-3.5-asr-streaming-0.6b-560ms": t("Other languages")}[spec.key]
+
+
 class LanguagesPage(Page):
     @property
     def title(self) -> str:
@@ -26,9 +34,9 @@ class LanguagesPage(Page):
     def __init__(self, settings: dict, pick_folder: Callable[[str], str | None] | None = None):
         super().__init__()
         self.group(t("Speech models"))
-        self.states = [QLabel(), QLabel()]
-        for label, state in zip((t("English and Chinese"), t("Other languages")), self.states):
-            self.row(label, state)
+        self.states = [QLabel() for _ in models.recognizers()]
+        for spec, state in zip(models.recognizers(), self.states):
+            self.row(heard(spec), state)
         self.folder_path = QLabel()  # one line: a long path is shortened in the middle, whole in its tooltip
         self.row(t("Folder"), self.folder_path)
         self.folder = ModelFolder(self, settings["speech_models"]["folder"], pick_folder)
@@ -51,12 +59,13 @@ class LanguagesPage(Page):
             self._show()
 
     def _show(self) -> None:
-        for spec, state in zip(models.app_models(), self.states):
-            if models.quick_check(spec, self.folder.root / spec.key):
-                to_fetch = sum(file.size for file in models.download_files(spec))  # an archive is smaller than its files
+        for spec, state in zip(models.recognizers(), self.states):
+            missing = [one for one in models.with_helpers(spec) if models.quick_check(one, self.folder.root / one.key)]
+            if missing:
+                to_fetch = sum(file.size for one in missing for file in models.download_files(one))  # an archive is smaller
                 state.setText(t("Not downloaded ({size})", size=megabytes(to_fetch)))
             else:
-                state.setText(t("Downloaded ({size})", size=megabytes(size_of([spec]))))
+                state.setText(t("Downloaded ({size})", size=megabytes(size_of(models.with_helpers(spec)))))
         whole = str(self.folder.root)
         shown = QFontMetrics(settings_font("body")).elidedText(whole, Qt.TextElideMode.ElideMiddle, measure() // 2)
         self.folder_path.setText(shown)

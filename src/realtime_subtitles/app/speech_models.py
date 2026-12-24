@@ -1,14 +1,17 @@
 """The app's speech models (issue #2, docs/more-languages-prd.md F5).
 
-Two models share the work: one for English and Chinese, one for every other
-language. Each is loaded when a source first needs it, on a thread of its
+The models share the work: one for English and Chinese, two re-read ones for
+the languages they hear best, and one for the rest (models.for_spoken). Each
+is loaded when a source first needs it, on a thread of its
 own, then kept until the app quits, since loading takes seconds -- minutes
 from a slow drive. Nothing waits for a load: an engine is a Future, and a
 stream takes it up once it is there (pipeline/stream_worker.py). One model
 loads at a time; two at once from one drive would only slow each other.
 
 Whether a model is on this PC is found at once, by its files' sizes; every
-byte is checked as it loads (RE5).
+byte is checked as it loads (RE5). A re-read model's helper, the voice
+detector, is looked for and checked with it: a ModelNotReady names the model,
+and its download fetches the helper too.
 """
 
 import threading
@@ -18,6 +21,11 @@ from typing import Callable
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.sherpa_engine import EngineMaker
+
+
+def _problems(spec: models.ModelSpec, check: Callable) -> list[str]:
+    """What check finds wrong with the model's files and its helper's."""
+    return [found for one in models.with_helpers(spec) for found in check(one, models.model_dir(one))]
 
 
 class SpeechModels:
@@ -62,7 +70,7 @@ class SpeechModels:
                 return
             try:
                 folder = models.model_dir(spec)
-                if problems := models.check_files(spec, folder):
+                if problems := _problems(spec, models.check_files):
                     raise ModelNotReady(spec, folder, problems)
                 loaded = EngineMaker(spec.key, threads, line_closing_silence)
             except Exception as error:
@@ -79,6 +87,5 @@ class SpeechModels:
         maker = self._makers.get(spec.key)
         if maker is not None and not (maker.done() and maker.exception() is not None):
             return None
-        folder = models.model_dir(spec)
-        problems = models.quick_check(spec, folder)
-        return ModelNotReady(spec, folder, problems) if problems else None
+        problems = _problems(spec, models.quick_check)
+        return ModelNotReady(spec, models.model_dir(spec), problems) if problems else None

@@ -23,6 +23,12 @@ would double or drop words.
 Other languages than English and Chinese are cut by the same rules, at their
 own marks too (issue #2, docs/more-languages-prd.md F10). There a period
 after a number ends nothing: "am 3. Oktober" is one sentence.
+
+An engine whose partials may reword what they showed (rewords: re-reading,
+recognition/rereading.py) closes its own sentences once its text is fixed:
+only its finals are cut, and the switch is passed on to it at once. An empty
+final -- the open line ended with no words after all -- passes, so the
+window lets the line go.
 """
 
 import re
@@ -117,19 +123,24 @@ class SentenceLines:
 
     def __init__(self, engine: Engine, one_sentence: bool = True):
         self._engine = engine
+        self._rewords = getattr(engine, "rewords", False)  # its partials may still change what they showed
         self._one_sentence = self._chosen = one_sentence  # cutting now; what the user chose
         self._in_line = False  # the engine's line in progress: its text has shown, its final has not
         self._reset()
+        self.choose(one_sentence)
 
     def choose(self, one_sentence: bool) -> None:
-        """The user's switch, from any thread; it applies at the end of the line in progress."""
+        """The user's switch, from the stream's thread; it applies at the end of the line in progress, and to an
+        engine that closes its own sentences at once."""
         self._chosen = one_sentence
+        if self._rewords:
+            self._engine.choose(one_sentence)
 
     def _reset(self) -> None:
         self._closed = ""  # the utterance's text that has gone out as finals
         self._start = None  # where the open piece starts, once it shows text
         self._last_end = None  # the end of the utterance's last partial
-        self._early = True  # pieces may close before the engine's own final
+        self._early = not self._rewords  # pieces may close before the engine's own final
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         return self._lines(self._engine.accept(samples))
@@ -182,7 +193,7 @@ class SentenceLines:
         rest = self._after_closed(event.text)
         self._open_piece(event, rest)
         cuts = cut_points(rest, after_numbers=not event.spoken) + [len(rest)]
-        out = self._finals(event, rest, cuts) if rest.strip() else []
+        out = self._finals(event, rest, cuts) if rest.strip() else [] if event.text.strip() else [event]
         self._reset()
         return out
 

@@ -23,5 +23,6 @@
 "Unpacking ..." = "正在解压..."
 "The earlier speech model in {folder} ({size}) is no longer used: you can delete that folder." = "{folder} 中的旧语音模型（{size}）已不再使用：你可以删除该文件夹。"
 "This one recognizes other languages than English and Chinese, and finds out which one is spoken." = "此模型识别英文和中文以外的语言，并能检测说的是哪一种。"
+"This one recognizes {languages}." = "此模型识别{languages}。"
 "The speech model is in place." = "语音模型已就绪。"
 "The speech model is downloaded and checked." = "语音模型已下载并校验完毕。"

@@ -28,6 +28,7 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.models import ModelSpec
 from realtime_subtitles.ui.model_folder import ModelFolder
+from realtime_subtitles.ui.settings_languages import heard
 from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, start_thread, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
@@ -127,8 +128,11 @@ class ModelDownloadWindow(Page):
 
     def _replan(self) -> None:
         plan = self._plan = self._planner(self._spec, failing=self._failing)
-        self.purpose.say(t("This one recognizes other languages than English and Chinese, and finds out which one is "
-                           "spoken.") if self._spec.languages else "")
+        if self._spec.languages:
+            self.purpose.say(t("This one recognizes other languages than English and Chinese, and finds out which one "
+                               "is spoken."))
+        else:  # a re-read model says which languages; the default one, nothing
+            self.purpose.say(t("This one recognizes {languages}.", languages=heard(self._spec)) if self._spec.vad else "")
         self.model.setText(plan.name)
         self.source.setText(plan.source)
         self.folder.setText(str(plan.folder))

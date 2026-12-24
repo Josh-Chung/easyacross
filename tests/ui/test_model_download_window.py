@@ -144,12 +144,20 @@ def test_a_start_that_found_a_wrong_file_of_the_right_size_fetches_it_again(make
 
 def test_the_model_of_other_languages_is_asked_for_by_name_and_says_what_it_is_for(make, tmp_path):
     """Issue #2, PRD F6: a spoken language whose model is not on this PC."""
-    window, many = make(), models.for_spoken("ja")[0]
+    window, many = make(), models.for_spoken("ar")[0]
     assert window.purpose.isHidden()
     window.ask(ModelNotReady(many, tmp_path, ["tokens.txt: missing"]))
     assert window.model.text() == many.name and window.size.text() == "682 MB"
     assert "other languages" in window.purpose.text() and not window.purpose.isHidden()
     assert window.server.requests == []  # nothing is fetched until it is clicked
+
+
+def test_a_re_read_model_says_which_languages_it_hears(make, tmp_path):
+    window = make()
+    window.ask(ModelNotReady(models.for_spoken("fr")[0], tmp_path, ["tokens.txt: missing"]))
+    assert ">This one recognizes English and European languages.<" in window.purpose.text()
+    window.ask(ModelNotReady(models.for_spoken("ko")[0], tmp_path, ["tokens.txt: missing"]))
+    assert ">This one recognizes Japanese and Korean.<" in window.purpose.text()
 
 
 def test_not_now_and_closing_say_so_only_while_the_model_is_not_in_place(make):

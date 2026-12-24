@@ -2,7 +2,9 @@
 
 A streaming transducer (X-ASR, the bilingual Zipformer, Nemotron) gives partials and
 finals; SenseVoice reads one phrase at a time, cut by Silero VAD, and gives
-finals only. create_engine builds whichever the model list names.
+finals only. create_engine builds whichever the model list names, as the PC
+test reads it. The app's EngineMaker re-reads a whole-sentence model
+(SenseVoice, Parakeet) instead (recognition/rereading.py).
 """
 
 import re
@@ -15,6 +17,7 @@ import sherpa_onnx
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, Pieces, RecognitionEvent, SentenceTracker, pieces_of
 from realtime_subtitles.recognition.models import ModelSpec, load_model_spec, model_dir
+from realtime_subtitles.recognition.rereading import READ_EVERY, RereadingEngine, VoiceDetector
 
 # Silence fed after the last chunk so the model decodes the stream's tail:
 # one 480 ms chunk plus the encoder's look-ahead, with room to spare.
@@ -214,6 +217,26 @@ class PunctuatedEngine:
         return [replace(e, text=self.punctuation.add_punctuation(e.text)) if e.kind == FINAL else e for e in events]
 
 
+WHOLE_SENTENCE = ("sense_voice", "offline_transducer")  # the kinds the app re-reads
+
+
+def load_whole_sentence(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS):
+    """Load a whole-sentence model, to be re-read.
+
+    SenseVoice is told no language: told Japanese or Korean, it heard the first 40 FLEURS test sentences no
+    better (8.4% and 7.9% errors either way, measured 2026-12-25), and one loaded copy serves both."""
+    if spec.kind == "sense_voice":
+        return sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(spec.path_of(folder, "model")), tokens=str(spec.path_of(folder, "tokens")),
+            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, use_itn=True)  # punctuation, as subtitles show it
+    if spec.kind == "offline_transducer":
+        return sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=str(spec.path_of(folder, "encoder")), decoder=str(spec.path_of(folder, "decoder")),
+            joiner=str(spec.path_of(folder, "joiner")), tokens=str(spec.path_of(folder, "tokens")),
+            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, model_type=spec.model_type)
+    raise ValueError(f"{spec.key} is a {spec.kind} model, not a whole-sentence one")
+
+
 def create_engines(key: str, sources: list[str], num_threads: int = DEFAULT_THREADS, shared: bool = False) -> dict[str, Engine]:
     """One engine per source for the model the list names, with its helper models.
 
@@ -259,16 +282,25 @@ class EngineMaker:
 
     def __init__(self, key: str, num_threads: int = DEFAULT_THREADS, line_closing_silence: float | None = None):
         """line_closing_silence: as load_transducer's; None keeps sherpa-onnx's default. The app always
-        gives the Settings Contract's (row 19), so a library update cannot change it."""
+        gives the Settings Contract's (row 19), so a library update cannot change it. A whole-sentence model
+        is re-read, and closes its phrases by rereading.PAUSE instead."""
         self._spec = load_model_spec(key)
+        self._folder, self._num_threads = model_dir(self._spec), num_threads
+        self._punctuation: dict[str, object] = {}
+        if self._spec.kind in WHOLE_SENTENCE:
+            self.recognizer = load_whole_sentence(self._spec, self._folder, num_threads)
+            vad = load_model_spec(self._spec.vad)
+            self._vad = vad.path_of(model_dir(vad), "model")
+            return
         if self._spec.kind != "transducer":
             raise ValueError(f"sharing one model is built for streaming transducers only, not {self._spec.kind}")
-        self._folder, self._num_threads = model_dir(self._spec), num_threads
         self.recognizer = load_transducer(self._spec, self._folder, num_threads, line_closing_silence)
-        self._punctuation: dict[str, object] = {}
 
     def __call__(self, source: str, language: str = "") -> Engine:
         """language: what the source is told is spoken, for a model that takes one (models.for_spoken)."""
+        if self._spec.kind in WHOLE_SENTENCE:  # each source its own voice detector: it keeps the stream's state
+            return RereadingEngine(self.recognizer, VoiceDetector(self._vad), source, language,
+                                   self._spec.read_every or READ_EVERY)
         engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer, language)
         if not self._spec.punctuation:
             return engine

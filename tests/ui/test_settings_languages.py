@@ -6,13 +6,15 @@ import pytest
 
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.recognition import models
-from realtime_subtitles.ui import model_folder
+from realtime_subtitles.ui import model_folder, settings_languages
 from realtime_subtitles.ui.settings_languages import LanguagesPage
 from tests.app.test_model_folder import ONE, TWO, files_in, put, two_models  # noqa: F401 -- a fixture
 
 
 @pytest.fixture
-def make(qapp, two_models):  # noqa: F811
+def make(qapp, two_models, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(models, "recognizers", lambda: [ONE, TWO])
+    monkeypatch.setattr(settings_languages, "heard", lambda spec: spec.key)
     made = []
 
     def make(*picks, folder="", free=10**9, runner=lambda work: work()):
@@ -109,3 +111,14 @@ def test_a_change_made_in_the_download_window_shows_here_without_being_said_back
     page.reflect("speech_models", "folder", str(tmp_path / "new"))
     assert page.folder_path.toolTip() == str(tmp_path / "new") and page.changes == []
     assert [state.text()[:3] for state in page.states] == ["Not", "Dow"]
+
+
+def test_the_real_models_each_say_the_languages_they_hear_and_count_their_voice_detector(qapp, monkeypatch, tmp_path):
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
+    page = LanguagesPage(copy.deepcopy(load_defaults()))
+    labels = [settings_languages.heard(spec) for spec in models.recognizers()]
+    assert labels == ["English and Chinese", "Japanese and Korean", "English and European languages", "Other languages"]
+    assert [state.text() for state in page.states] == [
+        "Not downloaded (134 MB)", "Not downloaded (240 MB)", "Not downloaded (489 MB)", "Not downloaded (682 MB)"]
+    page.deleteLater()

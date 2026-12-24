@@ -28,9 +28,9 @@ class Disk:
 
 @pytest.fixture
 def choosing(app, tmp_path):  # noqa: F811
-    """The controller, with the model of many languages not downloaded yet."""
+    """The controller, with only the default model downloaded: none for other languages yet."""
     disk = app.disk = app.missing_model = Disk(tmp_path)
-    disk.gone.add(models.for_spoken(DETECT)[0].key)
+    disk.gone.update(spec.key for spec in models.recognizers() if spec.key != models.for_spoken(EN_ZH)[0].key)
     app.asked, app.changes = [], []
     app.model_needed.connect(app.asked.append)
     app.setting_changed.connect(lambda *change: app.changes.append(change))

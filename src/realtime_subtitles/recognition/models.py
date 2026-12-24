@@ -45,6 +45,7 @@ class ModelSpec:
     archive_size: int = 0  # above 0: the files come together in one release archive of this size
     replaces: str = ""  # key of the model this one took the place of
     languages: tuple[str, ...] = ()  # the spoken languages it can be told, by sherpa-onnx's codes; none: it takes no language
+    read_every: float = 0.0  # re-read (recognition/rereading.py): seconds between readings; 0: READ_EVERY
 
     def path_of(self, folder: Path, role: str) -> Path:
         """Where the file with this role lives inside the model's folder."""
@@ -91,12 +92,24 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         archive_size=entry.get("archive_size", 0),
         replaces=entry.get("replaces", ""),
         languages=tuple(entry.get("languages", ())),
+        read_every=entry.get("read_every", 0.0),
     )
 
 
+def with_helpers(spec: ModelSpec) -> list[ModelSpec]:
+    """The model, then the helper model it needs to run in the app: re-reading's voice detector."""
+    return [spec] + ([load_model_spec(spec.vad)] if spec.vad else [])
+
+
+def recognizers() -> list[ModelSpec]:
+    """The models the app hears with: English and Chinese, the ones it re-reads, then the one of many languages."""
+    data = _model_list()
+    return [load_model_spec(key) for key in (data["default"], *data.get("reading", {}), data["many_languages"])]
+
+
 def app_models() -> list[ModelSpec]:
-    """The models the app itself uses: the default one, and the one of many languages."""
-    return [load_model_spec(), load_model_spec(_model_list()["many_languages"])]
+    """Every model the app itself uses: its recognizers and their helper, each once."""
+    return list({helper.key: helper for spec in recognizers() for helper in with_helpers(spec)}.values())
 
 
 def spoken_languages() -> tuple[str, ...]:
@@ -107,9 +120,13 @@ def spoken_languages() -> tuple[str, ...]:
 def for_spoken(spoken: str) -> tuple[ModelSpec, str]:
     """The model for what a source speaks -- EN_ZH, DETECT or one language's code -- and the language it is told.
 
-    The default model hears English and Chinese without being told (issue #2, PRD F5)."""
+    The default model hears English and Chinese without being told; a language a whole-sentence model hears goes
+    to it, re-read; the model of many languages hears the rest, and detects one (issue #2, PRD F5)."""
     if spoken == EN_ZH:
         return load_model_spec(), ""
+    for key, languages in _model_list().get("reading", {}).items():
+        if spoken in languages:
+            return load_model_spec(key), spoken
     many = load_model_spec(_model_list()["many_languages"])
     if spoken != DETECT and spoken not in many.languages:
         raise ValueError(f"{spoken}: not a spoken language the app offers")

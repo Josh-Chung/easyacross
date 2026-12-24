@@ -13,6 +13,7 @@ from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH, MICROPHONE, PC_AUDIO
 
 SMALL, MANY = "x-asr-zh-en-480ms-int8", "nemotron-3.5-asr-streaming-0.6b-560ms"
+SENSE, PARAKEET = "sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v3-int8"
 
 
 class Loads:
@@ -59,10 +60,12 @@ def ready(threads=2, silence=1.2, **options) -> SpeechModels:
 def test_each_source_s_engine_comes_from_the_model_for_what_it_speaks(loads):
     speech = ready()
     assert loads.made == []  # nothing is loaded before it is needed
-    engines = [speech.engine(PC_AUDIO, "ja"), speech.engine(MICROPHONE, EN_ZH), speech.engine(MICROPHONE, DETECT)]
-    assert [engine.result(2) for engine in engines] == [(MANY, PC_AUDIO, "ja"), (SMALL, MICROPHONE, ""),
-                                                        (MANY, MICROPHONE, DETECT)]
-    assert sorted(key for key, *_ in loads.made) == sorted([MANY, SMALL])  # each loaded once, then shared
+    engines = [speech.engine(PC_AUDIO, "ja"), speech.engine(MICROPHONE, EN_ZH), speech.engine(MICROPHONE, DETECT),
+               speech.engine(MICROPHONE, "ko"), speech.engine(PC_AUDIO, "fr")]
+    assert [engine.result(2) for engine in engines] == [(SENSE, PC_AUDIO, "ja"), (SMALL, MICROPHONE, ""),
+                                                        (MANY, MICROPHONE, DETECT), (SENSE, MICROPHONE, "ko"),
+                                                        (PARAKEET, PC_AUDIO, "fr")]
+    assert sorted(key for key, *_ in loads.made) == sorted([SENSE, SMALL, MANY, PARAKEET])  # each loaded once, then shared
 
 
 def test_asking_for_an_engine_never_waits_and_one_model_loads_at_a_time(loads):
@@ -107,7 +110,9 @@ def test_a_model_that_is_not_on_this_pc_is_found_at_once_by_its_files(monkeypatc
     found = SpeechModels().missing(EN_ZH)
     assert isinstance(found, FileNotFoundError) and "speech model" in str(found) and found.spec.key == SMALL
     assert found.failing == {"encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"}
-    assert SpeechModels().missing("ko").spec.key == MANY
+    assert SpeechModels().missing("ar").spec.key == MANY
+    found = SpeechModels().missing("ko")  # a re-read model: its voice detector is looked for too
+    assert found.spec.key == SENSE and found.failing == {"model.int8.onnx", "tokens.txt", "silero_vad.onnx"}
 
 
 def test_a_loaded_model_is_never_looked_for_on_the_disk(loads, monkeypatch, tmp_path):
@@ -126,3 +131,13 @@ def test_the_loaded_model_closes_lines_after_the_silence_the_app_asks_for():
         pytest.skip("the chosen model is not in the data folder")
     engine = ready(1, 0.9).engine(PC_AUDIO, EN_ZH).result(60)
     assert round(engine.recognizer.config.endpoint_config.rule2.min_trailing_silence, 3) == 0.9
+
+
+def test_a_re_read_model_whose_voice_detector_fails_its_check_is_not_loaded(loads, monkeypatch):
+    failed = []
+    monkeypatch.setattr(speech_models.models, "check_files",
+                        lambda spec, folder: ["silero_vad.onnx: wrong checksum"] if spec.key == "silero-vad" else [])
+    engine = ready(on_unusable=failed.append).engine(PC_AUDIO, "ja")
+    with pytest.raises(ModelNotReady):
+        engine.result(2)
+    assert loads.made == [] and failed[0].spec.key == SENSE and failed[0].failing == {"silero_vad.onnx"}

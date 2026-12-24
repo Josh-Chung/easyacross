@@ -150,6 +150,19 @@ language a whole-sentence model covers.
 - **English on its own** goes to Parakeet; English and Chinese together stay
   on X-ASR, which beat SenseVoice on mixed speech in the PC test (10.0%
   against 15.5% errors). Claude's default: change it at review.
+- **Built 2026-12-25** (`recognition/rereading.py`): any sound louder than
+  a floor keeps a phrase open, as voice does. On Josh's three songs, lyrics
+  heard right rose from 55% to 60% (Japanese), 71% to 78% (Korean) and 70%
+  to 91% (French), against the voice detector alone; computing rose too
+  (to 0.42-0.58 s a second, two songs at once). SenseVoice is told no
+  language: told one, it heard FLEURS no better. One loaded copy of each
+  model serves both sources.
+- **With one sentence per line off,** a re-read line ends at a pause (0.6 s
+  of quiet) or, past 9 s, at its longest gap between words. With it on, a
+  line closes at a sentence end two readings agree on; a partial is never
+  cut early, since its words may still change.
+- **Shown words a last reading takes back** (a cough, music) leave the
+  window; nothing is translated or saved.
 - Not merged before the instruction files allow re-reading
   ([proposal](instruction-file-proposals-2026-12-20.md)).
 
@@ -266,7 +279,8 @@ language a whole-sentence model covers.
 **F12. Test my PC** (`pctest/test_my_pc.py`, `ui/test_my_pc_window.py`)
 
 - The window asks which to test: **English and Chinese**, as today, or
-  **Other languages**, once that model is downloaded.
+  **Other languages**, once that model is downloaded. Open (2026-12-25):
+  how it tests the re-read models, at step 8.
 - Other languages runs the new model on both sources, the heaviest case for
   the processor, in the same steps as today (fewer threads, then one
   source). It reports speed, processor and memory. It gives no error rate,
@@ -280,7 +294,8 @@ language a whole-sentence model covers.
   second language; new rows for the spoken languages; row 19 names both
   models.
 - The README with its roadmap, both friends' guides, the data flow diagram,
-  `llms.txt`, and the third-party notices: both model files, OpenMDW-1.1, and
+  `llms.txt`, and the third-party notices: every model file (OpenMDW-1.1,
+  the FunASR license, CC BY 4.0 for Parakeet, MIT for Silero VAD), and
   FLEURS (CC BY 4.0) as a test set.
 
 **F14. The folder the speech models are kept in** (asked for and built
@@ -370,13 +385,14 @@ is not merged before RE4 has changed.
   without a font in a line of every offered language; right-to-left lines at
   the right edge; every new label fits in all three interface languages. The
   B1 disk scan and the key scan run again.
-- **M6** (release): both models in the third-party notices; neither in the
+- **M6** (release): every model in the third-party notices; none in the
   installer.
 - **Step 3:** the delay and load targets again, with one source on each
   model, for the whole app.
 - **Step 5:** the network scan finds one new address, sherpa-onnx's release
-  page on GitHub for the small X-ASR, and only after the user clicks
-  Download. The new model comes from Hugging Face, as today's does.
+  page on GitHub for the small X-ASR, Parakeet and Silero VAD, and only
+  after the user clicks Download. Nemotron and SenseVoice come from Hugging
+  Face, as today's model does.
 
 ### Boundaries touched: none
 
@@ -412,6 +428,10 @@ is not merged before RE4 has changed.
    anything is drawn, because the PC test used only clean sentences read
    aloud.
 6. (Done 2026-12-21.) Lines, echo guard and cleanup in other scripts.
+6a. (Built 2026-12-25.) Re-reading in the app (F5): SenseVoice and Parakeet,
+   their downloads with Silero VAD, the Languages page's four models. Then
+   the RE4 speed bar with both sources for 10 minutes, the partial and load
+   targets, FLEURS and the songs again; then **Josh plays videos and songs**.
 7. Pictures for Josh, then the button, the popup's list, the Settings page,
    fonts and right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.

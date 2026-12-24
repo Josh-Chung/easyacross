@@ -300,3 +300,14 @@ def test_a_muted_microphone_line_still_closes_its_sentence():
     coordinator.handle(pc)
     coordinator.handle(Translation(1, "Today we discuss"))
     assert [line.final for line in sink.lines] == [pc]  # nothing waits on the muted sentence
+
+
+def test_an_empty_final_closes_its_sentence_with_no_line_and_its_partial_leaves_the_window():
+    coordinator, ui, sent, sink = setup()
+    coordinator.handle(event(PARTIAL, MICROPHONE, "我觉得", end=9.0))
+    coordinator.handle(event(FINAL, PC_AUDIO, PC_LINE, end=10.0))
+    coordinator.handle(Translation(1, "Today we discuss the progress"))
+    shown(ui)
+    coordinator.handle(event(FINAL, MICROPHONE, "", end=11.0))  # a re-reading took its words back
+    assert shown(ui) == [SentenceClosed(MICROPHONE)] and sent == [Line(1, event(FINAL, PC_AUDIO, PC_LINE, end=10.0))]
+    assert [line.number for line in sink.lines] == [1]  # it no longer holds the PC line back

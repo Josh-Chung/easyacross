@@ -339,3 +339,30 @@ def test_on_the_pc_test_recordings_each_line_is_one_sentence_and_no_word_changes
         found = pool.map(lambda path: check_lines(decode_wav(path, create_engine(spec.key, PC_AUDIO))), recordings)
     results = dict(zip((path.name for path in recordings), found))
     assert results == {name: (True, 0, 0, 0, 0) for name in results}
+
+
+class RewordingEngine(ScriptedEngine):
+    """Its partials may change what they showed (re-reading): it closes its own sentences."""
+
+    rewords = True
+
+    def __init__(self, steps, closing=()):
+        super().__init__(steps, closing)
+        self.chosen = []
+
+    def choose(self, one_sentence):
+        self.chosen.append(one_sentence)
+
+
+def test_an_engine_that_rewords_has_only_its_finals_cut_and_hears_the_switch_at_once():
+    engine = RewordingEngine([[p("Bonjour. Je", 0.0, 1.0)], [f("Bonjour. Je suis là.", 0.0, 2.0)]])
+    lines = SentenceLines(engine)
+    assert shape(lines.accept(None)) == [(PARTIAL, "Bonjour. Je", 0.0, 1.0)]  # never closed early: it may change
+    assert [e.text for e in lines.accept(None)] == ["Bonjour.", "Je suis là."]
+    lines.choose(False)
+    assert engine.chosen == [True, False]
+
+
+def test_an_empty_final_passes_so_the_window_lets_its_line_go():
+    out = run([[p("euh", 0.0, 0.5)], [f("", 0.0, 1.0)]])
+    assert [shape(step) for step in out] == [[(PARTIAL, "euh", 0.0, 0.5)], [(FINAL, "", 0.0, 1.0)], []]

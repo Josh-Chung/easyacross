@@ -54,8 +54,11 @@ def test_the_two_models_for_more_languages_are_listed_with_what_each_needs():
 @pytest.mark.parametrize("spoken, model, told", [
     (EN_ZH, "x-asr-zh-en-480ms-int8", ""),  # it takes no language: it hears both, also mixed
     (DETECT, "nemotron-3.5-asr-streaming-0.6b-560ms", DETECT),
-    ("ja", "nemotron-3.5-asr-streaming-0.6b-560ms", "ja"),
-    ("en", "nemotron-3.5-asr-streaming-0.6b-560ms", "en")])
+    ("ar", "nemotron-3.5-asr-streaming-0.6b-560ms", "ar"),  # no whole-sentence model hears it yet
+    ("ja", "sense-voice-small-2024-07-17", "ja"),  # re-read (Josh, 2026-12-25, PRD F5)
+    ("ko", "sense-voice-small-2024-07-17", "ko"),
+    ("en", "parakeet-tdt-0.6b-v3-int8", "en"),  # English alone; with Chinese, X-ASR
+    ("fr", "parakeet-tdt-0.6b-v3-int8", "fr")])
 def test_the_spoken_language_picks_the_model_and_what_it_is_told(spoken, model, told):
     spec, language = models.for_spoken(spoken)
     assert (spec.key, language) == (model, told)
@@ -155,3 +158,21 @@ def test_a_model_in_a_release_archive_downloads_as_that_archive_and_says_what_is
 def test_an_archive_without_a_pinned_size_is_refused_by_name_rather_than_fetched_wrongly():
     with pytest.raises(ValueError, match="archive"):
         models.download_files(models.load_model_spec("ct-transformer-punct-zh-en-int8"))
+
+
+def test_every_language_a_model_re_reads_is_one_the_app_offers_and_each_has_its_voice_detector():
+    data = models._model_list()["reading"]
+    assert set(data) == {"sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v3-int8"}
+    for key, languages in data.items():
+        spec = models.load_model_spec(key)
+        assert set(languages) <= set(models.spoken_languages()) and spec.kind in ("sense_voice", "offline_transducer")
+        assert [helper.key for helper in models.with_helpers(spec)] == [key, "silero-vad"]
+    parakeet = models.load_model_spec("parakeet-tdt-0.6b-v3-int8")
+    assert (parakeet.license, parakeet.model_type, parakeet.read_every, parakeet.archive_size) == (
+        "CC-BY-4.0", "nemo_transducer", 1.0, 488343609)
+
+
+def test_the_app_s_models_are_each_listed_once_with_their_helper():
+    assert [spec.key for spec in models.app_models()] == [
+        "x-asr-zh-en-480ms-int8", "sense-voice-small-2024-07-17", "silero-vad", "parakeet-tdt-0.6b-v3-int8",
+        "nemotron-3.5-asr-streaming-0.6b-560ms"]

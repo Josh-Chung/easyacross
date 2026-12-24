@@ -335,5 +335,5 @@ class StreamWorker:
             if event.kind == PARTIAL and not keep_partials:
                 continue
             text = remove_stumbles(event.text) if self._clean_up and event.spoken in CLEANED else event.text
-            if text:
+            if text or (event.kind != PARTIAL and not event.text):  # an engine's empty final: its line had no words
                 self._out.put(event if text == event.text else replace(event, text=text))

@@ -14,6 +14,9 @@ A model published as one archive (the small X-ASR) is downloaded as that,
 checked, unpacked into the model's folder, and the archive removed. Stopped
 while unpacking, the archive stays, so nothing is downloaded twice.
 
+A model the app re-reads needs a helper model, the voice detector: one plan
+fetches it first, into its own folder, so one Download gets both.
+
 --download-model runs it from the command line for the default model (the
 clean-sandbox gate uses it); the download window
 (ui/model_download_window.py) runs the same plan with a progress bar.
@@ -56,15 +59,16 @@ class DownloadPlan:
     free_bytes: int
     inside: dict[str, PinnedFile] = field(default_factory=dict)  # files to take out of the archive, by path inside it
     old: tuple[Path, int] | None = None  # the folder, and its size, of the model this one replaced; never deleted by the app
+    helpers: tuple["DownloadPlan", ...] = ()  # the helper models it still needs, fetched first; bytes_left counts them
 
     @property
     def needed(self) -> bool:
-        return bool(self.files)
+        return bool(self.files) or any(helper.needed for helper in self.helpers)
 
     @property
     def bytes_needed(self) -> int:
         """On the disk, while the archive and what came out of it are both there."""
-        return self.bytes_left + sum(file.size for file in self.inside.values())
+        return self.bytes_left + sum(file.size for plan in (self, *self.helpers) for file in plan.inside.values())
 
     @property
     def room(self) -> bool:
@@ -108,15 +112,18 @@ def plan_download(spec: ModelSpec | None = None, folder: Path | None = None, fai
     failing names files a full check already found wrong, though their size is right."""
     spec = spec or models.load_model_spec()
     folder = folder or models.model_dir(spec)
+    helpers = tuple(plan for helper in models.with_helpers(spec)[1:]
+                    if (plan := plan_download(helper, models.model_dir(helper), failing, free)).needed)
+    others = sum(helper.bytes_left for helper in helpers)
     wrong = set(failing) | {problem.split(": ", 1)[0] for problem in models.quick_check(spec, folder)}
     inside = {path: file for path, file in models.archived_files(spec).items() if file.name in wrong}
     if inside:
         (archive,) = models.download_files(spec)
-        return DownloadPlan(spec.name, spec.source, folder, (archive,), _bytes_left(archive, folder), free(folder), inside,
-                            replaced(spec))
+        return DownloadPlan(spec.name, spec.source, folder, (archive,), _bytes_left(archive, folder) + others, free(folder),
+                            inside, replaced(spec), helpers)
     todo = tuple(file for file in models.download_files(spec) if file.name in wrong)
     left = sum(file.size - min(pinned.part_bytes(file, folder), file.size) for file in todo)
-    return DownloadPlan(spec.name, spec.source, folder, todo, left, free(folder), old=replaced(spec))
+    return DownloadPlan(spec.name, spec.source, folder, todo, left + others, free(folder), old=replaced(spec), helpers=helpers)
 
 
 def no_room(plan: DownloadPlan) -> str:
@@ -126,11 +133,21 @@ def no_room(plan: DownloadPlan) -> str:
 
 def run(plan: DownloadPlan, opener=pinned.open_url, progress=None, cancelled=None, pause=time.sleep,
         unpacking=None) -> list[str]:
-    """Fetch the plan's files, resuming any part; the problems left, empty when all match their pins.
+    """Fetch the plan's files, its helpers' first, resuming any part; the problems left, empty when all match their pins.
 
     progress(done, total) counts over the whole plan, across tries. unpacking()
     is called once an archive has arrived and is being taken apart.
     """
+    plans = (*plan.helpers, plan)
+    whole, before, problems = sum(file.size for one in plans for file in one.files), 0, []
+    for one in plans:
+        tell = (lambda done, total, before=before: progress(before + done, whole)) if progress else None
+        problems += _run_one(one, opener, tell, cancelled, pause, unpacking)
+        before += sum(file.size for file in one.files)
+    return problems
+
+
+def _run_one(plan: DownloadPlan, opener, progress, cancelled, pause, unpacking) -> list[str]:
     files, settled = list(plan.files), []
     whole = sum(file.size for file in files)
     for attempt in range(ATTEMPTS):

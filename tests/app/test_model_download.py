@@ -272,3 +272,56 @@ def test_the_folder_of_the_model_this_one_replaces_is_found_with_its_size(monkey
     old.mkdir(parents=True)
     (old / "encoder-480ms.onnx").write_bytes(b"x" * 2_000_000)
     assert model_download.replaced(models.load_model_spec()) == (old, 2_000_000)
+
+
+VAD = b"v" * 70
+
+
+def with_voice_detector(monkeypatch, tmp_path):
+    """The tiny model as a re-read one: its helper, the voice detector, is a tiny model of its own."""
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
+    helper = replace(models.load_model_spec("silero-vad"), source="https://example.com/vad.bin",
+                     files=(models.ModelFile("model", "vad.bin", "vad.bin", len(VAD), hashlib.sha256(VAD).hexdigest()),))
+    main = replace(tiny_spec(), vad=helper.key)
+    monkeypatch.setattr(models, "with_helpers", lambda spec: [spec, helper] if spec.vad else [spec])
+    return main, models.model_dir(helper)
+
+
+class ServerWithVoiceDetector(FakeServer):
+    def __call__(self, url, offset):
+        if url.endswith("/vad.bin"):
+            self.requests.append(("vad.bin", offset))
+            return io.BytesIO(VAD[offset:]), offset
+        return super().__call__(url, offset)
+
+
+def test_a_re_read_model_s_download_fetches_its_voice_detector_first_into_its_own_folder(monkeypatch, tmp_path):
+    main, helper_folder = with_voice_detector(monkeypatch, tmp_path)
+    plan = model_download.plan_download(main, tmp_path / "main", free=plenty)
+    assert plan.needed and plan.bytes_left == 1000 + len(VAD) and plan.name == main.name
+
+    server, seen = ServerWithVoiceDetector(), []
+    assert model_download.run(plan, server, progress=lambda done, total: seen.append((done, total))) == []
+    assert server.requests[0] == ("vad.bin", 0) and (helper_folder / "vad.bin").read_bytes() == VAD
+    assert models.check_files(main, tmp_path / "main") == []
+    assert {total for _, total in seen} == {1000 + len(VAD)} and seen[-1] == (1070, 1070)
+    assert [done for done, _ in seen] == sorted(done for done, _ in seen)
+
+
+def test_a_re_read_model_in_place_still_needs_its_missing_voice_detector(monkeypatch, tmp_path):
+    main, helper_folder = with_voice_detector(monkeypatch, tmp_path)
+    model_download.run(model_download.plan_download(main, tmp_path / "main", free=plenty), ServerWithVoiceDetector())
+    (helper_folder / "vad.bin").unlink()
+    plan = model_download.plan_download(main, tmp_path / "main", free=plenty)
+    assert plan.needed and plan.files == () and plan.bytes_left == len(VAD)
+    assert model_download.run(plan, ServerWithVoiceDetector()) == [] and (helper_folder / "vad.bin").is_file()
+    assert not model_download.plan_download(main, tmp_path / "main", free=plenty).needed
+
+
+def test_the_re_read_models_are_downloads_of_240_and_489_mb_with_their_voice_detector(monkeypatch, tmp_path):
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
+    sizes = [model_download.plan_download(models.load_model_spec(key), free=plenty).bytes_left
+             for key in ("sense-voice-small-2024-07-17", "parakeet-tdt-0.6b-v3-int8")]
+    assert [model_download.megabytes(size) for size in sizes] == ["240 MB", "489 MB"]

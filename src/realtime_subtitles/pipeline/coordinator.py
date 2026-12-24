@@ -132,6 +132,11 @@ class Coordinator:
 
     def _final(self, final: RecognitionEvent) -> None:
         self._order.sentence_closed(final.source)
+        if not final.text:  # the open sentence ended with no words (a re-reading took them back)
+            if final.source == PC_AUDIO:
+                self._pc_open = ""
+            self._close_without_line(final.source)
+            return
         if final.source == PC_AUDIO:
             self._pc_open = ""
             self._pc_finals.append(final)
