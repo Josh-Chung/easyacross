@@ -527,6 +527,10 @@ Only a language Parakeet hears, beside another large model, misses a limit.
 
 - Bold misses its limit. Nothing fell behind in any run. The lines of a model
   that streams are not timed by this tool.
+- **The lighter way** (both on Nemotron, PRD F16), French with Japanese:
+  1,080 MB, 100% and 94% of lines within 2.5 s, 90% of words within 0.94 s and
+  0.92 s, RTF 0.42 and 0.43, CPU 31%. Every target passes. Switching either way
+  took 3 to 8 s a source. No PC with 8 GB was tested.
 - **Nothing cheap saves memory or time:** reading 9.5 s of silence once after
   loading, readings of a few fixed lengths, letting the two models take turns
   (Japanese lines then came later), and three threads for Japanese.
