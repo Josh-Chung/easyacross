@@ -459,8 +459,34 @@ At full speed 90% of words were shown within 1.8-1.9 s (French), 1.4-1.5 s
 - **The delay misses its target at full speed too.** Before the fix, one
   minute each: Japanese 76%, Korean 77%, French 43% in time. Reading more
   often did not help: French every 0.5 s gave 24% and an RTF of 0.66.
-- **Still to do:** delays and memory with the window and translation on.
-  French with Japanese is 12 MB under the 1,536 MB limit without them.
+- **Japanese and Korean every 0.67 s** (three pieces of 0.224 s; 0.7 s was
+  really four, 0.896 s): 84% and 88% in time, against 74% and 79% (a minute
+  each). Errors 9.4% and 7.5%, against 9.9% and 7.7%. The songs were not
+  scored again.
+
+**The whole app: window and translation on** (2026-12-25, 10 minutes each,
+English/Chinese on the microphone, `load --whole-app`). A line's limit is
+2.5 s from its last word when it closes while someone speaks; when a pause
+closes it, that pause (0.6 s here) and 1.2 s.
+
+| PC audio | RTF | Words within 1.2 s, 90% within | Lines in time | Closed while spoken: in time, median | Closed by a pause: in time, median | Translations within 1.5 s | Peak memory |
+|---|---|---|---|---|---|---|---|
+| French, re-read | 0.45 | 48%, 1.95 s | 48% | 4%, 3.9 s | 69%, 1.6 s | 100% | 1,543 MB |
+| Japanese, re-read | 0.41 | 85%, 1.27 s | 45% | 25%, 3.8 s | 64%, 1.5 s | 99.5% | 997 MB |
+| Korean, re-read | 0.33 | 88%, 1.22 s | 69% | 17%, 4.2 s | 86%, 1.5 s | 97.7% | 945 MB |
+| French, Nemotron | 0.38 | 100%, 0.90 s | 100% | 100%, 0.7 s (all its lines, against 2.5 s) | not told apart | 99.5% | 1,353 MB |
+
+- **Not passed: finished lines of every re-read language, and French's
+  memory** (limit 1,536 MB; the tool's own recordings are in the number).
+  French with Japanese took 1,603 MB in a one-minute run. Nothing fell behind.
+- Lines not timed, being sentences cut out of a longer line: French 23,
+  Japanese 12, Korean 2. Nemotron's words are counted by its tokens.
+- **Why lines are late:** past 9 s with no sentence end, the phrase is cut at
+  its longest gap, often seconds old. In a replay of 40 sentences, 15% of
+  such lines were in time in Japanese and none in French; cutting at a gap
+  of the last 2 s gave 83% and 18%, all lines 62% and 35%, with errors
+  10.1% (9.8% before) and 7.6% (the same). Not in the app yet. Shorter waits
+  at a sentence end (TAIL, one reading instead of two) hardly helped.
 
 ## Earlier runs (superseded by the gate run)
 
