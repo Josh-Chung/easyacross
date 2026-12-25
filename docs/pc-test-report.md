@@ -501,8 +501,12 @@ needs no new reading when the last one heard all but that quiet.
   that closed with no new reading.
 - **French's memory** holds about 73 MB of the test's own sound (two sources,
   600 s at 16,000 samples a second, 4 bytes each), which the app never has:
-  about 1,464 MB without it, by calculation. French with Japanese stays over
-  the limit and was not measured again.
+  about 1,464 MB without it, by calculation. The tool has since played its
+  sound from disk.
+- **French with Japanese on the microphone, both re-read, does not pass**
+  (10 minutes, the sound on disk): 1,563 MB, 27 over the limit. Lines in time:
+  French 73%, Japanese 84%. 90% of words within 2.45 s and 1.59 s, against 2.0
+  and 1.5. RTF 0.40 and 0.37, CPU 23%, nothing fell behind.
 - **What it costs:** errors on the same 40 sentences, Japanese 11.1% (9.4%
   before), Korean 7.3% (7.5%), French 9.0% (7.2%). Lyrics heard right:
   Japanese 60.8% (59.8%), Korean 73.4% (78.3%), French 85.8% (90.4%), though

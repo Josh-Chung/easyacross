@@ -199,8 +199,9 @@ Chinese on the microphone:
 - French's memory holds about 73 MB of the test's own sound; the app alone
   takes about 1,464 MB, by calculation, of the 1,536 allowed.
 - **Still open, for Josh:** a language Parakeet hears on one source with
-  Japanese or Korean on the other took 1,603 MB in a one-minute run, over the
-  memory limit. This proposal does not ask to raise it.
+  Japanese or Korean on the other misses the memory limit (1,563 MB, French
+  and Japanese, 10 minutes) and the delay targets (73% and 84% of lines in
+  time). This proposal does not ask to change either for it.
 
 More in [pc-test-report.md](pc-test-report.md), "More languages", "Re-reading
 trial" and "Step 5".
