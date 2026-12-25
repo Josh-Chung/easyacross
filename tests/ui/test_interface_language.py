@@ -323,8 +323,8 @@ def popup_states(no_translator: str = "") -> list:
             state(1, flow.NOTHING_SELECTED), state(1, flow.UNREADABLE, copy=notes), state(1, flow.PRIVATE, private, private=parts),
             state(1, flow.TOO_LONG, "x" * 3000), state(1, flow.TOO_LONG, "x" * 3000, paid=True, cost=0.0123),
             state(1, flow.TOO_LONG, "x" * 3000, paid=True), state(1, flow.TRANSLATING, "text"),
-            state(1, flow.TRANSLATED, "text", "译文", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
-            state(1, flow.ALREADY_YOURS, "text", into="fr"),
+            state(1, flow.TRANSLATED, "text", "译文", "fr", "second", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
+            state(1, flow.ALREADY_YOURS, "text", into="fr", chooses="second"),
             state(1, flow.PAUSED, "text"), state(1, flow.NO_TRANSLATOR, "text", message=no_translator)]
 
 
@@ -336,7 +336,7 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
     try:
         for state in popup_states(no_key):
             popup.show_state(state)
-            texts += shown_texts(popup, [popup.selected, popup.translation])  # the selection and its translation
+            texts += shown_texts(popup, [popup.selected, popup.translation, popup.language])  # the selection and its translation
         assert english_left(texts, ["--set-key microsoft", "Win+V"]) == []  # a command and a key, as typed
     finally:
         popup.close()

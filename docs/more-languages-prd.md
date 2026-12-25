@@ -244,7 +244,8 @@ built 2026-12-26, its pictures confirmed by Josh)
 - The button names only the language lines go into: each source has a spoken
   language of its own (Josh, 2026-12-26).
 
-**F8. The lookup popup** (`ui/lookup_popup.py`, `app/lookups.py`)
+**F8. The lookup popup** (`ui/lookup_popup.py`, `app/lookups.py`; built
+2026-12-26)
 
 - A list beside **Copy** shows the language the text was translated into.
   Another choice translates the same text again at once.
@@ -493,7 +494,7 @@ said so since 2026-12-25.
 6b. The suggestion while detecting (F15): its details, for Josh to confirm.
 6c. (Built 2026-12-25.) Two languages at once (F16), without its buttons.
 7. (Built 2026-12-26: the pictures, the buttons, the tray switch and the
-   Settings page, F7, F9 and F16.) Then the popup's list, fonts and
+   Settings page, F7, F9 and F16; the popup's list, F8.) Then fonts and
    right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.
 

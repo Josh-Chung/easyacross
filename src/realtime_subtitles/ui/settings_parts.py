@@ -116,7 +116,10 @@ class _ComboArrow:
 
 
 class Choice(_ComboArrow, QComboBox):
-    """A drop-down list in the settings look."""
+    """A drop-down list in the settings look. The mouse wheel scrolls the page, and never changes the choice."""
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()
 
 
 class SearchChoice(Choice):
@@ -133,7 +136,11 @@ class SearchChoice(Choice):
 
     def sizeHint(self) -> QSize:
         """Room for the line edit's own margins too, which Qt leaves out: the longest name began cut off."""
-        return super().sizeHint() + QSize(2 * theme.layout()["space_settings_row"], 0)
+        size, words = super().sizeHint(), QFontMetrics(self.font())
+        hint = self.lineEdit().placeholderText()
+        longest = max((words.horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
+        size.setWidth(size.width() + max(0, words.horizontalAdvance(hint) - longest))  # Qt leaves the hint out too
+        return size + QSize(2 * theme.layout()["space_settings_row"], 0)
 
 
 class FontChoice(_ComboArrow, QFontComboBox):

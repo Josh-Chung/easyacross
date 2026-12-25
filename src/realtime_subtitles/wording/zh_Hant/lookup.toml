@@ -37,3 +37,4 @@
 "The lookups of this run, newest first. Quitting the app clears this list, but Save lookups is on: each lookup is also in the day's file in the save folder." = "本次執行的劃詞紀錄，最新的在前。結束應用程式後此清單會被清除，但「儲存劃詞紀錄」已開啟：每次劃詞也會儲存在儲存資料夾中當天的檔案裡。"
 "No lookups yet." = "還沒有劃詞紀錄。"
 "Clear" = "清除"
+"Choose a second language" = "選擇第二語言"

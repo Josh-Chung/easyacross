@@ -27,6 +27,10 @@ history gets -- is also handed to the lookups file (output/lookups_file.py,
 F6) with the parts hidden from the translator, off the GUI thread, so a
 slow drive never holds the subtitles up. The setting is read per lookup.
 
+Another language picked in the popup (issue #2, PRD F8) changes the setting
+the lookup used -- the user's language, or the second one -- and sends again
+exactly what was sent, so a hidden part stays hidden (B1).
+
 A new connection to Microsoft costs 1.5-2 s through a proxy, an open one
 0.2-0.4 s (the log of 2026-12-19), and lookups come minutes apart. So for
 WARM_SECONDS after each lookup sent, a provider that can (Microsoft's warm())
@@ -83,6 +87,7 @@ NO_TRANSLATOR = "no translator"  # no key, say: message says why
 # the user's choices
 HIDE, SEND, CANCEL, TRANSLATE_ANYWAY = "hide", "send", "cancel", "translate anyway"
 COPY_YES, COPY_ALWAYS, COPY_NO = "copy yes", "copy always", "copy no"
+TRANSLATE_INTO, SECOND = "translate_into", "second"  # the settings a language picked in the popup may change
 
 
 @dataclass(frozen=True)
@@ -102,7 +107,8 @@ class LookupState:
     kind: str
     text: str = ""  # the selected text
     translation: str = ""
-    into: str = ""  # TRANSLATED: the language it went into; ALREADY_YOURS: the one it is in
+    into: str = ""  # the language it goes or went into; ALREADY_YOURS: the one it is in
+    chooses: str = ""  # the [languages] setting another choice changes: TRANSLATE_INTO or SECOND; "": no choice now
     private: tuple[PrivatePart, ...] = ()  # PRIVATE: where the private parts are in text
     lost: tuple[str, ...] = ()  # TRANSLATED: hidden parts whose marker the translation lost, to show after it
     message: str = ""  # NO_TRANSLATOR: why
@@ -121,6 +127,16 @@ class _Waiting:
     originals: tuple[str, ...] = ()
     private: tuple[PrivatePart, ...] = ()
     window: int = 0  # ASK_COPY: the program in front as the lookup began
+
+
+@dataclass(frozen=True)
+class _Sent:
+    """What the newest lookup sent, to send again in another language."""
+
+    text: str
+    sent: str
+    originals: tuple[str, ...]
+    chooses: str
 
 
 def copy_selection(window: int) -> copying.Copied:
@@ -157,6 +173,7 @@ class Lookups:
         self._lock = threading.Lock()  # guards everything below
         self._number = 0
         self._waiting: _Waiting | None = None
+        self._sent: _Sent | None = None  # the newest lookup's, once it is answered
         self._notes: CopyNotes | None = None  # the newest lookup's, when it read by copying
         self._translator = self._provider = None
         self._problem = ""
@@ -172,6 +189,7 @@ class Lookups:
         with self._lock:
             self._number += 1
             number, self._waiting, self._began, self._notes = self._number, None, time.perf_counter(), None
+            self._sent = None
         self._show(LookupState(number, READING))
         self._run(lambda: self._after_reading(number, window))
 
@@ -195,6 +213,16 @@ class Lookups:
                 self._run(lambda: self._copy_and_check(number, waiting.window))
             else:
                 self._say(LookupState(number, UNREADABLE))
+
+    def choose_language(self, number: int, code: str) -> None:
+        """Another language for lookup number, picked in the popup: kept as the setting it used, and sent again."""
+        with self._lock:
+            sent = self._sent if number == self._number else None
+            if sent is None:
+                return
+            self._sent, self._began = None, time.perf_counter()
+        self._remember("languages", sent.chooses, code)
+        self._send(number, sent.text, sent.sent, sent.originals, sent.chooses, code)
 
     def close(self) -> None:
         """Stop the lookup translator and the keep-warm thread; any late answer is dropped."""
@@ -275,7 +303,9 @@ class Lookups:
         if self._wait_for_choice(number, _Waiting(TOO_LONG, text, sent, originals)):
             self._say(LookupState(number, TOO_LONG, text, paid=paid, cost=cost))
 
-    def _send(self, number: int, text: str, sent: str, originals: tuple[str, ...]) -> None:
+    def _send(self, number: int, text: str, sent: str, originals: tuple[str, ...], chosen: str = "",
+              into: str = "") -> None:
+        """chosen and into: the setting just changed in the popup, and its language; the popup keeps showing them."""
         translator, provider, problem = self._translator_now()
         if translator is None:
             self._say(LookupState(number, NO_TRANSLATOR, text, message=problem))
@@ -285,10 +315,11 @@ class Lookups:
             return
         targets = targets_now(self._settings)
         request = TranslationRequest(sent, "", lookup_target(sent, targets), lookup=True, targets=targets)
-        self._say(LookupState(number, TRANSLATING, text))
+        self._say(LookupState(number, TRANSLATING, text, into=into, chooses=chosen))
         sent_at = time.perf_counter()
         translator.translate_request(
-            request, lambda answer: self._answered(number, text, originals, provider, targets.yours, answer, sent_at))
+            request, lambda answer: self._answered(number, _Sent(text, sent, originals, ""), provider, targets.yours,
+                                                    request.target, answer, sent_at))
         self._keep_warm_for_a_while()
 
     def _keep_warm_for_a_while(self) -> None:
@@ -311,8 +342,9 @@ class Lookups:
                 log_event("lookup_warmed", outcome="answered" if answered else "failed", provider=provider.name,
                           ms=_ms_since(began), **_connections(provider))
 
-    def _answered(self, number: int, text: str, originals: tuple[str, ...], provider, yours: str,
-                  answer: Answer | None, sent_at: float) -> None:
+    def _answered(self, number: int, sent: _Sent, provider, yours: str, tried: str, answer: Answer | None,
+                  sent_at: float) -> None:
+        text, originals = sent.text, sent.originals
         with self._lock:
             since_hotkey = _ms_since(self._began) if number == self._number else -1
         if answer is None:
@@ -321,11 +353,16 @@ class Lookups:
             kind = TRANSLATED if answer.text else ALREADY_YOURS
         log_event("lookup_answered", outcome=kind, provider=provider.name, ms=_ms_since(sent_at),
                   since_hotkey_ms=since_hotkey, **_connections(provider))
+        into = {TRANSLATED: answer.into if answer else "", ALREADY_YOURS: yours, NOT_TRANSLATED: tried}.get(kind, "")
+        chooses = "" if kind == PAUSED else SECOND if kind == ALREADY_YOURS or into != yours else TRANSLATE_INTO
+        with self._lock:
+            if number == self._number and chooses:
+                self._sent = replace(sent, chooses=chooses)
         if kind != TRANSLATED:
-            self._say(LookupState(number, kind, text, into=yours if kind == ALREADY_YOURS else ""))
+            self._say(LookupState(number, kind, text, into=into, chooses=chooses))
             return
         translation, lost = put_back(answer.text, list(originals))
-        if self._say(LookupState(number, TRANSLATED, text, translation, answer.into, lost=tuple(lost))) \
+        if self._say(LookupState(number, TRANSLATED, text, translation, into, chooses, lost=tuple(lost))) \
                 and self._settings["lookups"]["save"]:
             folder = self._settings["save_folder"]["path"]
             self._run(lambda: self._save_lookup(resolve(folder), text, translation, originals))

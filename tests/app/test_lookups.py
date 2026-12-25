@@ -643,3 +643,89 @@ def test_with_save_lookups_on_the_day_s_file_holds_the_lookup_and_with_it_off_no
         assert files[0].read_text(encoding="utf-8").endswith("\nlook this up\n<zh-Hans> look this up\n\n")
     else:
         assert files == []
+
+
+# --- another language, picked in the popup (issue #2, PRD F8) -------------------------------------
+
+def remembering(settings):
+    """remember() as the controller does it: the setting holds at once."""
+    kept = []
+
+    class Kept(list):
+        def append(self, change):
+            section, key, value = change
+            settings[section][key] = value
+            kept.append(change)
+
+    return Kept(), kept
+
+
+def test_another_language_changes_your_language_and_translates_the_same_text_again(make_lookups):
+    settings = copy.deepcopy(load_defaults())
+    settings["languages"].update(translate_into="zh-Hans", second="en")
+    remembered, kept = remembering(settings)
+    flow, shown, provider, _ = make_lookups("look this up", settings=settings, remembered=remembered)
+    flow.look_up()
+    first = shown_until(shown, TRANSLATED)[-1]
+    assert (first.into, first.chooses) == ("zh-Hans", "translate_into")
+
+    flow.choose_language(first.number, "ja")
+
+    again = shown_until(shown, TRANSLATED)
+    assert [(s.kind, s.into, s.chooses) for s in again] == [(TRANSLATING, "ja", "translate_into"),
+                                                            (TRANSLATED, "ja", "translate_into")]
+    assert kept == [("languages", "translate_into", "ja")] and sent(provider) == ["look this up"] * 2
+
+
+def test_a_text_in_your_own_language_changes_the_second_one(make_lookups):
+    settings = copy.deepcopy(load_defaults())
+    settings["languages"].update(translate_into="zh-Hans", second="en")
+    remembered, kept = remembering(settings)
+    flow, shown, _, _ = make_lookups("这个词什么意思", settings=settings, remembered=remembered, provider=StubProvider(
+        lambda request, timeout, attempt: ProviderReply(f"<{request.target}>", detected="zh-Hans", score=1.0)))
+    flow.look_up()
+    first = shown_until(shown, TRANSLATED)[-1]
+    flow.choose_language(first.number, "fr")
+    assert shown_until(shown, TRANSLATED)[-1].translation == "<fr>"
+    assert (first.into, first.chooses) == ("en", "second") and kept == [("languages", "second", "fr")]
+
+
+def test_with_no_second_language_the_popup_may_choose_one(make_lookups):
+    settings = copy.deepcopy(load_defaults())
+    settings["languages"].update(translate_into="fr", second="off")
+    remembered, kept = remembering(settings)
+    flow, shown, _, _ = make_lookups("bonjour", settings=settings, remembered=remembered, provider=StubProvider(
+        lambda request, timeout, attempt: ProviderReply(f"<{request.target}>", detected="fr", score=1.0)))
+    flow.look_up()
+    first = shown_until(shown, ALREADY_YOURS)[-1]
+    flow.choose_language(first.number, "de")
+    last = shown_until(shown, TRANSLATED)[-1]
+    assert first.chooses == "second" and last.into == "de" and kept == [("languages", "second", "de")]
+
+
+def test_a_hidden_private_part_stays_hidden_in_the_next_language(make_lookups):
+    """B1: what is sent again is exactly what was sent."""
+    settings = copy.deepcopy(load_defaults())
+    remembered, _ = remembering(settings)
+    flow, shown, provider, _ = make_lookups(f"My card is {CARD}, thanks", settings=settings, remembered=remembered)
+    flow.look_up()
+    asking = shown_until(shown, PRIVATE)[-1]
+    flow.choose_language(asking.number, "ja")  # nothing was sent yet: nothing to send again
+    flow.choose(asking.number, HIDE)
+    first = shown_until(shown, TRANSLATED)[-1]
+    flow.choose_language(first.number, "ja")
+    again = shown_until(shown, TRANSLATED)[-1]
+    assert len(sent(provider)) == 2 and sent(provider)[0] == sent(provider)[1] and CARD not in sent(provider)[1]
+    assert CARD in again.translation
+
+
+def test_a_language_picked_for_an_older_lookup_changes_nothing(make_lookups):
+    settings = copy.deepcopy(load_defaults())
+    remembered, kept = remembering(settings)
+    flow, shown, provider, _ = make_lookups("one", "two", settings=settings, remembered=remembered)
+    flow.look_up()
+    old = shown_until(shown, TRANSLATED)[-1]
+    flow.look_up()
+    shown_until(shown, TRANSLATED)
+    flow.choose_language(old.number, "ja")
+    assert kept == [] and sent(provider) == ["one", "two"]
