@@ -503,15 +503,32 @@ needs no new reading when the last one heard all but that quiet.
   600 s at 16,000 samples a second, 4 bytes each), which the app never has:
   about 1,464 MB without it, by calculation. The tool has since played its
   sound from disk.
-- **French with Japanese on the microphone, both re-read, does not pass**
-  (10 minutes, the sound on disk): 1,563 MB, 27 over the limit. Lines in time:
-  French 73%, Japanese 84%. 90% of words within 2.45 s and 1.59 s, against 2.0
-  and 1.5. RTF 0.40 and 0.37, CPU 23%, nothing fell behind.
 - **What it costs:** errors on the same 40 sentences, Japanese 11.1% (9.4%
   before), Korean 7.3% (7.5%), French 9.0% (7.2%). Lyrics heard right:
   Japanese 60.8% (59.8%), Korean 73.4% (78.3%), French 85.8% (90.4%), though
   these ran at the PC's own pace and the earlier ones at fixed times. A
   shorter phrase gives the model less to go by.
+
+**Two sources on two large models** (2026-12-25, 10 minutes each, window and
+translation on, the test's sound played from disk, so the memory is the app's
+own). French is on the PC audio. The limits are 1,536 MB, 90% of lines in time,
+and 90% of words within 2.0 s (French) and 1.5 s (Japanese).
+
+| Microphone | Peak memory | Lines in time: French, other | 90% of words within: French, other | RTF: French, other | CPU |
+|---|---|---|---|---|---|
+| English/Chinese (X-ASR) | 1,442 MB | 97%, streamed | 1.96 s, 1.03 s | 0.34, 0.12 | 21% |
+| Japanese (SenseVoice), first run | **1,563 MB** | **73%**, **84%** | **2.45 s**, **1.59 s** | 0.40, 0.37 | 23% |
+| Japanese, second run | 1,526 MB | 90%, **85%** | 1.92 s, 1.29 s | 0.35, 0.32 | 21% |
+| English alone (Nemotron) | **1,917 MB** | **88%**, streamed | 1.99 s, 0.91 s | 0.36, 0.39 | 27% |
+
+- Bold misses its limit. Nothing fell behind in any run. The lines of a model
+  that streams are not timed by this tool.
+- **Nothing cheap saves memory or time:** reading 9.5 s of silence once after
+  loading, readings of a few fixed lengths, letting the two models take turns
+  (Japanese lines then came later), and three threads for Japanese.
+- **Unloading works:** with French and Japanese loaded, then English/Chinese in
+  French's place, memory fell from 1,242 to 660 MB (no window). A model loads
+  again in 3 to 9 s from the internal disk, its file check included.
 
 ## Earlier runs (superseded by the gate run)
 

@@ -3,9 +3,9 @@
 **For:** the manager of the instruction files (`CLAUDE.md`, `AGENTS.md`,
 `GEMINI.md` and `.workflow-references/`), which agents may not change.
 **From:** the builder agent, at Josh's request.
-**Status:** waiting for an answer. Issue #2, more languages
-([URD](more-languages.md), [PRD](more-languages-prd.md)), is not merged or
-released until these rules have changed (the entry files' "Who Decides What").
+**Status:** done, 2026-12-25: the manager changed the files, with additions of
+their own (RE8 and Step 3 name the lines a re-reading engine closes; RE4 counts
+the load targets for every way of decoding). Kept as the record.
 
 **What is asked, in short:**
 
