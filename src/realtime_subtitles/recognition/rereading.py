@@ -39,6 +39,9 @@ A sentence end at the very edge of the sound is shown only once two readings
 agree on it: a whole-sentence model ends what it reads with a period, which
 the next reading, hearing more, often takes back.
 
+Over music and noise a model writes single syllables. One alone, where the
+detector heard no voice, is not shown; longer words are, as in a song.
+
 With one sentence per line off (Settings Contract row 17), sentence ends
 close nothing: lines run to a pause, or to LONG. A shown line that ends with
 no words becomes an empty final, so the window lets it go.
@@ -142,6 +145,8 @@ class RereadingEngine:
         self._whole: tuple[list[str], list[float]] | None = None  # the last reading, if the phrase is still all of it
         self._before = ""  # the open text of the last reading
         self._shown = ""  # the words a partial of this phrase shows now
+        self._hears = False  # whether the detector hears a voice in the newest sound
+        self._voiced = False  # ... or in any since the phrase began or was cut
 
     def choose(self, one_sentence: bool) -> None:
         """Whether sentence ends close lines; from the stream's thread, applied at the next reading."""
@@ -151,7 +156,8 @@ class RereadingEngine:
         loud = float(np.sqrt(np.mean(np.square(samples)))) >= LOUD if samples.size else False
         self._quiet = 0.0 if loud else self._quiet + samples.size / RECOGNIZER_RATE
         self._peak = max(FLOOR, self._peak * DECAY, float(np.abs(samples).max()) if samples.size else 0.0)
-        voice = self._detector.hears(samples) or self._quiet < PAUSE
+        self._hears = self._detector.hears(samples)
+        voice = self._hears or self._quiet < PAUSE
         samples = np.clip(samples * min(MOST, TARGET / self._peak), -1, 1).astype(np.float32)
         self._seen += samples.size
         if self._phrase is None:
@@ -160,9 +166,10 @@ class RereadingEngine:
                 return []
             self._phrase, self._lead = self._lead, self._lead[:0]
             self._at, self._read_at, self._before, self._shown = (self._seen - self._phrase.size) / RECOGNIZER_RATE, 0.0, "", ""
-            self._whole = None
+            self._whole, self._voiced = None, False
         else:
             self._phrase = np.concatenate([self._phrase, samples])
+        self._voiced |= self._hears
         if not voice:
             return self._close()
         long = self._phrase.size / RECOGNIZER_RATE
@@ -187,6 +194,10 @@ class RereadingEngine:
     def _event(self, kind: str, text: str, start: float, end: float) -> RecognitionEvent:
         return RecognitionEvent(kind, text, self._source, start, end, "", self._spoken)
 
+    def _words(self, text: str) -> bool:
+        """Whether a reading holds words to show."""
+        return len(_plain(text)) > (0 if self._voiced else 1)
+
     def _close(self) -> list[RecognitionEvent]:
         """The phrase has ended: read whole, it is the line."""
         unread = self._phrase.size / RECOGNIZER_RATE - self._read_at
@@ -194,7 +205,7 @@ class RereadingEngine:
         text, end = _text(tokens).strip(), self._at + self._phrase.size / RECOGNIZER_RATE
         start = self._at + (times[0] if times else 0.0)
         self._phrase = None
-        if _plain(text):
+        if self._words(text):
             return [self._event(FINAL, text, start, end)]
         return [self._event(FINAL, "", start, end)] if self._shown else []  # no words after all: the shown ones go
 
@@ -210,8 +221,11 @@ class RereadingEngine:
         if cut:
             head = _text(tokens[:cut]).strip()
             where = max(0.0, times[cut] - BACK) if cut < len(tokens) else long
-            if _plain(head):
+            if self._words(head):
                 out.append(self._event(FINAL, head, self._at + times[0], self._at + where))
+            elif self._shown:
+                out.append(self._event(FINAL, "", self._at + times[0], self._at + where))
+            self._voiced = self._hears  # the words after the cut may still be spoken
             self._phrase = self._phrase[round(where * RECOGNIZER_RATE):]
             self._at, self._read_at, self._shown, self._whole = self._at + where, long - where, "", None
             tokens, times = tokens[cut:], [t - where for t in times[cut:]]
@@ -219,7 +233,7 @@ class RereadingEngine:
         self._before = text
         if text.endswith(tuple(EDGE)) and _plain(agreed) != _plain(text):
             text = text.rstrip(EDGE).rstrip()  # an end at the edge of the sound: shown once two readings agree
-        if _plain(text) and text != self._shown:  # unchanged text is not repeated
+        if self._words(text) and text != self._shown:  # unchanged text is not repeated
             out.append(self._event(PARTIAL, text, self._at + times[0], self._at + long))
             self._shown = text
         return out

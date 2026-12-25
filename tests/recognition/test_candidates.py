@@ -144,3 +144,17 @@ def test_the_engine_maker_keeps_one_punctuation_model_per_source_so_no_two_threa
     assert pc.punctuation is pc_again.punctuation and pc.punctuation is not microphone.punctuation
     text = " ".join(event.text for event in decode_fixture(pc_again) if event.kind == FINAL)
     assert any(mark in text for mark in "，。,.?？")
+
+
+@downloaded("sense-voice-small-2024-07-17", "silero-vad")
+def test_sense_voice_answers_in_the_language_it_is_told():
+    """Told nothing, it wrote English and Chinese over a Korean film's music (docs/pc-test-report.md)."""
+    hiss = (np.random.default_rng(3).normal(0, 0.05, 32000)).astype(np.float32)
+    for language in ("ko", "ja"):
+        recognizer = EngineMaker("sense-voice-small-2024-07-17", language=language).recognizer
+        stream = recognizer.create_stream()
+        stream.accept_waveform(16000, hiss)
+        recognizer.decode_stream(stream)
+        assert stream.result.lang == f"<|{language}|>"
+    with pytest.raises(ValueError, match="must be told"):
+        EngineMaker("sense-voice-small-2024-07-17")

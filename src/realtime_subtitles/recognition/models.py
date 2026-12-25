@@ -50,6 +50,11 @@ class ModelSpec:
     cut_after: float = 0.0  # re-read: seconds after which a phrase with no sentence end is cut; 0: LONG
     silence_around: float = 0.0  # re-read: seconds of silence the model needs on each side of a reading
 
+    @property
+    def told_at_load(self) -> bool:
+        """Whether a loaded copy hears one language only, told as it loads."""
+        return self.kind == "sense_voice"
+
     def path_of(self, folder: Path, role: str) -> Path:
         """Where the file with this role lives inside the model's folder."""
         return folder / next(file.local_name for file in self.files if file.role == role)

@@ -424,7 +424,7 @@ def load_command(args) -> dict:
 
     def tapped(key: str, *settings) -> EngineMaker:
         maker = EngineMaker(key, *settings)
-        taps[key] = maker.recognizer = _tap_for(key)(maker.recognizer)  # the model's word times
+        taps[key, settings[-1]] = maker.recognizer = _tap_for(key)(maker.recognizer)  # the model's word times
         return maker
 
     speech_models.EngineMaker = tapped
@@ -432,8 +432,9 @@ def load_command(args) -> dict:
     speech.use(args.threads, LINE_CLOSING_SILENCE)
     began = time.perf_counter()
     for source, spoken in chosen.items():
-        engine, key = speech.engine(source, spoken, args.lighter).result(), models.for_spoken(spoken, args.lighter)[0].key
-        engines[source] = (RereadDelays if _reread(key) else WordDelays)(engine, taps[key])
+        engine, spec = speech.engine(source, spoken, args.lighter).result(), models.for_spoken(spoken, args.lighter)[0]
+        tap = taps[spec.key, spoken if spec.told_at_load else ""]
+        engines[source] = (RereadDelays if _reread(spec.key) else WordDelays)(engine, tap)
     print(f"loaded in {time.perf_counter() - began:.0f} s", file=sys.stderr, flush=True)
     plans = [StreamPlan(source, lambda source=source: RecordingStream(recording_device(source), recordings[source]),
                         lambda source=source: engines[source]) for source in chosen]
@@ -479,9 +480,10 @@ def accuracy_command(args) -> dict:
         audio, starts = join(clips[code])
         spec = many if args.detect or args.streaming else models.for_spoken(code)[0]
         if _reread(spec.key):
-            if spec.key not in makers:
-                makers[spec.key] = EngineMaker(spec.key, args.threads)
-            engine = makers[spec.key](PC_AUDIO, code)
+            told = code if spec.told_at_load else ""
+            if (spec.key, told) not in makers:
+                makers[spec.key, told] = EngineMaker(spec.key, args.threads, language=told)
+            engine = makers[spec.key, told](PC_AUDIO, code)
         else:
             recognizer = recognizer or load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE)
             engine = SherpaTransducerEngine(spec, Path(), PC_AUDIO, recognizer=recognizer,

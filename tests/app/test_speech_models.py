@@ -21,13 +21,15 @@ class Loads:
 
     def __init__(self):
         self.made, self.alive, self.busy, self.most_at_once = [], weakref.WeakSet(), 0, 0
+        self.told = []
         self.go = threading.Event()
         self.go.set()
 
-    def __call__(self, key, num_threads, line_closing_silence):
+    def __call__(self, key, num_threads, line_closing_silence, language):
         self.made.append((key, num_threads, line_closing_silence, len(self.alive)))
         self.busy += 1
         self.most_at_once = max(self.most_at_once, self.busy)
+        self.told.append((key, language))
         self.go.wait(5)
         self.busy -= 1
         maker = Maker(key)
@@ -68,7 +70,15 @@ def test_each_source_s_engine_comes_from_the_model_for_what_it_speaks(loads):
     assert [speech.engine(*one).result(2) for one in asked] == [(SENSE, PC_AUDIO, "ja"), (SMALL, MICROPHONE, ""),
                                                         (MANY, MICROPHONE, DETECT), (SENSE, MICROPHONE, "ko"),
                                                         (PARAKEET, PC_AUDIO, "fr")]
-    assert sorted(key for key, *_ in loads.made) == sorted([SENSE, SMALL, MANY, PARAKEET])  # each loaded once, then shared
+    assert sorted(key for key, *_ in loads.made) == sorted([SENSE, SENSE, SMALL, MANY, PARAKEET])
+    assert [one for one in loads.told if one[1]] == [(SENSE, "ja"), (SENSE, "ko")]  # it hears one language a copy
+
+
+def test_two_sources_that_speak_alike_share_one_copy(loads):
+    speech = ready()
+    for source in (PC_AUDIO, MICROPHONE):
+        speech.engine(source, "ko").result(2)
+    assert loads.told == [(SENSE, "ko")]
 
 
 def test_asking_for_an_engine_never_waits_and_one_model_loads_at_a_time(loads):
@@ -92,7 +102,7 @@ def test_a_model_no_source_uses_any_more_goes_before_the_next_one_loads(loads):
 def test_the_next_model_waits_for_the_engine_that_still_holds_the_last_one(loads):
     speech = ready()
     speech.engine(PC_AUDIO, "ja").result(2)
-    at_work = speech._makers[SENSE].result().recognizer  # a stream is closing its last line with it
+    at_work = speech._makers[SENSE, "ja"].result().recognizer  # a stream is closing its last line with it
     engine = speech.engine(PC_AUDIO, "fr")
     time.sleep(0.3)
     assert [key for key, *_ in loads.made] == [SENSE] and not engine.done()
@@ -104,7 +114,7 @@ def test_a_model_that_never_goes_holds_up_the_next_one_only_for_a_while(loads, m
     monkeypatch.setattr(speech_models, "GONE_SECONDS", 0.2)
     speech = ready()
     speech.engine(PC_AUDIO, "ja").result(2)
-    stuck = speech._makers[SENSE].result().recognizer
+    stuck = speech._makers[SENSE, "ja"].result().recognizer
     assert speech.engine(PC_AUDIO, "fr").result(2)[0] == PARAKEET and stuck
 
 
@@ -162,7 +172,7 @@ def test_a_loaded_model_is_never_looked_for_on_the_disk(loads, monkeypatch, tmp_
     monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     speech = ready()
     speech.engine(PC_AUDIO, "ja").result(2)
-    assert speech.missing("ko") is None and speech.missing(EN_ZH) is not None
+    assert speech.missing("ja") is None and speech.missing(EN_ZH) is not None
 
 
 def test_the_loaded_model_closes_lines_after_the_silence_the_app_asks_for():

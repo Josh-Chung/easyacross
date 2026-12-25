@@ -220,15 +220,19 @@ class PunctuatedEngine:
 WHOLE_SENTENCE = ("sense_voice", "offline_transducer")  # the kinds the app re-reads
 
 
-def load_whole_sentence(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS):
+def load_whole_sentence(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS, language: str = ""):
     """Load a whole-sentence model, to be re-read.
 
-    SenseVoice is told no language: told Japanese or Korean, it heard the first 40 FLEURS test sentences no
-    better (8.4% and 7.9% errors either way, measured 2026-12-25), and one loaded copy serves both."""
+    SenseVoice is told the language as it loads, so one copy hears one language. Told none, it guesses for each
+    reading: over a Korean film's music it wrote English, Japanese and Chinese (docs/pc-test-report.md, "A Korean
+    film"). The language of a loaded copy cannot change: sherpa-onnx 2.0.4 ignores a stream's, and set_config
+    also resets how the model takes its sound, which costs words."""
     if spec.kind == "sense_voice":
+        if not language:
+            raise ValueError(f"{spec.key} must be told the spoken language")
         return sherpa_onnx.OfflineRecognizer.from_sense_voice(
             model=str(spec.path_of(folder, "model")), tokens=str(spec.path_of(folder, "tokens")),
-            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, use_itn=True)  # punctuation, as subtitles show it
+            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, language=language, use_itn=True)  # punctuation too
     if spec.kind == "offline_transducer":
         return sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=str(spec.path_of(folder, "encoder")), decoder=str(spec.path_of(folder, "decoder")),
@@ -280,15 +284,17 @@ class EngineMaker:
     while the two sources' threads run at once.
     """
 
-    def __init__(self, key: str, num_threads: int = DEFAULT_THREADS, line_closing_silence: float | None = None):
+    def __init__(self, key: str, num_threads: int = DEFAULT_THREADS, line_closing_silence: float | None = None,
+                 language: str = ""):
         """line_closing_silence: as load_transducer's; None keeps sherpa-onnx's default. The app always
         gives the Settings Contract's (row 19), so a library update cannot change it. A whole-sentence model
-        is re-read, and closes its phrases by rereading.PAUSE instead."""
+        is re-read, and closes its phrases by rereading.PAUSE instead. language: for a model told it as it loads
+        (ModelSpec.told_at_load), what every engine of this copy hears."""
         self._spec = load_model_spec(key)
         self._folder, self._num_threads = model_dir(self._spec), num_threads
         self._punctuation: dict[str, object] = {}
         if self._spec.kind in WHOLE_SENTENCE:
-            self.recognizer = load_whole_sentence(self._spec, self._folder, num_threads)
+            self.recognizer = load_whole_sentence(self._spec, self._folder, num_threads, language)
             vad = load_model_spec(self._spec.vad)
             self._vad = vad.path_of(model_dir(vad), "model")
             return

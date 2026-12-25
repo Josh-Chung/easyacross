@@ -161,9 +161,12 @@ language a whole-sentence model covers.
   a floor keeps a phrase open, as voice does. On Josh's three songs, lyrics
   heard right rose from 55% to 60% (Japanese), 71% to 78% (Korean) and 70%
   to 91% (French), against the voice detector alone; computing rose too
-  (to 0.42-0.58 s a second, two songs at once). SenseVoice is told no
-  language: told one, it heard FLEURS no better. One loaded copy of each
-  model serves both sources.
+  (to 0.42-0.58 s a second, two songs at once). One loaded
+  copy of each model serves both sources; SenseVoice is told its language as
+  it loads, so Japanese beside Korean takes two copies.
+- **Music and noise** (Josh's Korean film, 2026-12-25): told no language,
+  SenseVoice wrote "The." or "Yeah." over them. It is told now, and a single
+  syllable where the detector heard no voice is not shown.
 - **With one sentence per line off,** a re-read line ends at a pause (0.6 s
   of quiet), once no new word has come for 1.2 s though the sound goes on,
   or, past 9 s (7 s with Parakeet), at a recent gap between words. With it

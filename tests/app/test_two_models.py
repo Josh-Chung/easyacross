@@ -133,7 +133,7 @@ def test_a_released_source_s_model_leaves_unless_the_other_one_uses_it(loads):  
     speech.engine(MICROPHONE, "ja").result(2)
     speech.release(PC_AUDIO)
     speech.release(PC_AUDIO)  # nothing left to release
-    assert list(speech._makers) == [models.for_spoken("ja")[0].key]
+    assert list(speech._makers) == [(models.for_spoken("ja")[0].key, "ja")]
     assert speech.engine(PC_AUDIO, "fr", True).result(2) == (MANY, PC_AUDIO, "fr")
 
 

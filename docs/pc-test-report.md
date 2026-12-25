@@ -538,6 +538,21 @@ Only a language Parakeet hears, beside another large model, misses a limit.
   French's place, memory fell from 1,242 to 660 MB (no window). A model loads
   again in 3 to 9 s from the internal disk, its file check included.
 
+### A Korean film (2026-12-25)
+
+Josh's 21 minutes, replayed through the app's engine; no true text to score.
+
+| SenseVoice | Lines | With no Korean | Korean letters |
+|---|---|---|---|
+| Told no language | 300 | 191 | 1,699 |
+| Told Korean | 199 | 11 | 1,889 |
+| ... and no lone syllable without a voice | 166 | 7 | 1,853 |
+
+FLEURS, told: Japanese 10.1% errors (11.1% before), Korean 8.3% (7.3%).
+Songs heard right: 60.3% and 72.6% (60.8%, 73.4%).
+`set_config` cannot change a loaded model's language: 0 of 16 readings then
+matched those of a model loaded with it.
+
 ## Earlier runs (superseded by the gate run)
 
 ### Preliminary (2026-12-10, fast, public slice only)

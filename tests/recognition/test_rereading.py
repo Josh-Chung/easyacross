@@ -293,3 +293,18 @@ def test_a_model_may_be_cut_earlier_than_long():
                              clock=clock, long=5.0)
     events = run(engine, voiced(10.0, [(0.0, 9.0)]), finish=False)
     assert next(at for at, event in events if event.kind == FINAL) < 6.0
+
+
+def test_one_syllable_with_no_voice_is_not_a_line():
+    """Music and noise read as "geu." or "eung." again and again in a film (docs/pc-test-report.md)."""
+    sound = voiced(4, [(0.5, 2.5)])
+    engine, _ = make([(1.0, "\uadf8")], deaf=True)
+    assert run(engine, sound) == []
+    engine, _ = make([(1.0, "\uadf8")])
+    assert [event.text for event in finals(run(engine, sound))] == ["\uadf8"]  # a voice was heard: it may be an answer
+
+
+def test_longer_words_are_a_line_though_the_detector_hears_no_voice():
+    """A song, or people over loud music."""
+    engine, _ = make([(1.0, "\ub204"), (1.2, "\uad6c")], deaf=True)
+    assert [event.text for event in finals(run(engine, voiced(4, [(0.5, 2.5)])))] == ["\ub204\uad6c"]

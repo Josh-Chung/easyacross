@@ -42,7 +42,7 @@ def heard(engine, sound: np.ndarray) -> list:
 @pytest.fixture(scope="module", params=["ja", "fr"])
 def loaded(request):
     spec, clips = clips_or_skip(request.param, 4)
-    return request.param, EngineMaker(spec.key, 2), clips
+    return request.param, EngineMaker(spec.key, 2, language=request.param), clips
 
 
 def test_a_re_read_model_shows_words_while_people_speak_and_hears_them_well(loaded):
