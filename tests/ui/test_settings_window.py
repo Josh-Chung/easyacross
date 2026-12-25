@@ -128,7 +128,8 @@ def test_a_traditional_interface_reads_in_windows_own_traditional_face(qapp):
     wording.use(wording.SIMPLIFIED)
     assert settings_font("body").families()[0] == tokens.FONT_FAMILY
     wording.use(wording.TRADITIONAL)
-    assert settings_font("body").families() == [tokens.FONT_TRADITIONAL, tokens.FONT_FAMILY, tokens.FONT_FALLBACK]
+    assert settings_font("body").families() == [tokens.FONT_TRADITIONAL, tokens.FONT_FAMILY, tokens.FONT_FALLBACK,
+                                                  *tokens.FONT_SCRIPTS]
 
 
 def test_open_shows_and_raises_it(qapp):

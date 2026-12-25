@@ -291,11 +291,15 @@ built 2026-12-26, its pictures confirmed by Josh)
   English alone. In other languages it would cut real words (French "nous
   nous levons").
 
-**F11. Every script readable** (`ui/typeface.py`, `ui/subtitle_window.py`)
+**F11. Every script readable** (`ui/typeface.py`, `ui/subtitle_window.py`;
+built 2026-12-26)
 
 - Windows' own fonts are named for each script, from Microsoft's font list
   (read at build time). Left to itself, Qt picked Adobe fonts for Korean and
   Hindi on Josh's PC, which other PCs do not have.
+- The bundled font lacks some Turkish, Czech, Polish and Ukrainian letters,
+  so a text with one of them, or in Cyrillic or Greek, is drawn whole in
+  Segoe UI: two fonts never mix inside a word.
 - Lines written right to left start at the right edge; the PC and Mic tags
   stay on the left. The popup, the history and Settings do the same.
 - Saved files hold the text as it is, in UTF-8.
@@ -494,8 +498,8 @@ said so since 2026-12-25.
 6b. The suggestion while detecting (F15): its details, for Josh to confirm.
 6c. (Built 2026-12-25.) Two languages at once (F16), without its buttons.
 7. (Built 2026-12-26: the pictures, the buttons, the tray switch and the
-   Settings page, F7, F9 and F16; the popup's list, F8.) Then fonts and
-   right-to-left.
+   Settings page, F7, F9 and F16; the popup's list, F8;
+   fonts and right-to-left, F11.)
 8. Test my PC, words, docs, the full test suite, the built app.
 
 ### How it is checked by hand (Josh)

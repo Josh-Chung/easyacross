@@ -46,6 +46,7 @@ from realtime_subtitles.ui import foreground, theme, tokens
 from realtime_subtitles.ui.language_menu import language_name
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME
+from realtime_subtitles.ui.typeface import font_for
 
 # A click on a window that is not in front asks it whether to take the keyboard (WinUser.h, Windows SDK 10.0.26100.0)
 WM_MOUSEACTIVATE, MA_NOACTIVATE = 0x0021, 3
@@ -211,6 +212,8 @@ class LookupPopup(QFrame):
     def show_state(self, state: LookupState) -> None:
         """Show one step of the newest lookup: its text, its translation or "...", its message and its buttons."""
         self._state, self._number, self._translated = state, state.number, state.translation
+        self.selected.setFont(font_for(state.text, settings_font("help")))
+        self.translation.setFont(font_for(state.translation, settings_font("body")))
         self.selected.setText(self._selected_html(state))
         self.selected.setHidden(not state.text)
         waiting = state.kind in (READING, COPYING, TRANSLATING)

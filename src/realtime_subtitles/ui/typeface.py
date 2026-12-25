@@ -7,16 +7,27 @@ subtitle font names the user's family first, then the bundled face, then
 Windows' own CJK face, so a line mixing Chinese and English renders in full
 even when the user picks a font without Chinese -- and still renders, in
 Windows' face, if the bundled files are missing.
+
+After those come Windows' faces for every other script (issue #2, PRD F11):
+left to itself, Qt picked Adobe's for Korean and Hindi, which few PCs have.
+The bundled face lacks some Latin letters (Turkish, Czech, Polish) and
+Cyrillic and Greek ones; filled in one by one they would mix two faces inside
+a word, so font_for() gives such a text one face for all its letters.
 """
 
+import re
 import tomllib
+import unicodedata
+from functools import cache
 from importlib import resources
 
-from PySide6.QtGui import QFont, QFontDatabase, QTextLayout
+from PySide6.QtGui import QFont, QFontDatabase, QRawFont, QTextLayout
 
 from realtime_subtitles.ui import tokens
 
 _FONT_SUFFIX = ".otf"
+_CYRILLIC_OR_GREEK = re.compile("[\u0370-\u052f\u1c80-\u1c8f\u1f00-\u1fff\u2de0-\u2dff\ua640-\ua69f]")
+_MORE_LATIN = re.compile("[\u0100-\u024f\u1e00-\u1eff]")
 _loaded: list[str] | None = None
 
 
@@ -38,10 +49,37 @@ def load_bundled_fonts() -> list[str]:
 def subtitle_font(look, size: int, bold: bool = False) -> QFont:
     """The user's family, then the bundled face, then Windows' CJK face, at size points."""
     font = QFont()
-    font.setFamilies(list(dict.fromkeys([look.font_family, tokens.FONT_FAMILY, tokens.FONT_FALLBACK])))
+    font.setFamilies(list(dict.fromkeys([look.font_family, tokens.FONT_FAMILY, tokens.FONT_FALLBACK,
+                                        *tokens.FONT_SCRIPTS])))
     font.setPointSize(size)
     font.setWeight(QFont.Weight(tokens.WEIGHTS["weight_bold" if bold else "weight_regular"]))
     return font
+
+
+@cache
+def _bundled_has(letter: str) -> bool:
+    font = QFont()
+    font.setFamilies([tokens.FONT_FAMILY])
+    return QRawFont.fromFont(font).supportsCharacter(ord(letter))
+
+
+def font_for(text: str, font: QFont) -> QFont:
+    """font, or, where the bundled face lacks a letter of text, the same with Windows' face for letters first. A
+    font of the user's own choice stays first."""
+    families = font.families()
+    if families[0] not in (tokens.FONT_FAMILY, tokens.FONT_TRADITIONAL):
+        return font
+    if not _CYRILLIC_OR_GREEK.search(text) and all(map(_bundled_has, set(_MORE_LATIN.findall(text)))):
+        return font
+    one_face = QFont(font)
+    one_face.setFamilies([tokens.FONT_LETTERS, *(family for family in families if family != tokens.FONT_LETTERS)])
+    return one_face
+
+
+def right_to_left(text: str) -> bool:
+    """Whether most letters of text are written right to left: a name in Latin letters does not turn an Arabic line."""
+    kinds = [unicodedata.bidirectional(character) for character in text]
+    return sum(kind in ("R", "AL") for kind in kinds) > kinds.count("L")
 
 
 def _glyph_runs(text: str, font: QFont) -> list:

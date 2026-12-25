@@ -59,6 +59,14 @@ FONT_FALLBACK = "Microsoft YaHei UI"  # built into Windows, CJK-capable, used wh
 # windows_11_font_list, updated 2022-06-16, read 2026-12-18).
 FONT_TRADITIONAL = "Microsoft JhengHei UI"
 
+# Windows' own faces for the scripts the bundled face has no letters for (issue #2, PRD F11): Latin beyond the West,
+# Cyrillic, Greek, Arabic, Hebrew, Armenian, Georgian; Korean; the scripts of India; Thai, Lao, Khmer; Ethiopic;
+# Inuktitut; Tibetan; Burmese; Thaana. All in the main table of Microsoft's Windows 11 font list, none a Feature on
+# Demand (learn.microsoft.com/typography/fonts/windows_11_font_list, dated 2022-04-21, read 2026-12-26).
+FONT_LETTERS = "Segoe UI"
+FONT_SCRIPTS = (FONT_LETTERS, "Malgun Gothic", "Nirmala UI", "Leelawadee UI", "Ebrima", "Gadugi", "Microsoft Himalaya",
+                "Myanmar Text", "MV Boli")
+
 RADII = {"radius_panel": 8, "radius_small": 4}  # panels and windows; marks and controls (G4)
 
 # Shadow and outline (T2: two levels)

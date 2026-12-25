@@ -31,7 +31,7 @@ def settings_font(job: str) -> QFont:
     size, weight = JOBS[job]
     font = QFont()
     traditional = [tokens.FONT_TRADITIONAL] if wording.language() == wording.TRADITIONAL else []
-    font.setFamilies([*traditional, tokens.FONT_FAMILY, tokens.FONT_FALLBACK])
+    font.setFamilies([*traditional, tokens.FONT_FAMILY, tokens.FONT_FALLBACK, *tokens.FONT_SCRIPTS])
     font.setPointSize(tokens.TYPE_SIZES[size])
     font.setWeight(QFont.Weight(tokens.WEIGHTS[weight]))
     return font

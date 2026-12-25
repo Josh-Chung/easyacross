@@ -37,10 +37,13 @@ from realtime_subtitles.ui.subtitle_model import (
     FINAL_ROW, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, Mark,
     Row, SubtitleModel,
 )
-from realtime_subtitles.ui.typeface import subtitle_font
+from realtime_subtitles.ui.typeface import font_for, right_to_left, subtitle_font
 from realtime_subtitles.ui.window_controls import HAIRLINE, WindowControls
 
 PLACEMENT_SETTLE_MS = 500  # a move or resize is reported once the window has stood still this long
+
+
+RIGHT_TO_LEFT_MARK = "\u200f"  # never seen: it tells Qt which way a line runs, whatever its first word is
 
 
 def screens_now() -> list[placement.Screen]:
@@ -390,20 +393,24 @@ class SubtitleWindow(QWidget):
     def _paint_block(self, painter, text, font, color, area: QRectF, bottom: float, tag: str | None = None) -> float:
         """Wrapped lines ending at bottom, each starting on the one left edge after the marks' column, so a line
         still being spoken grows to the right and its words stay put; the tag in that column on the first line.
+        A text written right to left starts at the right edge instead (issue #2, PRD F11); the tag stays on the left.
         Returns the top."""
-        gutter = self._gutter()
+        gutter, font = self._gutter(), font_for(text, font)
         layout, lines = _wrap(text, font, area.width() - gutter)
         advance = self._advance(font)
         top = bottom - advance * len(lines)
         if painter is None:  # measuring only
             return top
+        leftward = right_to_left(text)
         for number, line in enumerate(lines):
             line_top = top + number * advance
             if number == 0 and tag:
                 self._paint_tag(painter, tag, area.left(), line_top, advance, self._tag_width(tag))
-            words = text[line.textStart():line.textStart() + line.textLength()]
+            words, left = text[line.textStart():line.textStart() + line.textLength()], area.left() + gutter
+            if leftward:
+                words, left = RIGHT_TO_LEFT_MARK + words.strip(), area.right() - QFontMetricsF(font).horizontalAdvance(RIGHT_TO_LEFT_MARK + words.strip())
             baseline = line_top + (advance - line.height()) / 2 + line.ascent()
-            self._paint_words(painter, QPointF(area.left() + gutter, baseline), font, words, color)
+            self._paint_words(painter, QPointF(left, baseline), font, words, color)
         return top
 
     def _gutter(self) -> float:
@@ -424,6 +431,8 @@ class SubtitleWindow(QWidget):
             return
         painter.setFont(font)
         painter.setPen(QColor(color))
+        leftward = words.startswith(RIGHT_TO_LEFT_MARK)  # drawText takes the way from the painter, not from the mark
+        painter.setLayoutDirection(Qt.LayoutDirection.RightToLeft if leftward else Qt.LayoutDirection.LeftToRight)
         painter.drawText(origin, words)
 
     def _outline_width(self, font) -> float:
