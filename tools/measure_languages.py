@@ -241,13 +241,14 @@ class RereadDelays(WordDelays):
 
     def __init__(self, engine, tap: ReadingTap, clock=time.perf_counter):
         super().__init__(engine, tap, clock)
+        self._last_reading = None  # a line may close on the reading before, with no new one
         self._latest_word = -1.0  # when the newest word already timed was spoken
 
     def choose(self, one_sentence: bool) -> None:
         self._engine.choose(one_sentence)
 
     def _time(self, events: list[RecognitionEvent], phrase_start: float) -> None:
-        reading = self._tap.take()
+        reading = self._last_reading = self._tap.take() or self._last_reading
         if reading is None or not any(event.text for event in events):
             return
         shown = self._clock() - self._began + WINDOW_SECONDS

@@ -164,6 +164,27 @@ def test_a_re_read_line_is_timed_from_its_last_word_and_says_what_closed_it(phra
     assert timed.lines == [(3.5, pytest.approx(98.0), closed_by)]  # "deux", 3.0 s into the stream
 
 
+def test_a_re_read_line_that_closes_with_no_new_reading_is_timed_from_the_last_one():
+    now, result = [100.0], SimpleNamespace(tokens=["\u2581un", "\u2581deux"], timestamps=[0.5, 1.0])
+    tap = ReadingTap(SimpleNamespace(decode_stream=lambda stream: setattr(stream, "result", result)))
+
+    class Engine:
+        pieces, _at, silence_around, _phrase = Pieces(1.0), 2.0, 0.0, np.zeros(1)
+
+        def accept(self, samples):
+            if samples.size == 5 * RATE:
+                tap.decode_stream(SimpleNamespace())
+                return [RecognitionEvent(PARTIAL, "un deux", PC_AUDIO, 2.5, 5.0, "")]
+            self._phrase = None
+            return [RecognitionEvent(FINAL, "un deux", PC_AUDIO, 2.5, 6.0, "")]
+
+    timed = RereadDelays(Engine(), tap, clock=lambda: now[0])
+    timed.accept(np.zeros(5 * RATE, np.float32))  # captured from 95.0 on
+    now[0] += 1.0
+    timed.accept(np.zeros(RATE, np.float32))
+    assert timed.lines == [(6.0, pytest.approx(98.0), AT_A_PAUSE)] and len(timed.delays) == 2
+
+
 def test_the_window_s_lines_and_translations_are_timed_as_they_reach_it():
     now, handled = [100.0], []
     engine = RereadDelays(SimpleNamespace(pieces=Pieces(1.0)), None)
