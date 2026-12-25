@@ -6,7 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from measure_languages import (AT_A_PAUSE, WHILE_SPOKEN, WINDOW_SECONDS, ReadingTap, RereadDelays, WindowTimer, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
+from measure_languages import (AT_A_PAUSE, WHILE_SPOKEN, WINDOW_SECONDS, FileRecording, ReadingTap, RereadDelays, WindowTimer, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
+from measure_pipeline import LoopedRecording
 from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, PENDING, TRANSLATED, Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, Pieces, RecognitionEvent
 
@@ -206,3 +207,11 @@ def test_the_window_s_lines_and_translations_are_timed_as_they_reach_it():
     report = timer.report()
     assert (report["lines_not_timed"], report["not_translated"]) == (1, 1)
     assert report["finals"][MICROPHONE]["within_own_limit"] == 1.0 and report["translations_within"] == 1.0
+
+
+def test_a_recording_played_from_a_file_gives_the_same_frames_and_keeps_no_sound_in_memory():
+    sound = np.arange(1000, dtype=np.float32)
+    from_file, in_memory = FileRecording(sound), LoopedRecording(sound)
+    for first, count in ((0, 480), (100, 7), (2990, 20), (3000 * 5 + 1, 480)):  # the third runs over the end, and loops
+        assert np.array_equal(from_file.frames(first, count), in_memory.frames(first, count))
+    assert not any(isinstance(kept, np.ndarray) for kept in vars(from_file).values())

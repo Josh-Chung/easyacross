@@ -47,6 +47,7 @@ import os
 import queue
 import struct
 import sys
+import tempfile
 import threading
 import time
 from dataclasses import dataclass
@@ -55,7 +56,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from measure_pipeline import LoopedRecording, RecordingStream, recording_device
+from measure_pipeline import PLAYED_RATE, RecordingStream, recording_device
 from process_load import ProcessLoad
 from spoken_times import TokenTap, word_times
 
@@ -352,6 +353,26 @@ def _tap_for(key: str):
     return ReadingTap if _reread(key) else TokenTap
 
 
+class FileRecording:
+    """measure_pipeline's LoopedRecording, read from a temporary file: the sound is not counted as the app's memory."""
+
+    def __init__(self, samples: np.ndarray):
+        self._file, self._size = tempfile.TemporaryFile(), samples.size
+        self._file.write(np.asarray(samples, np.float32).tobytes())
+
+    def frames(self, first: int, count: int) -> np.ndarray:
+        """Mono frames first to first + count, each sample held for as many frames as PLAYED_RATE needs."""
+        index = np.arange(first, first + count) // (PLAYED_RATE // RECOGNIZER_RATE)
+        start = int(index[0]) % self._size
+        wanted = int(index[-1] - index[0]) + 1
+        found = np.zeros(0, np.float32)
+        while found.size < wanted:
+            self._file.seek(start * 4)
+            found = np.concatenate([found, np.frombuffer(self._file.read((wanted - found.size) * 4), np.float32)])
+            start = 0
+        return found[index - index[0]]
+
+
 class WholeApp:
     """What the app has beside the session: the subtitle window, filled by the app's own pump, and the translator."""
 
@@ -396,7 +417,7 @@ class WholeApp:
 def load_command(args) -> dict:
     """Both sources at the live pace for args.minutes."""
     chosen = {source: spoken for source, spoken in ((PC_AUDIO, args.pc), (MICROPHONE, args.mic)) if spoken != "off"}
-    recordings = {source: LoopedRecording(_audio_for(spoken, args.minutes * 60, 0.5 * number, args.pause))
+    recordings = {source: FileRecording(_audio_for(spoken, args.minutes * 60, 0.5 * number, args.pause))
                   for number, (source, spoken) in enumerate(chosen.items())}
     taps, engines = {}, {}
 
