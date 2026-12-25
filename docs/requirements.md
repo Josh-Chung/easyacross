@@ -1,6 +1,7 @@
 # Requirements
 
-The product statement and the confirmed Settings Contract for version 1.
+The product statement and the confirmed Settings Contract: version 1, and
+what was added since.
 The rules behind each row live in the entry file (`CLAUDE.md`) and the
 companion files in `.workflow-references/`. The values the app loads are in
 [`config/defaults.toml`](../config/defaults.toml).
@@ -9,9 +10,10 @@ companion files in `.workflow-references/`. The values the app loads are in
 
 1. **Captures** PC audio (WASAPI loopback of the default output device) and
    one microphone, as two independent streams that only listen.
-2. **Recognizes** speech locally, free and streaming, in English and Chinese,
-   including both inside one sentence. A PC test on the user's own PC picks
-   the model.
+2. **Recognizes** speech locally, free and live: English and Chinese,
+   including both inside one sentence, and 14 more languages (issue #2,
+   [more-languages-prd.md](more-languages-prd.md)). Tests on the user's own PC
+   pick each language's model.
 3. **Translates** each final online: Microsoft Translator's free tier by
    default; paid AI translation (Claude, or an OpenAI-compatible service)
    only when the user switches it on, with the estimated cost shown first.
@@ -29,7 +31,7 @@ microphone on Input 1.
 
 | # | Setting | Default | Rule |
 |---|---------|---------|------|
-| 1 | Language pair | English and Chinese | TR2 |
+| 1 | Languages to translate into | Your language: follow Windows' display language, or one of 154. Second language, for a line already in yours: English, or Off when yours is English. Settings from before issue #2 keep Simplified Chinese, with English second. Changed on the subtitle window, in the lookup popup and in Settings, Languages (2026-12-20, [more-languages-prd.md](more-languages-prd.md) F2, F3) | TR2, issue #2 |
 | 2 | Translator | Microsoft Translator free tier (F0); paid translation off | TR4, B2 |
 | 3 | Paid provider and model, if wanted | Claude (preset Claude Haiku 5.5, `claude-haiku-5-5`), or GPT (`gpt-6-luna`), Grok (`grok-4.3`), DeepSeek (`deepseek-flash`), Custom (base URL, model, key) -- each preset verified on its provider's pages 2026-12-10, with sources and prices in `src/realtime_subtitles/translation/presets.py` | TR5, B4 |
 | 4 | How keys are provided | Typed into settings, stored in Windows Credential Manager; for Claude, an empty key uses the SDK's default credentials | TR9 |
@@ -55,6 +57,8 @@ microphone on Input 1.
 | 24 | Subtitle window shown | Yes; remembered: the app starts with the window shown or hidden as it was left (the tray's Show subtitle window, Ctrl+Alt+H, a click on the tray icon), and starting a session shows it (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)) | Issue #7 |
 | 25 | Speech models' folder | `models` in the data folder; another folder is chosen in Settings, Languages, or in the download window, and the models are copied and checked before it is used (added 2026-12-21, [more-languages-prd.md](more-languages-prd.md) F14) | Issue #2 |
 | 26 | Two languages at once | Automatic: on a PC with 8 GB of memory or less, "Lighter"; with more, "More accurate". It matters only in a heavy mix: a language Parakeet hears on one source, and on the other one anything but English and Chinese. "More accurate" runs both models together; "Lighter" gives both sources Nemotron, with more mistakes. A source that is off does not count. One button switches it during a session (confirmed by Josh 2026-12-25, [more-languages-prd.md](more-languages-prd.md) F16) | Issue #2, Step 3 |
+| 27 | Spoken language, each source | English and Chinese on English or Chinese Windows, Detect automatically otherwise; or one of 15 languages. Changed on the subtitle window and in Settings, Languages, also during a session; a model that is missing is downloaded only after a click ([more-languages-prd.md](more-languages-prd.md) F2, F5-F7) | Issue #2 |
+| 28 | Suggest a language while detecting | After three clear lines in a row in a language a re-read model hears; only a click switches. No setting ([more-languages-prd.md](more-languages-prd.md) F15, 2026-12-26) | Issue #2 |
 
 Keys never go in this table, in `config/defaults.toml` or in any other file;
 they go in Windows Credential Manager (TR9).

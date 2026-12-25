@@ -129,7 +129,7 @@ language a whole-sentence model covers.
 |---|---|---|---|
 | English and Chinese | Small X-ASR (int8, 480 ms chunks), Apache-2.0 | Streaming | 134 MB |
 | Japanese, Korean | SenseVoice-Small (int8) with Silero VAD, FunASR Model License 1.1 (Josh accepted it, 2026-12-25) and MIT | Re-reading | 240 MB |
-| French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | Parakeet TDT 0.6B v3 (int8), CC BY 4.0 | Re-reading | about 672 MB |
+| French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | Parakeet TDT 0.6B v3 (int8), CC BY 4.0 | Re-reading | 488 MB |
 | English alone, Arabic, Hindi, Turkish, Vietnamese, or Detect automatically | Nemotron 3.5 ASR (int8, 560 ms chunks), OpenMDW-1.1 | Streaming | 682 MB |
 
 - **Re-reading:** a whole-sentence model reads the phrase still being spoken
