@@ -129,11 +129,11 @@ language a whole-sentence model covers.
 |---|---|---|---|
 | English and Chinese | Small X-ASR (int8, 480 ms chunks), Apache-2.0 | Streaming | 134 MB |
 | Japanese, Korean | SenseVoice-Small (int8) with Silero VAD, FunASR Model License 1.1 (Josh accepted it, 2026-12-25) and MIT | Re-reading | 240 MB |
-| English, French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | Parakeet TDT 0.6B v3 (int8), CC BY 4.0 | Re-reading | about 672 MB |
-| Arabic, Hindi, Turkish, Vietnamese, or Detect automatically | Nemotron 3.5 ASR (int8, 560 ms chunks), OpenMDW-1.1 | Streaming | 682 MB |
+| French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | Parakeet TDT 0.6B v3 (int8), CC BY 4.0 | Re-reading | about 672 MB |
+| English alone, Arabic, Hindi, Turkish, Vietnamese, or Detect automatically | Nemotron 3.5 ASR (int8, 560 ms chunks), OpenMDW-1.1 | Streaming | 682 MB |
 
 - **Re-reading:** a whole-sentence model reads the phrase still being spoken
-  again about every 0.7 s (Parakeet: every 1 s), so its words show while
+  again every 0.67 s (Parakeet: about every 1.1 s), so its words show while
   people speak, and a word already shown may still change. A line closes
   when two readings agree on its sentence, at a pause, or at a quiet moment
   in a long phrase.
@@ -147,9 +147,14 @@ language a whole-sentence model covers.
   French song (83% at a fixed boost), and most of the song was lost.
 - **Arabic, Hindi, Turkish and Vietnamese** keep Nemotron while a
   whole-sentence model for them is looked for (Josh, 2026-12-25).
-- **English on its own** goes to Parakeet; English and Chinese together stay
-  on X-ASR, which beat SenseVoice on mixed speech in the PC test (10.0%
-  against 15.5% errors). Claude's default: change it at review.
+- **English on its own** goes to Nemotron (Josh, 2026-12-25): re-reading it
+  with Parakeet gains 2.4 points (10.5% against 12.9% errors), and RE4 asks
+  for 3. English and Chinese together stay on X-ASR, which beat SenseVoice on
+  mixed speech in the PC test (10.0% against 15.5% errors).
+- **How late words may show** (Josh, 2026-12-25): 90% within 1.5 s in
+  Japanese and Korean, and within 2.0 s in the languages Parakeet hears;
+  1.2 s, as before, wherever the model streams. Not in force before Step 3's
+  own target changes.
 - **Built 2026-12-25** (`recognition/rereading.py`): any sound louder than
   a floor keeps a phrase open, as voice does. On Josh's three songs, lyrics
   heard right rose from 55% to 60% (Japanese), 71% to 78% (Korean) and 70%
@@ -475,5 +480,5 @@ is not merged before RE4 has changed.
 5. **The window's menu holds 17 languages;** the rest are one click further,
    in Settings (F7).
 6. **The two file splits** in step 2 are part of this plan.
-7. **English on its own uses Parakeet** (F5, 2026-12-25); English and
-   Chinese together stay on X-ASR.
+7. **English on its own uses Nemotron** (F5, 2026-12-25; Parakeet at first);
+   English and Chinese together stay on X-ASR.

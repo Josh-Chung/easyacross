@@ -57,7 +57,7 @@ def test_the_two_models_for_more_languages_are_listed_with_what_each_needs():
     ("ar", "nemotron-3.5-asr-streaming-0.6b-560ms", "ar"),  # no whole-sentence model hears it yet
     ("ja", "sense-voice-small-2024-07-17", "ja"),  # re-read (Josh, 2026-12-25, PRD F5)
     ("ko", "sense-voice-small-2024-07-17", "ko"),
-    ("en", "parakeet-tdt-0.6b-v3-int8", "en"),  # English alone; with Chinese, X-ASR
+    ("en", "nemotron-3.5-asr-streaming-0.6b-560ms", "en"),  # English alone: re-reading gains under 3 points (RE4)
     ("fr", "parakeet-tdt-0.6b-v3-int8", "fr")])
 def test_the_spoken_language_picks_the_model_and_what_it_is_told(spoken, model, told):
     spec, language = models.for_spoken(spoken)

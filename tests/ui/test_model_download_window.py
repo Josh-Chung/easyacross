@@ -155,7 +155,7 @@ def test_the_model_of_other_languages_is_asked_for_by_name_and_says_what_it_is_f
 def test_a_re_read_model_says_which_languages_it_hears(make, tmp_path):
     window = make()
     window.ask(ModelNotReady(models.for_spoken("fr")[0], tmp_path, ["tokens.txt: missing"]))
-    assert ">This one recognizes English and European languages.<" in window.purpose.text()
+    assert ">This one recognizes European languages other than English.<" in window.purpose.text()
     window.ask(ModelNotReady(models.for_spoken("ko")[0], tmp_path, ["tokens.txt: missing"]))
     assert ">This one recognizes Japanese and Korean.<" in window.purpose.text()
 

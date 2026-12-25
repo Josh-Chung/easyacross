@@ -118,7 +118,7 @@ def test_the_real_models_each_say_the_languages_they_hear_and_count_their_voice_
     monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # not this user's own choice of folder
     page = LanguagesPage(copy.deepcopy(load_defaults()))
     labels = [settings_languages.heard(spec) for spec in models.recognizers()]
-    assert labels == ["English and Chinese", "Japanese and Korean", "English and European languages", "Other languages"]
+    assert labels == ["English and Chinese", "Japanese and Korean", "European languages other than English", "Other languages"]
     assert [state.text() for state in page.states] == [
         "Not downloaded (134 MB)", "Not downloaded (240 MB)", "Not downloaded (489 MB)", "Not downloaded (682 MB)"]
     page.deleteLater()

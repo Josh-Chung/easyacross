@@ -22,7 +22,7 @@ from realtime_subtitles.ui.settings_parts import HelpText, Page, measure, settin
 def heard(spec: models.ModelSpec) -> str:
     """The spoken languages the app gives the model (models.for_spoken), as people read them."""
     return {"x-asr-zh-en-480ms-int8": t("English and Chinese"), "sense-voice-small-2024-07-17": t("Japanese and Korean"),
-            "parakeet-tdt-0.6b-v3-int8": t("English and European languages"),
+            "parakeet-tdt-0.6b-v3-int8": t("European languages other than English"),
             "nemotron-3.5-asr-streaming-0.6b-560ms": t("Other languages")}[spec.key]
 
 

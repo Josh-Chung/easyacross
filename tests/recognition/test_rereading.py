@@ -126,6 +126,7 @@ def test_the_phrase_is_read_again_every_step_and_less_often_when_a_reading_is_sl
     run(engine, voiced(6.0, [(0.0, 6.0)]), finish=False)
     steps = np.diff([length for _, length in model.reads])
     assert all(READ_EVERY <= step < READ_EVERY + PIECE_SECONDS for step in steps)
+    assert max(steps) == pytest.approx(3 * PIECE_SECONDS)  # not a fourth piece: that showed words 0.2 s later
 
     engine, model = make([], cost=lambda seconds: 1.0)
     run(engine, voiced(8.0, [(0.0, 8.0)]), finish=False)

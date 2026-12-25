@@ -5,7 +5,7 @@
 "English and Chinese" = "英文和中文"
 "Other languages" = "其他語言"
 "Japanese and Korean" = "日文和韓文"
-"English and European languages" = "英文和歐洲語言"
+"European languages other than English" = "英文以外的歐洲語言"
 "Downloaded ({size})" = "已下載（{size}）"
 "Not downloaded ({size})" = "未下載（{size}）"
 "A model loads fastest from a drive inside the PC; from a slow USB drive it can take minutes." = "模型放在電腦內建硬碟上載入最快；放在較慢的 USB 硬碟上可能需要幾分鐘。"

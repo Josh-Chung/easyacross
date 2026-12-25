@@ -116,8 +116,8 @@ each file's pin is in `src/realtime_subtitles/recognition/models.toml`. The
 PC-test shortlist (RE3) and its public test slice were approved by Josh on
 2026-12-09. For issue #2, Josh chose re-reading on 2026-12-25
 (`docs/more-languages-prd.md` F5): SenseVoice-Small for Japanese and Korean,
-accepting its license then, and Parakeet TDT 0.6B v3 for English alone and
-eight European languages, both with Silero VAD.
+accepting its license then, and Parakeet TDT 0.6B v3 for eight European
+languages, both with Silero VAD.
 
 | Item | License | Source | Use |
 |---|---|---|---|

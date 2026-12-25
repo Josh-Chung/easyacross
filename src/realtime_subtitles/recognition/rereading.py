@@ -50,7 +50,7 @@ from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.recognition.engine import FINAL, PARTIAL, Pieces, RecognitionEvent
 
 PIECE_SECONDS = 0.224  # the sound taken at a time: seven of the voice detector's 32 ms windows
-READ_EVERY = 0.7  # new sound between two readings, at least, unless the model's spec gives its own
+READ_EVERY = 0.67  # new sound between two readings, at least, unless the model's spec gives its own: three pieces
 SLOWER = 1.3  # ... or this many times what the last reading took, when that is longer
 TAIL = 0.9  # a sentence closes only once the words after it are this many seconds old
 LONG = 9.0  # a phrase with no sentence end is cut past this many seconds, at its longest gap
