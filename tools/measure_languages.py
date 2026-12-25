@@ -29,6 +29,12 @@ there, though a later reading may still change it. --pause shortens the
 silence between the sentences: with little of it a re-read model works
 harder, as on a film or a talk.
 
+--whole-app opens the subtitle window too, and translates each line with the
+Settings Contract's provider and its kept key (it counts toward usage), as
+Step 3 asks of a delay target. Lines then reach the window through the app's
+own pump, where they are timed: a re-read line from its last word, a
+translation from its line. The sentences are FLEURS' own, never the user's.
+
 Run from the repository root, with the app closed and the PC plugged in:
     .venv/Scripts/python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
     .venv/Scripts/python tools/measure_languages.py accuracy ja ko fr
@@ -54,16 +60,23 @@ from process_load import ProcessLoad
 from spoken_times import TokenTap, word_times
 
 from realtime_subtitles.app import speech_models
+from realtime_subtitles.app.translate import chosen_provider, usage_file
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.infra.paths import data_root
+from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.pctest.scoring import Score, first_units_right, score, tokens
 from realtime_subtitles.pctest.speed import cpu_percent, peak_memory_bytes, run_stream
 from realtime_subtitles.pctest.test_set import SLICE_WAV, read_wav_16k, slice_dir
+from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Line
 from realtime_subtitles.pipeline.session import Session, StreamPlan
-from realtime_subtitles.pipeline.stream_worker import LISTENING, StreamNotice
+from realtime_subtitles.pipeline.stream_worker import LISTENING, StreamNotice, silence_in_front
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH, FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent, pieces_of
+from realtime_subtitles.recognition.rereading import PAUSE
 from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, WHOLE_SENTENCE, EngineMaker, SherpaTransducerEngine, load_transducer
+from realtime_subtitles.translation.choices import targets_now
+from realtime_subtitles.translation.quota import Usage
+from realtime_subtitles.translation.translator import TranslationNotice, Translator
 
 FOLDERS = {"ar": "ar_eg", "de": "de_de", "en": "en_us", "es": "es_419", "fr": "fr_fr", "hi": "hi_in", "it": "it_it",
            "ja": "ja_jp", "ko": "ko_kr", "nl": "nl_nl", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "uk": "uk_ua",
@@ -73,6 +86,10 @@ PAUSE_SECONDS = 2.5  # longer than the silence that closes a line
 LINE_CLOSING_SILENCE = 1.2  # Settings Contract row 19
 WINDOW_SECONDS = 0.04  # the window reads its queue this often: the worst case for the screen
 PARTIAL_TARGET = 1.2  # Step 3: 90% of words on screen within this
+STREAMED_LIMIT, AFTER_PAUSE = 2.5, 1.2  # Step 3: a line cut as the text comes; one a pause closed, beyond that pause
+TRANSLATION_TARGET = 1.5  # Step 3: 90% of translations within this of their line
+AT_A_PAUSE, WHILE_SPOKEN = "pause", "while_spoken"  # what closed a re-read line
+SAME_END = 0.01  # s: a line's end, on two clocks
 SAME_WORD = 0.1  # s: a re-reading may move a word's time this much
 END_MARKS = "。.？?！!।؟…"
 WAVE_PCM, WAVE_FLOAT = 1, 3
@@ -171,6 +188,7 @@ class WordDelays:
         self._began: float | None = None  # when the stream's first sample was captured
         self._counted = 0  # the open line's words already timed
         self.delays: list[float] = []
+        self.lines: list[tuple[float, float, str]] = []  # re-read: a line's end, when its last word was spoken, what closed it
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         if self._began is None:
@@ -238,6 +256,70 @@ class RereadDelays(WordDelays):
             if phrase_start + at > self._latest_word + SAME_WORD:
                 self._latest_word = phrase_start + at
                 self.delays.append(shown - self._latest_word)
+        times = [phrase_start + at for at in word_times(reading.tokens, reading.timestamps)]
+        closed_by = AT_A_PAUSE if getattr(self._engine, "_phrase", None) is None else WHILE_SPOKEN
+        for event in events:
+            if event.kind == FINAL and event.text:
+                last = max((at for at in times if at <= event.end), default=event.end)
+                self.lines.append((event.end, self._began + last, closed_by))
+
+
+class WindowTimer:
+    """Stands where the window's pump hands over each item, and passes it on: how long after its last word a re-read
+    line shows, and how long after its line a translation does."""
+
+    def __init__(self, model, engines: dict[str, WordDelays], clock=time.perf_counter):
+        self._model, self._clock = model, clock
+        self._engines = engines
+        self._shown: dict[int, float] = {}
+        self.finals: list[tuple[str, str, float]] = []  # source, what closed the line, its delay
+        self.translations: list[float] = []
+        self.unmatched = self.not_translated = 0
+        self.notices: list = []
+
+    def handle(self, item) -> None:
+        self._model.handle(item)
+        now = self._clock()
+        if isinstance(item, (StreamNotice, TranslationNotice)):
+            self.notices.append(item)
+        if not isinstance(item, Line):
+            return
+        if item.number not in self._shown:  # a line comes again when its translation arrives
+            self._shown[item.number] = now
+            self._line(item.final, now)
+        elif item.status == TRANSLATED:
+            self.translations.append(now - self._shown[item.number])
+        elif item.status == NOT_TRANSLATED:
+            self.not_translated += 1
+
+    def _line(self, final: RecognitionEvent, now: float) -> None:
+        engine = self._engines[final.source]
+        if not isinstance(engine, RereadDelays):
+            return  # a streamed line's words are timed by tools/measure_pipeline.py
+        end = final.end + silence_in_front(engine.pieces, final.source) / RECOGNIZER_RATE  # on the engine's clock
+        found = next((line for line in engine.lines if abs(line[0] - end) <= SAME_END), None)
+        if found is None:  # a sentence cut out of a longer line: only the line's own end is known
+            self.unmatched += 1
+            return
+        self.finals.append((final.source, found[2], now - found[1]))
+
+    def report(self) -> dict:
+        report = {"lines_not_timed": self.unmatched, "not_translated": self.not_translated,
+                  "translations": len(self.translations), "finals": {}}
+        if self.translations:
+            report["translations_within"] = round(share_within(self.translations, TRANSLATION_TARGET), 3)
+            report["translation_p90"] = round(float(np.percentile(self.translations, 90)), 2)
+        limits = {WHILE_SPOKEN: STREAMED_LIMIT, AT_A_PAUSE: PAUSE + AFTER_PAUSE}
+        for source in dict.fromkeys(source for source, _, _ in self.finals):
+            mine = [(kind, delay) for of, kind, delay in self.finals if of == source]
+            report["finals"][source] = {"within_own_limit": round(sum(delay <= limits[kind] for kind, delay in mine) / len(mine), 3)}
+            for kind, limit in limits.items():
+                if delays := [delay for of, delay in mine if of == kind]:
+                    report["finals"][source][kind] = {
+                        "lines": len(delays), "limit": limit, "within": round(share_within(delays, limit), 3),
+                        "median": round(float(np.median(delays)), 2), "p90": round(float(np.percentile(delays, 90)), 2),
+                        "worst": round(max(delays), 2)}
+        return report
 
 
 def share_within(delays: list[float], target: float) -> float:
@@ -269,6 +351,47 @@ def _tap_for(key: str):
     return ReadingTap if _reread(key) else TokenTap
 
 
+class WholeApp:
+    """What the app has beside the session: the subtitle window, filled by the app's own pump, and the translator."""
+
+    def __init__(self, ui: queue.Queue, engines: dict[str, WordDelays]):
+        from PySide6.QtWidgets import QApplication
+
+        from realtime_subtitles.ui import theme
+        from realtime_subtitles.ui.qt_bridge import UiPump
+        from realtime_subtitles.ui.subtitle_model import SubtitleModel
+        from realtime_subtitles.ui.subtitle_window import SubtitleWindow
+        from realtime_subtitles.ui.typeface import load_bundled_fonts
+
+        settings = load_defaults()  # never the user's own: a run is the same on every day
+        provider, problem = chosen_provider(settings["translator"]["provider"])
+        if provider is None:
+            raise SystemExit(problem)
+        self._app = QApplication([])
+        load_bundled_fonts()
+        shown = settings["window"]
+        model = SubtitleModel(pairs=shown["line_pairs"])
+        self._window = SubtitleWindow(model, theme.load_look(shown["theme"], shown), shown["show_source_mark"])
+        self.timer = WindowTimer(model, engines)
+        self._pump = UiPump(ui, self.timer, self._window)
+        self._translator = Translator(provider, targets_now(settings), usage=Usage(usage_file()), notify=ui.put)
+        self.translate = self._translator.translate
+
+    def run(self, seconds: float) -> None:
+        from PySide6.QtCore import QTimer
+
+        self._translator.start()
+        self._window.show()
+        self._pump.start()
+        QTimer.singleShot(round(seconds * 1000), self._app.quit)
+        self._app.exec()
+
+    def close(self) -> None:
+        self._pump.stop()
+        self._translator.stop()
+        self._window.close()
+
+
 def load_command(args) -> dict:
     """Both sources at the live pace for args.minutes."""
     chosen = {source: spoken for source, spoken in ((PC_AUDIO, args.pc), (MICROPHONE, args.mic)) if spoken != "off"}
@@ -292,15 +415,19 @@ def load_command(args) -> dict:
     plans = [StreamPlan(source, lambda source=source: RecordingStream(recording_device(source), recordings[source]),
                         lambda source=source: engines[source]) for source in chosen]
     ui: queue.Queue = queue.Queue()
-    session = Session(plans, ui, dict, echo_guard=None)
+    whole = WholeApp(ui, engines) if args.whole_app else None
+    session = Session(plans, ui, dict, translate=whole and whole.translate, echo_guard=None)
     load, started, cpu = ProcessLoad(), time.perf_counter(), time.process_time()
     load.start(time.perf_counter, started)
     session.start()
-    time.sleep(args.minutes * 60)
+    whole.run(args.minutes * 60) if whole else time.sleep(args.minutes * 60)
     wall, cpu = time.perf_counter() - started, time.process_time() - cpu
     session.stop()
     load.stop()
-    notices = [item for item in (ui.get() for _ in range(ui.qsize())) if isinstance(item, StreamNotice)]
+    if whole:
+        whole.close()
+    left = [ui.get() for _ in range(ui.qsize())] if not whole else whole.timer.notices
+    notices = [item for item in left if isinstance(item, StreamNotice)]
     report = {"minutes": args.minutes, "threads": args.threads, "cpu_percent": round(cpu_percent(cpu, wall, os.cpu_count()), 1),
               "peak_memory_mb": round(peak_memory_bytes() / 2**20), "streams": {}}
     for source, spoken in chosen.items():
@@ -313,6 +440,9 @@ def load_command(args) -> dict:
                            for at, took in engines[source].slow],
             "words": len(delays), "within_target": round(share_within(delays, PARTIAL_TARGET), 3) if delays else None,
             "delay_p90": round(float(np.percentile(delays, 90)), 2) if delays else None}
+    if whole:
+        report["whole_app"] = whole.timer.report() | {
+            "translation_notices": [item.kind for item in left if isinstance(item, TranslationNotice)]}
     return report
 
 
@@ -356,6 +486,7 @@ def main(argv=None) -> int:
     load.add_argument("--mic", default="en_zh", help="a language code, en_zh, detect or off")
     load.add_argument("--minutes", type=float, default=10)
     load.add_argument("--pause", type=float, default=PAUSE_SECONDS, help="seconds of silence between sentences")
+    load.add_argument("--whole-app", action="store_true", help="with the subtitle window and translation, lines timed too")
     accuracy = commands.add_parser("accuracy", help="error rates and first words, language by language")
     accuracy.add_argument("languages", nargs="+", choices=sorted(FOLDERS))
     accuracy.add_argument("--clips", type=int, default=40, help="sentences a language")

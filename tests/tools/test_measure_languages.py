@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from measure_languages import (WINDOW_SECONDS, ReadingTap, RereadDelays, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
-from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, Pieces, RecognitionEvent
+from measure_languages import (AT_A_PAUSE, WHILE_SPOKEN, WINDOW_SECONDS, ReadingTap, RereadDelays, WindowTimer, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
+from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, PENDING, TRANSLATED, Line
+from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, Pieces, RecognitionEvent
 
 RATE = 16000
 
@@ -144,3 +145,43 @@ def test_a_re_read_word_is_timed_once_from_its_place_in_the_phrase_to_the_first_
     now[0] += 0.8
     timed.accept(np.zeros(RATE, np.float32))  # "un" reworded is not new; "deux", spoken at 3.0, shows at 4.2
     assert timed.delays == pytest.approx([0.7 + WINDOW_SECONDS, 1.2 + WINDOW_SECONDS])
+
+
+@pytest.mark.parametrize("phrase, closed_by", [(None, AT_A_PAUSE), (np.zeros(1), WHILE_SPOKEN)])
+def test_a_re_read_line_is_timed_from_its_last_word_and_says_what_closed_it(phrase, closed_by):
+    result = SimpleNamespace(tokens=["\u2581un", "\u2581deux", "\u2581trois"], timestamps=[0.5, 1.0, 2.0])
+    tap = ReadingTap(SimpleNamespace(decode_stream=lambda stream: setattr(stream, "result", result)))
+
+    class Engine:
+        pieces, _at, silence_around, _phrase = Pieces(1.0), 2.0, 0.0, phrase
+
+        def accept(self, samples):
+            tap.decode_stream(SimpleNamespace())
+            return [RecognitionEvent(FINAL, "Un deux.", PC_AUDIO, 2.5, 3.5, "")]  # "trois" is the next line's
+
+    timed = RereadDelays(Engine(), tap, clock=lambda: 100.0)
+    timed.accept(np.zeros(5 * RATE, np.float32))  # captured from 95.0 on
+    assert timed.lines == [(3.5, pytest.approx(98.0), closed_by)]  # "deux", 3.0 s into the stream
+
+
+def test_the_window_s_lines_and_translations_are_timed_as_they_reach_it():
+    now, handled = [100.0], []
+    engine = RereadDelays(SimpleNamespace(pieces=Pieces(1.0)), None)
+    engine.lines = [(4.0, 98.5, WHILE_SPOKEN)]
+    timer = WindowTimer(SimpleNamespace(handle=handled.append), {MICROPHONE: engine}, clock=lambda: now[0])
+
+    def line(number, end, status):
+        return Line(number, RecognitionEvent(FINAL, "words", MICROPHONE, 0.0, end, ""), "", status)
+
+    items = [line(1, 3.5, PENDING), line(2, 9.0, PENDING)]  # the microphone's clock runs half a piece behind the engine's
+    for item in items:
+        timer.handle(item)
+    now[0] += 0.7
+    items += [line(1, 3.5, TRANSLATED), line(2, 9.0, NOT_TRANSLATED)]
+    for item in items[2:]:
+        timer.handle(item)
+    assert handled == items  # the window got every one
+    assert timer.finals == [(MICROPHONE, WHILE_SPOKEN, 1.5)] and timer.translations == [pytest.approx(0.7)]
+    report = timer.report()
+    assert (report["lines_not_timed"], report["not_translated"]) == (1, 1)
+    assert report["finals"][MICROPHONE]["within_own_limit"] == 1.0 and report["translations_within"] == 1.0
