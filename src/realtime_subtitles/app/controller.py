@@ -41,6 +41,7 @@ from typing import Callable
 from PySide6.QtCore import QObject, Signal
 
 from realtime_subtitles.app.model_download import ModelNotReady
+from realtime_subtitles.app.two_models import Heard, hearing
 from realtime_subtitles.app.translate import provider_for as settings_provider
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
@@ -73,13 +74,13 @@ class Controller(QObject):
 
     def __init__(self, settings: dict, new_session: Callable, save: Callable, window, tray, hotkeys,
                  open_folder: Callable[[Path], None], default_folder: Path,
-                 missing_model: Callable = lambda spoken: None, provider_for: Callable = settings_provider):
+                 missing_model: Callable = lambda spoken, lighter: None, provider_for: Callable = settings_provider):
         super().__init__()
         self.settings = settings
         self.window, self.tray, self.hotkeys = window, tray, hotkeys
         self._new_session, self._save_setting, self._open_folder = new_session, save, open_folder
         self._default_folder = default_folder
-        self.missing_model = missing_model  # (what a source speaks) -> a ModelNotReady, or None: at once
+        self.missing_model = missing_model  # (what a source speaks, the lighter way) -> a ModelNotReady, or None: at once
         self._waiting: list[tuple[str, str, object]] = []  # changes that wait for a speech model's download
         self._provider_for = provider_for  # (translator settings) -> (Provider or None, problem)
         self._paused = False  # free translation paused: the switch is on offer
@@ -215,6 +216,8 @@ class Controller(QObject):
             self.set_hotkey(key, value)
         elif section == "languages":
             self.set_language(key, value)
+        elif (section, key) == ("speech_models", "two_at_once"):
+            self.set_two_at_once(value)
         else:
             self._remember(section, key, value)
             if section == "window":
@@ -248,7 +251,8 @@ class Controller(QObject):
     # --- switches -----------------------------------------------------------------------
 
     def set_source(self, source: str, on: bool) -> None:
-        if self._must_wait(("sources", source, on), spoken_now(self.settings, source) if on and self.running else None):
+        change = ("sources", source, on)
+        if self._must_wait(change, self._heard_after(change, source) if on and self.running else []):
             self.setting_changed.emit("sources", source, self.settings["sources"][source])  # the switch goes back
             self._show_state()
             return
@@ -265,10 +269,8 @@ class Controller(QObject):
 
     def set_language(self, key: str, value: str) -> None:
         """A choice of the [languages] settings; key is a source, or where lines go: translate_into or second."""
-        spoken = None
-        if key in self.settings["sources"]:
-            spoken = spoken_now({"languages": {**self.settings["languages"], key: value}}, key)
-        if self._must_wait(("languages", key, value), spoken):
+        change = ("languages", key, value)
+        if self._must_wait(change, self._heard_after(change, key) if key in self.settings["sources"] else []):
             return
         self._remember("languages", key, value)
         if self.running:
@@ -278,11 +280,35 @@ class Controller(QObject):
         if self._live is not None:
             self._live.set_language(key, value)
 
-    def _must_wait(self, change: tuple[str, str, object], spoken: str | None) -> bool:
-        """Whether a change waits for the speech model of what its source will speak (None: it needs none). It
-        takes the place of an earlier one that waits for the same setting."""
+    def set_two_at_once(self, choice: str) -> None:
+        """Two languages at once (PRD F16): in a running session at once."""
+        change = ("speech_models", "two_at_once", choice)
+        if self._must_wait(change, self._heard_after(change)):
+            return
+        self._remember(*change)
+        if self.running:
+            self._tasks.submit(self._two_at_once_task, choice)
+
+    def _two_at_once_task(self, choice: str) -> None:
+        if self._live is not None:
+            self._live.set_two_at_once(choice)
+
+    def _heard_after(self, change: tuple[str, str, object], source: str = "") -> list[Heard]:
+        """What a change needs a speech model for: how its source will be heard, on or not, and both sources in
+        a heavy mix that is heard the lighter way. With no source, every one that is on."""
+        section, key, value = change
+        after = {**self.settings, section: {**self.settings[section], key: value}}
+        heard = hearing(after)
+        if not source:
+            return list(heard.values())
+        own = heard.get(source) or Heard(spoken_now(after, source), False)
+        return [own] + [other for name, other in heard.items() if name != source and other.lighter]
+
+    def _must_wait(self, change: tuple[str, str, object], heard: list[Heard]) -> bool:
+        """Whether a change waits for the speech model of something it needs heard. It takes the place of an
+        earlier one that waits for the same setting."""
         self._waiting = [waiting for waiting in self._waiting if waiting[:2] != change[:2]]
-        needed = self.missing_model(spoken) if spoken is not None else None
+        needed = next((lacking for one in heard if (lacking := self.missing_model(*one))), None)
         if needed is None:
             return False
         self._waiting.append(change)
@@ -291,8 +317,8 @@ class Controller(QObject):
 
     def ask_for_models(self) -> None:
         """At launch, and after each download: the next speech model a source that is on needs and lacks."""
-        for source, on in self.settings["sources"].items():
-            if on and (needed := self.missing_model(spoken_now(self.settings, source))):
+        for heard in hearing(self.settings).values():
+            if needed := self.missing_model(*heard):
                 self.model_needed.emit(needed)
                 return
 

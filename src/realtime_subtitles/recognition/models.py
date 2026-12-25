@@ -4,6 +4,7 @@ import tomllib
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
+from typing import Iterable
 
 from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.paths import data_root
@@ -121,20 +122,28 @@ def spoken_languages() -> tuple[str, ...]:
     return load_model_spec(_model_list()["many_languages"]).languages
 
 
-def for_spoken(spoken: str) -> tuple[ModelSpec, str]:
+def for_spoken(spoken: str, lighter: bool = False) -> tuple[ModelSpec, str]:
     """The model for what a source speaks -- EN_ZH, DETECT or one language's code -- and the language it is told.
 
     The default model hears English and Chinese without being told; a language a whole-sentence model hears goes
-    to it, re-read; the model of many languages hears the rest, and detects one (issue #2, PRD F5)."""
+    to it, re-read; the model of many languages hears the rest, and detects one (issue #2, PRD F5). lighter: that
+    one hears the re-read languages too (PRD F16)."""
     if spoken == EN_ZH:
         return load_model_spec(), ""
     for key, languages in _model_list().get("reading", {}).items():
-        if spoken in languages:
+        if spoken in languages and not lighter:
             return load_model_spec(key), spoken
     many = load_model_spec(_model_list()["many_languages"])
     if spoken != DETECT and spoken not in many.languages:
         raise ValueError(f"{spoken}: not a spoken language the app offers")
     return many, spoken
+
+
+def heavy_mix(spoken: Iterable[str]) -> bool:
+    """Whether the best models for these spoken languages are too large together for the memory target."""
+    data = _model_list()
+    keys = {for_spoken(one)[0].key for one in spoken}
+    return len(keys) > 1 and data["default"] not in keys and any(key in keys for key in data["heavy"])
 
 
 def default_root() -> Path:

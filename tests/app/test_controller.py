@@ -56,6 +56,9 @@ class FakeLive:
     def set_language(self, key, value):
         self._log("set_language", key, value)
 
+    def set_two_at_once(self, choice):
+        self._log("set_two_at_once", choice)
+
     def set_provider(self, provider):
         self._log("set_provider", provider.name)
         return True

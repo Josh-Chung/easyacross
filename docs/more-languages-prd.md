@@ -440,6 +440,29 @@ said so since 2026-12-25.
   direction.
 - Stub engines that load slowly, for changes during a session.
 
+**F16. Two languages at once** (confirmed by Josh 2026-12-25;
+`app/two_models.py`; the switching is built, its buttons come with step 7)
+
+- A heavy mix is a language Parakeet hears beside a model other than the one
+  for English and Chinese. With both models it took up to 1,917 MB, and some
+  lines came late ([pc-test-report.md](pc-test-report.md)). Every other mix
+  passes the usual targets and is left alone.
+- **The choice** (Settings Contract row 26): Automatic, More accurate, or
+  Lighter. Lighter gives both sources Nemotron: 13.3% errors in French
+  against 9.0%, 16.3% in Japanese against 11.1%. It passes the usual targets, at 1,080 MB.
+- **One button on the subtitle window,** shown only while a heavy mix runs,
+  switches both ways; Settings and the tray menu have the choice too, since a
+  locked window takes no clicks. The falling-behind notice offers it. The app
+  never switches during a session by itself: only a click, or a change of
+  language or source that begins or ends a heavy mix, does.
+- Switching closes the open line, then waits for the model. One that is not
+  on the PC is downloaded first, as in F6.
+- **A source that is off does not count.** Switching one off changes nothing
+  for the other until a language changes or the next session: a microphone
+  muted for a moment must not reload a model.
+- "More accurate" has limits of its own in a heavy mix
+  ([requirements.md](requirements.md), "Performance targets").
+
 ### Build order
 
 1. The PC test above. **Stop: Josh decides on the models.** Done 2026-12-20.
@@ -460,6 +483,7 @@ said so since 2026-12-25.
    the RE4 speed bar with both sources for 10 minutes, the partial and load
    targets, FLEURS and the songs again; then **Josh plays videos and songs**.
 6b. The suggestion while detecting (F15): its details, for Josh to confirm.
+6c. (Built 2026-12-25.) Two languages at once (F16), without its buttons.
 7. Pictures for Josh, then the button, the popup's list, the Settings page,
    fonts and right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.

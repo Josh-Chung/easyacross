@@ -21,8 +21,8 @@ class Disk:
     def __init__(self, folder):
         self.folder, self.gone = folder, set()
 
-    def __call__(self, spoken):
-        spec, _ = models.for_spoken(spoken)
+    def __call__(self, spoken, lighter=False):
+        spec, _ = models.for_spoken(spoken, lighter)
         return ModelNotReady(spec, self.folder, ["tokens.txt: missing"]) if spec.key in self.gone else None
 
 
@@ -150,7 +150,7 @@ def session(monkeypatch):
         monkeypatch.setattr(live, name, stand_in)
     settings = copy.deepcopy(load_defaults())
     settings["languages"].update(translate_into="en", second="off", pc_audio="ja", microphone=EN_ZH)
-    return live.LiveSession(settings, lambda source, spoken: (source, spoken), queue.Queue(), provider=EchoProvider())
+    return live.LiveSession(settings, lambda source, spoken, lighter=False: (source, spoken), queue.Queue(), provider=EchoProvider())
 
 
 def test_a_session_gives_each_source_an_engine_for_what_it_speaks(session):

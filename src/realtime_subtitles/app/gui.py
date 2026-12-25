@@ -20,13 +20,13 @@ from pathlib import Path
 
 from realtime_subtitles.app.live import LiveSession
 from realtime_subtitles.app.speech_models import SpeechModels
+from realtime_subtitles.app.two_models import hearing
 from realtime_subtitles.app.translate import provider_for, usage_file
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.output.audio_file import AUDIO, AudioFile
 from realtime_subtitles.output.lookups_file import LookupsFile
 from realtime_subtitles.output.save_folder import resolve, session_name
 from realtime_subtitles.output.transcript import TranscriptFiles
-from realtime_subtitles.translation.choices import spoken_now
 from realtime_subtitles.translation.quota import Usage
 
 
@@ -55,8 +55,8 @@ def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, u
     """
 
     def new_session(settings: dict, tell) -> LiveSession:
-        for source, on in settings["sources"].items():
-            if on and (unusable := speech.missing(spoken_now(settings, source))):
+        for heard in hearing(settings).values():
+            if unusable := speech.missing(*heard):
                 raise unusable
         recognition = settings["recognition"]
         speech.use(recognition["threads"], recognition["line_closing_silence"])
@@ -64,7 +64,7 @@ def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, u
         if provider is None:
             tell(f"{problem} Original subtitles continue without translation.")
         return LiveSession(settings, speech.engine, ui, open_sinks=partial(open_sinks, settings, ui.put, default_folder),
-                           provider=provider, usage=usage)
+                           provider=provider, usage=usage, release=speech.release)
 
     return new_session
 

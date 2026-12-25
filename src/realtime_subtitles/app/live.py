@@ -30,6 +30,7 @@ from realtime_subtitles.audio.devices import INPUT, LOOPBACK
 from realtime_subtitles.audio.host import AudioHost
 from realtime_subtitles.infra.log import log_event, start_log_file
 from realtime_subtitles.app.translate import chosen_provider, usage_file
+from realtime_subtitles.app.two_models import hearing, wants_lighter
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
@@ -40,7 +41,7 @@ from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import EN_ZH, MICROPHONE, PC_AUDIO, SHORT_LABELS, Engine
 from realtime_subtitles.recognition.sherpa_engine import create_engines
-from realtime_subtitles.translation.choices import spoken_now, targets_now
+from realtime_subtitles.translation.choices import targets_now
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import RESUMED, TranslationNotice, Translator
 
@@ -57,12 +58,12 @@ class LiveReport:
     not_translated: int = 0
 
 
-MakeEngine = Callable[[str, str], Engine | Future]  # (source, what it speaks) -> its engine, there now or later
+MakeEngine = Callable[[str, str, bool], Engine | Future]  # (source, what it speaks, the lighter way) -> its engine, now or later
 
 
 def plan_for(source: str, settings: dict, host, make_engine: MakeEngine) -> StreamPlan:
-    """How to open one source, and a way to make its engine (CA1, CA2)."""
-    make = partial(make_engine, source, spoken_now(settings, source))
+    """How to open one source the settings switch on, and a way to make its engine (CA1, CA2)."""
+    make = partial(make_engine, source, *hearing(settings)[source])
     if source == PC_AUDIO:
         return StreamPlan(PC_AUDIO, host.opener(LOOPBACK), make)
     microphone = settings["microphone"]
@@ -125,10 +126,14 @@ class LiveSession:
     """
 
     def __init__(self, settings: dict, make_engine: MakeEngine, ui: queue.Queue, open_sinks: Callable = dict,
-                 provider=None, usage: Usage | None = None):
-        """settings: this session's own copy, which set_language changes."""
+                 provider=None, usage: Usage | None = None, release: Callable[[str], None] = lambda source: None):
+        """settings: this session's own copy, which the changes below are made in. release(source): that source,
+        which is off, needs no model."""
         self._settings, self._make_engine, self._ui = settings, make_engine, ui
         self.device_changes = 0  # changes Windows reported during the session (plugging, a new default)
+        self._release = release
+        self._hears = hearing(settings)  # how each source's engine was made; one switched off keeps its own
+        self._release_idle()
         self._host = AudioHost()
         self._monitor = DeviceMonitor(self._on_change)
         self._translator = None
@@ -173,9 +178,13 @@ class LiveSession:
             log_event("session_stopped")
 
     def start_source(self, source: str) -> None:
+        self._settings["sources"][source] = True
+        self._fit(joining=source)  # the other source first: it may make room
         self._session.start_source(plan_for(source, self._settings, self._host, self._make_engine))
 
     def stop_source(self, source: str) -> None:
+        """The other source keeps its engine: a microphone muted for a moment must not make it wait for a model."""
+        self._settings["sources"][source] = False
         self._session.stop_source(source)
 
     def saving_off(self, name: str) -> None:
@@ -193,11 +202,30 @@ class LiveSession:
             if self._translator is not None:
                 self._translator.set_targets(targets_now(self._settings))
             return
-        before = spoken_now(self._settings, key)
         languages[key] = value
-        spoken = spoken_now(self._settings, key)
-        if spoken != before and key in self._session.sources:
-            self._session.change_engine(key, self._make_engine(key, spoken))
+        if key in self._session.sources:
+            self._fit()
+
+    def set_two_at_once(self, choice: str) -> None:
+        """Two languages at once (PRD F16): both sources change their engines now, if theirs is a heavy mix."""
+        self._settings["speech_models"]["two_at_once"] = choice
+        self._fit()
+
+    def _fit(self, joining: str = "") -> None:
+        """Another engine for each source that is now to be heard another way; joining makes its own."""
+        self._release_idle()
+        for source, heard in hearing(self._settings).items():
+            changed = heard != self._hears.get(source)
+            self._hears[source] = heard
+            if changed and source != joining and source in self._session.sources:
+                self._session.change_engine(source, self._make_engine(source, *heard))
+
+    def _release_idle(self) -> None:
+        """The lighter way keeps no model for a source that is off."""
+        if wants_lighter(self._settings):
+            for source, on in self._settings["sources"].items():
+                if not on:
+                    self._release(source)
 
     def set_provider(self, provider) -> bool:
         """The user's switch (B2): from the next line of this session on; False if this session translates nothing."""
@@ -218,7 +246,7 @@ def run_live(seconds: float, settings: dict, engines: dict, show_text: bool = Tr
     report = LiveReport(translating=provider is not None)
     before = run_on_com_thread(audio_state)
     ui: queue.Queue = queue.Queue()
-    live = LiveSession(settings, lambda source, spoken: engines[source], ui, provider=provider, usage=usage)
+    live = LiveSession(settings, lambda source, spoken, lighter: engines[source], ui, provider=provider, usage=usage)
 
     def take(item) -> None:
         show_item(item, report, show_text, out)

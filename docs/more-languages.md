@@ -138,7 +138,9 @@ memory) or faster.
    that way. It made 103 errors where the big one made 108. A new model is
    Josh's decision after the full PC test (RE4).
 5. **The app chooses no model by itself.** Going from an English video to a
-   Japanese one means choosing the spoken language.
+   Japanese one means choosing the spoken language. One exception (Josh,
+   2026-12-25): two languages that need two large models share a lighter one
+   on a PC with 8 GB of memory or less, unless the user chooses otherwise.
 6. **A model stays loaded while a source's last choice needs it,** also when
    you stop and start; one that neither source needs is unloaded, so changing
    back to its language loads it again (Josh, 2026-12-25; until then every

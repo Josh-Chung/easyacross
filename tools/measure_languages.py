@@ -33,7 +33,8 @@ harder, as on a film or a talk.
 Settings Contract's provider and its kept key (it counts toward usage), as
 Step 3 asks of a delay target. Lines then reach the window through the app's
 own pump, where they are timed: a re-read line from its last word, a
-translation from its line. The sentences are FLEURS' own, never the user's.
+translation from its line. --lighter measures a heavy mix the lighter way
+(PRD F16). The sentences are FLEURS' own, never the user's.
 
 Run from the repository root, with the app closed and the PC plugged in:
     .venv/Scripts/python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
@@ -431,7 +432,7 @@ def load_command(args) -> dict:
     speech.use(args.threads, LINE_CLOSING_SILENCE)
     began = time.perf_counter()
     for source, spoken in chosen.items():
-        engine, key = speech.engine(source, spoken).result(), models.for_spoken(spoken)[0].key
+        engine, key = speech.engine(source, spoken, args.lighter).result(), models.for_spoken(spoken, args.lighter)[0].key
         engines[source] = (RereadDelays if _reread(key) else WordDelays)(engine, taps[key])
     print(f"loaded in {time.perf_counter() - began:.0f} s", file=sys.stderr, flush=True)
     plans = [StreamPlan(source, lambda source=source: RecordingStream(recording_device(source), recordings[source]),
@@ -508,6 +509,7 @@ def main(argv=None) -> int:
     load.add_argument("--mic", default="en_zh", help="a language code, en_zh, detect or off")
     load.add_argument("--minutes", type=float, default=10)
     load.add_argument("--pause", type=float, default=PAUSE_SECONDS, help="seconds of silence between sentences")
+    load.add_argument("--lighter", action="store_true", help="both languages by the one model of many (app/two_models.py)")
     load.add_argument("--whole-app", action="store_true", help="with the subtitle window and translation, lines timed too")
     accuracy = commands.add_parser("accuracy", help="error rates and first words, language by language")
     accuracy.add_argument("languages", nargs="+", choices=sorted(FOLDERS))

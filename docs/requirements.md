@@ -54,6 +54,7 @@ microphone on Input 1.
 | 23 | Save lookups | Off; when on, each translated lookup is added to `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text and its translation, a part hidden from the translator saved as `[hidden]`; the file is only ever added to; switched in the tray menu and in Settings, Saving (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)) | Issue #7 |
 | 24 | Subtitle window shown | Yes; remembered: the app starts with the window shown or hidden as it was left (the tray's Show subtitle window, Ctrl+Alt+H, a click on the tray icon), and starting a session shows it (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)) | Issue #7 |
 | 25 | Speech models' folder | `models` in the data folder; another folder is chosen in Settings, Languages, or in the download window, and the models are copied and checked before it is used (added 2026-12-21, [more-languages-prd.md](more-languages-prd.md) F14) | Issue #2 |
+| 26 | Two languages at once | Automatic: on a PC with 8 GB of memory or less, "Lighter"; with more, "More accurate". It matters only in a heavy mix: a language Parakeet hears on one source, and on the other one anything but English and Chinese. "More accurate" runs both models together; "Lighter" gives both sources Nemotron, with more mistakes. A source that is off does not count. One button switches it during a session (confirmed by Josh 2026-12-25, [more-languages-prd.md](more-languages-prd.md) F16) | Issue #2, Step 3 |
 
 Keys never go in this table, in `config/defaults.toml` or in any other file;
 they go in Windows Credential Manager (TR9).
@@ -63,7 +64,7 @@ they go in Windows Credential Manager (TR9).
 Only Josh changes a number here (the entry file, "Who Decides What"). What
 each one measures, and how, is in `.workflow-references/phase-2-execution.md`
 Step 3 and `.workflow-references/audio-and-recognition.md` RE2 and RE4. The
-numbers were the instruction files' own until 2026-12-25; the two marked *new*
+numbers were the instruction files' own until 2026-12-25; those marked *new*
 Josh agreed that day (issue #2, [more-languages-prd.md](more-languages-prd.md)
 F5).
 
@@ -73,9 +74,12 @@ F5).
 | Partial text, Japanese and Korean (SenseVoice-Small) | *new:* 90% of words within 1.5 s |
 | Partial text, French and the other languages Parakeet hears | *new:* 90% of words within 2.0 s |
 | Final line | 90% of lines within their limit: 2.5 s, or the line-closing silence + 1.2 s |
+| Partial text in a heavy mix, "More accurate" (row 26) | *new:* 90% of words within 2.5 s in a language Parakeet hears, 1.6 s in Japanese and Korean |
+| Final line in a heavy mix, "More accurate" | *new:* 70% of lines within their limit |
 | Translation line | 90% of lines within 1.5 s |
 | Endurance | 60 minutes |
 | Load, on the design-target PC, an Intel i7-8550U laptop | average CPU at most 50%, peak memory at most 1.5 GB (1,536 MB) |
+| Memory in a heavy mix, "More accurate" | *new:* peak memory at most 2.0 GB (2,048 MB) |
 | Speed bar | real-time factor at most 0.5 per stream |
 | Streaming chunk | 480-960 ms |
 | Tie the default model wins | within 1 point |

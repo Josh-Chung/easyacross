@@ -23,6 +23,10 @@ microphone = "automatic"
 # %LOCALAPPDATA%\RealtimeSubtitles, or the folder RTS_DATA_DIR names. Only the models: a slow or full drive is the
 # reason to choose another. The app copies the models it has there before it uses the new folder
 folder = ""
+# Two languages at once (row 26, F16), when one is a language Parakeet hears and the other is not English and
+# Chinese: accurate (each language's best model, up to 2 GB), lighter (one model for both, with more mistakes), or
+# automatic: lighter on a PC with 8 GB of memory or less, accurate on any other
+two_at_once = "automatic"
 
 [translator]
 # Microsoft Translator, free tier F0 (TR4). Paid translation stays off until

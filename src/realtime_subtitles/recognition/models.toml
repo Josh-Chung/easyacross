@@ -13,6 +13,9 @@ many_languages = "nemotron-3.5-asr-streaming-0.6b-560ms"
 # helper models a candidate names: punctuation and voice activity detection.
 shortlist = ["x-asr-zh-en-480ms-int8", "x-asr-zh-en-480ms", "zipformer-bilingual-zh-en-2023-02-20", "sense-voice-small-2024-07-17"]
 
+# These do not fit the memory target beside a model other than the default (app/two_models.py).
+heavy = ["parakeet-tdt-0.6b-v3-int8"]
+
 # The spoken languages a whole-sentence model hears instead, re-read (recognition/rereading.py; Josh,
 # 2026-12-25, docs/more-languages-prd.md F5, docs/pc-test-report.md "Re-reading trial"). English alone is
 # not one: re-reading gains 2.4 points there, and RE4 asks for 3 (Josh, 2026-12-25).

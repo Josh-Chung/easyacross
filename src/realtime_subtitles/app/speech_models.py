@@ -39,7 +39,7 @@ def _problems(spec: models.ModelSpec, check: Callable) -> list[str]:
 
 
 class SpeechModels:
-    """use(), engine() and missing() return at once. use() and engine() are called from the session thread only."""
+    """use(), engine() and missing() return at once. use(), engine() and release() are called from the session thread only."""
 
     def __init__(self, on_unusable: Callable[[ModelNotReady], None] = lambda found: None):
         self._on_unusable = on_unusable  # from a loading thread: the full check found a file wrong
@@ -58,9 +58,10 @@ class SpeechModels:
             self._makers.clear()
             self._settings = (threads, line_closing_silence)
 
-    def engine(self, source: str, spoken: str) -> Future:
-        """A fresh engine for what a source speaks, once its model is loaded; loading starts now if it must."""
-        spec, language = models.for_spoken(spoken)
+    def engine(self, source: str, spoken: str, lighter: bool = False) -> Future:
+        """A fresh engine for what a source speaks, once its model is loaded; loading starts now if it must.
+        lighter: the model of many languages hears it (app/two_models.py)."""
+        spec, language = models.for_spoken(spoken, lighter)
         self._needs[source] = spec.key
         self._let_go()
         maker = self._makers.get(spec.key)
@@ -77,6 +78,11 @@ class SpeechModels:
 
         maker.add_done_callback(hand_over)
         return engine
+
+    def release(self, source: str) -> None:
+        """A source that is off needs no model any more, until it asks for an engine again."""
+        self._needs.pop(source, None)
+        self._let_go()
 
     def _let_go(self) -> None:
         """Every model neither source needs."""
@@ -111,10 +117,10 @@ class SpeechModels:
                 return
         maker.set_result(loaded)
 
-    def missing(self, spoken: str) -> ModelNotReady | None:
+    def missing(self, spoken: str, lighter: bool = False) -> ModelNotReady | None:
         """The model for what a source speaks, if its files are not all on this PC. From any thread; a model
         already loaded or loading is never looked for, since its drive may be asleep."""
-        spec, _ = models.for_spoken(spoken)
+        spec, _ = models.for_spoken(spoken, lighter)
         maker = self._makers.get(spec.key)
         if maker is not None and not (maker.done() and maker.exception() is not None):
             return None

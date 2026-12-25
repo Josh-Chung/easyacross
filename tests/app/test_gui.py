@@ -72,16 +72,19 @@ class Speech:
     """Stands in for the app's speech models: every model is on this PC; what a session asked for is noted."""
 
     def __init__(self, gone=()):
-        self.gone, self.used = gone, []
+        self.gone, self.used, self.released = gone, [], []
 
-    def missing(self, spoken):
+    def missing(self, spoken, lighter=False):
         return ModelNotReady(models.for_spoken(spoken)[0], Path("models"), ["tokens.txt: missing"]) if spoken in self.gone else None
 
     def use(self, threads, line_closing_silence):
         self.used.append((threads, line_closing_silence))
 
-    def engine(self, source, spoken):
+    def engine(self, source, spoken, lighter=False):
         return None
+
+    def release(self, source):
+        self.released.append(source)
 
 
 def test_a_start_without_the_speech_model_of_a_source_that_is_on_opens_nothing(settings, monkeypatch, tmp_path):
@@ -243,7 +246,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
     monkeypatch.setattr(model_download_window, "ModelDownloadWindow", lambda **asked: keep("download", build_download(**asked)))
     monkeypatch.setattr(hotkeys, "HotkeyHost", FakeHotkeys)
     monkeypatch.setattr(gui, "start_interface_language", lambda app, settings: None)
-    monkeypatch.setattr(gui.SpeechModels, "missing", lambda self, spoken: None)
+    monkeypatch.setattr(gui.SpeechModels, "missing", lambda self, spoken, lighter=False: None)
     try:
         assert gui.run_app([]) == 0
         qapp.processEvents()

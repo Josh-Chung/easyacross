@@ -24,13 +24,13 @@ def test_the_settings_choose_the_streams_and_the_microphone():
     settings = copy.deepcopy(load_defaults())
     settings["microphone"].update(device="Headset Microphone (USB)", input_channel=INPUT_2)
     settings["languages"].update(pc_audio="ja", microphone="en_zh")
-    plans = plans_from(settings, FakeHost(), lambda source, spoken: f"{source} in {spoken}")
+    plans = plans_from(settings, FakeHost(), lambda source, spoken, lighter=False: f"{source} in {spoken}")
     assert [(plan.source, plan.open_device, plan.make_engine(), plan.input_channel) for plan in plans] == [
         (PC_AUDIO, (LOOPBACK, ""), "pc_audio in ja", "input1"),
         (MICROPHONE, (INPUT, "Headset Microphone (USB)"), "microphone in en_zh", INPUT_2),
     ]
     settings["sources"]["pc_audio"] = False
-    assert [plan.source for plan in plans_from(settings, FakeHost(), lambda source, spoken: None)] == [MICROPHONE]
+    assert [plan.source for plan in plans_from(settings, FakeHost(), lambda source, spoken, lighter=False: None)] == [MICROPHONE]
 
 
 def test_the_echo_guard_takes_the_contracts_values_or_is_off():
@@ -201,7 +201,7 @@ def test_a_live_session_takes_its_echo_and_cleanup_options_from_the_settings(mon
     settings = copy.deepcopy(load_defaults())
     settings["echo_guard"]["mute_microphone_while_pc_plays"] = True
     settings["cleanup"]["repeats_and_fillers"] = False
-    live.LiveSession(settings, lambda source, spoken: None, queue.Queue())
+    live.LiveSession(settings, lambda source, spoken, lighter=False: None, queue.Queue())
     assert options["mute_microphone"] is True and options["clean_up"] is False
 
 
@@ -222,7 +222,7 @@ def test_a_live_session_reads_one_sentence_per_line_at_start_and_passes_on_the_u
         monkeypatch.setattr(live, name, stand_in)
     settings = copy.deepcopy(load_defaults())
     settings["lines"]["one_sentence_per_line"] = on
-    session = live.LiveSession(settings, lambda source, spoken: None, queue.Queue())
+    session = live.LiveSession(settings, lambda source, spoken, lighter=False: None, queue.Queue())
     session.set_one_sentence(not on)
     assert options["one_sentence"] is on and switched == [not on]
 
@@ -242,7 +242,7 @@ def test_the_user_s_switch_translates_the_next_line_with_the_new_provider_and_sa
     for name, stand_in in (("Session", OneLineSession), ("AudioHost", Idle), ("DeviceMonitor", Idle)):
         monkeypatch.setattr(live, name, stand_in)
     ui = queue.Queue()
-    session = live.LiveSession(load_defaults(), lambda source, spoken: None, ui, provider=EchoProvider(),
+    session = live.LiveSession(load_defaults(), lambda source, spoken, lighter=False: None, ui, provider=EchoProvider(),
                                usage=Usage(tmp_path / "usage.json"))
     assert session.set_provider(PaidProvider())
     session.start()  # its one line is handed over now
@@ -267,7 +267,7 @@ def test_the_user_s_switch_is_logged_by_provider_name_only(monkeypatch, tmp_path
         monkeypatch.setattr(live, name, stand_in)
     path = log.start_log_file(tmp_path / "logs")
     try:
-        live.LiveSession(load_defaults(), lambda source, spoken: None, queue.Queue(), provider=EchoProvider(),
+        live.LiveSession(load_defaults(), lambda source, spoken, lighter=False: None, queue.Queue(), provider=EchoProvider(),
                          usage=Usage(tmp_path / "usage.json")).set_provider(PaidProvider())
         for handler in log._logger.handlers:
             handler.flush()
@@ -282,4 +282,4 @@ def test_a_session_started_without_a_translator_cannot_switch_to_one(monkeypatch
 
     for name, stand_in in (("Session", OneLineSession), ("AudioHost", Idle), ("DeviceMonitor", Idle)):
         monkeypatch.setattr(live, name, stand_in)
-    assert not live.LiveSession(load_defaults(), lambda source, spoken: None, queue.Queue()).set_provider(PaidProvider())
+    assert not live.LiveSession(load_defaults(), lambda source, spoken, lighter=False: None, queue.Queue()).set_provider(PaidProvider())
