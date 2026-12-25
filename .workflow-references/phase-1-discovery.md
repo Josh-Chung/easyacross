@@ -45,6 +45,8 @@ confirmed before any code:
    and Input channel rows name the user's real devices. Here a failing check
    is reported only; PHASE 2 decides what it blocks. Ask which rows the
    user wants to change, then ask about those rows one question at a time.
+   Show the "Performance targets" table with it: the user confirms a number
+   for each row, and names the design-target PC, their own by default.
 3. **Gate:** ask *"Please review the Settings Contract. Reply 'Yes' to
    proceed, or tell me what to change."* Do not blindly accept changes: say
    so and propose a fix when a change works against the product -- "mute
@@ -55,7 +57,8 @@ confirmed before any code:
    sentence per line off holds each translation until the recognizer closes
    its line, often at its length limit (RE8).
 4. **On Yes:** save the non-secret defaults to `config/defaults.toml`, write
-   `docs/requirements.md` (the product statement plus the contract), record
+   `docs/requirements.md` (the product statement, the contract, and a
+   "Performance targets" section with the confirmed numbers), record
    the decision in `MEMORY.md` Decision Memory, and enter PHASE 2. From then
    on `docs/requirements.md` is the contract: a confirmed change or a new row
    goes there, and the table below is only where a first build starts.
@@ -82,6 +85,24 @@ confirmed before any code:
 
 Keys never go in this table, in `config/defaults.toml` or in
 `docs/requirements.md`; they go in Windows Credential Manager (TR9).
+
+**Performance targets** -- starting numbers for a first build, measured on an
+Intel i7-8550U laptop. What each one measures is in
+`.workflow-references/phase-2-execution.md` Step 3 and
+`.workflow-references/audio-and-recognition.md` RE2 and RE4. Once confirmed,
+only the user changes them (entry file, "Who Decides What").
+
+| Target | Starting number |
+|--------|-----------------|
+| Partial text | 90% of words within 1.2 s; a language or model that needs its own limit gets its own row |
+| Final line | 90% of lines within their limit: 2.5 s, or the line-closing silence + 1.2 s |
+| Translation line | 90% of lines within 1.5 s |
+| Endurance | 60 minutes |
+| Load, on the design-target PC | average CPU at most 50%, peak memory at most 1.5 GB |
+| Speed bar | real-time factor at most 0.5 per stream |
+| Streaming chunk | 480-960 ms |
+| Tie the default model wins | within 1 point |
+| Lead another way of decoding needs over streaming | 3 points |
 
 ---
 
@@ -112,9 +133,9 @@ Keys never go in this table, in `config/defaults.toml` or in
 4. **Path Selection.** **Path A (build):** write a **Product Requirements
    Document (PRD)** -- features, affected milestones and rules, the PC-test
    impact (does the change touch recognition speed or accuracy?), the
-   boundaries (B1-B6) it touches, the checks it adds to each gate, and the
-   fixtures its tests will start from. **Path B (consultation only):** write
-   a **Solution Document**.
+   boundaries (B1-B6) it touches, the performance targets it would change,
+   the checks it adds to each gate, and the fixtures its tests will start
+   from. **Path B (consultation only):** write a **Solution Document**.
 
 5. **Final PHASE 1 Check.** Present the PRD or Solution Document. Ask: *"Is
    this accurate? Reply 'Yes' to confirm, or tell me what to modify."* Path

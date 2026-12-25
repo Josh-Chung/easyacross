@@ -142,8 +142,9 @@ change.
 
 ### RE2. Streaming first
 
-**If configuring a streaming model** -> feed chunks of 480-960 ms, not 160 ms:
-the model's own results table shows small chunks costing accuracy. Two-pass or
+**If configuring a streaming model** -> feed chunks within the range in "Performance
+targets" (`docs/requirements.md`), never very small ones: the default model's
+own results table shows small chunks costing accuracy. Two-pass, re-reading or
 phrase-by-phrase decoding replaces streaming only through the RE4 decision
 rule.
 
@@ -157,6 +158,15 @@ sherpa-onnx:
 2. The 2023 sherpa-onnx bilingual zh-en streaming Zipformer, plus a separate
    punctuation model (it has none of its own).
 3. SenseVoice-Small with Silero VAD (phrase by phrase).
+
+For a language beyond English and Chinese, start from this second list
+(licenses read on the model cards, 2026-12-25):
+
+- **SenseVoice-Small** with Silero VAD: Japanese, Korean. FunASR Model
+  License 1.1, a license of its own: show it to the user before using it.
+- **Parakeet TDT 0.6B v3** with Silero VAD: European languages. CC BY 4.0.
+- **Nemotron 3.5 ASR**, streaming: the languages neither covers, and
+  detecting the language. OpenMDW-1.1.
 
 Read each candidate's current name, files and license on its model card --
 never from memory (entry file B4) -- and record each license before testing;
@@ -183,13 +193,25 @@ Test my PC, RE6, and its result never changes the project's default model):
   corrected by the user. The public slice brings its own reference text.
 - **Accuracy:** mixed error rate -- character error rate on Chinese, word
   error rate on English.
-- **Speed:** real-time factor at most 0.5 per stream, **with both streams
-  running for 10 minutes or more** -- laptops slow down under sustained load.
-- **Decision rule:** among candidates that pass the speed bar, the lowest
-  mixed error rate wins. The default wins a tie within 1 point, or any unclear
-  result. Two-pass (streaming partials, each final re-decoded offline) or
-  phrase-by-phrase decoding replaces streaming only if it beats it by 3 points
-  or more and still passes the speed bar. If no candidate passes the speed
+- **Speed:** real-time factor within the speed bar per stream, **with both
+  streams running for 10 minutes or more** -- laptops slow down under
+  sustained load. The speed bar, the tie and the lead are numbers in
+  "Performance targets" (`docs/requirements.md`).
+- **Decision rule:** among candidates that pass the speed bar and keep the
+  whole app within the load targets, counting every model it keeps loaded at
+  the same time, the lowest mixed error rate wins. If the default is one of
+  these candidates, it wins a tie, or any unclear result; if it is not, show
+  the user the tied candidates and let them choose. Two-pass (streaming
+  partials, each final re-decoded offline), re-reading (an offline model
+  reads the phrase still being spoken again and again, showing each reading
+  as partial text) or phrase-by-phrase decoding replaces streaming only if it
+  beats it by the lead in "Performance targets" and still passes the speed
+  bar and the load targets. For a language beyond English and Chinese,
+  measure the lead on a public test set of that language, on recordings of
+  the user's own audio, or on both; report every set measured, and when the
+  two disagree on whether the lead is reached, the user decides. If no
+  candidate keeps the app within the load targets, stop and escalate. If no
+  candidate passes the speed
   bar, try the RE7 options (fewer threads, larger chunks, one stream only)
   and measure again; if none passes then, stop and escalate -- a missed speed
   bar is never an unclear result. A pass that needs one stream only, or
@@ -275,7 +297,9 @@ that limit on talks and videos, holding several sentences.
   line the cut makes -- closed the moment its cut appears. A model that
   punctuates only when its line closes, or gives finals only, has that final
   cut, with its time shared out by width; the PC test records which kind the
-  chosen model is (RE4).
+  chosen model is (RE4). With re-reading, a word already shown may still
+  change, so a line closes early only at a sentence end two readings in a row
+  agree on; every other cut waits for its engine line's final.
 - **Fixed text only:** a piece closes early only while each new partial
   begins with the text already closed. If one does not, early closing stops
   until the engine line closes, and the rest of its final is cut then.

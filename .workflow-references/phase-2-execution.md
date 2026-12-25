@@ -318,15 +318,17 @@ the model manifest; uninstalling leaves the save folder.
 
 ## Step 3: Polish, Performance & Error Handling
 
-- **Performance targets, measured on the user's PC:**
+- **Performance targets, measured on the user's PC.** The numbers are in
+  `docs/requirements.md`, "Performance targets". A row with no number there is
+  asked of the user, never guessed.
 
-  | Measure | Target |
+  | Measure | Rule |
   |---|---|
-  | Partial text on screen | 90% of words within 1.2 s of the word being spoken |
-  | Final line | 90% of lines within their own limit of the line's last word: 2.5 s for a line cut as the text streams in (RE8) or closed at the engine's length limit; the line-closing silence + 1.2 s for a line closed by that silence |
-  | Translation line | 90% of lines within 1.5 s of their final line appearing (free provider, normal network) |
-  | Endurance | both streams for 60 minutes with no growing backlog |
-  | Load | average CPU at most 50%, memory at most 1.5 GB (design target: an Intel i7-8550U laptop) |
+  | Partial text on screen | the target share of words shows within its limit of the word being spoken; a language or a model may have a limit of its own |
+  | Final line | the target share of lines shows within each line's own limit of its last word: one limit for a line closed while the sound goes on -- cut as the text streams in (RE8), closed at the engine's length limit, or closed by a re-reading engine's own rule; for a line closed by the line-closing silence, that silence plus an allowance |
+  | Translation line | the target share of lines shows within its limit of the final line appearing (free provider, normal network) |
+  | Endurance | both streams for the target time with no growing backlog |
+  | Load | average CPU and peak memory within their limits on the design-target PC, counting every model the app keeps loaded |
   | Accuracy | mixed error rate reported per candidate; no fixed pass mark -- no public baseline exists for this CPU and mix, so the PC test picks the best |
 
   A delay target is measured over a session of 10 minutes or more with both
@@ -348,12 +350,13 @@ the model manifest; uninstalling leaves the save folder.
   a piece closed early does not wait for the silence. Waiting for a pause is
   a setting, not a delay, so a line closed by the silence has the silence
   added to its limit. Each line is judged against its own limit,
-  by what closed it, in one 90% share; report each kind's count and 90th
+  by what closed it, in one share; report each kind's count and 90th
   percentile beside the share -- a piece cut as the text streams in, at a
   sentence end, a comma past 30 or the 40 fallback; an engine line closed
   by the length limit or the silence, together with the pieces cut from its
   final -- so a small, slow kind stays visible. An engine line that reached the length limit was
-  closed there; any other, by the silence. A piece cut from an engine
+  closed there, and one a re-reading engine closed while the sound went on,
+  by that rule; any other, by the silence. A piece cut from an engine
   line's final -- with a model that punctuates only when its line closes
   or gives finals only, or after early closing stopped -- takes the limit
   of what closed that engine line, and counts from the engine line's last

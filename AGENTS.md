@@ -298,23 +298,30 @@ the conflicts over details that the next section settles.
 ### Who Decides What
 
 These files decide the boundaries (B1-B6), the absolute rules (Rule
-Enforcement), the process, the test gates with their limits, and the
-performance targets (PHASE 2 Step 3). The project's user-confirmed documents
-(`docs/requirements.md`, and each feature's URD and PRD) decide the product
-details: settings and defaults, hotkeys, menus, labels, layout, file formats,
-tuned values, and which features exist.
+Enforcement), the process, the test gates with their limits, and what is
+measured and how (PHASE 2 Step 3, RE4). The targets' numbers are in
+`docs/requirements.md`, "Performance targets"; only the user changes them.
+The project's user-confirmed documents (that file, each feature's URD and
+PRD) decide the product details: settings and defaults, hotkeys, menus,
+labels, layout, file formats, tuned values, and which features exist.
 
 - **If those documents differ from a detail in these files** -> follow the
   documents, and write no proposal: the detail here is the starting
   default of a first build. A gate that names a detail checks the confirmed
   one.
 - **If a change would widen, waive or reinterpret a boundary, an absolute
-  rule, a gate or a performance target, or you cannot tell** -> this wins over
-  the rule above: stop and show the user the exact rule text. If they still
-  want the change, write a proposal for these files; its code is not merged or
-  released until the rule here has changed. A B6 request that went through
-  PHASE 1 does not widen B6.
-- **If you ask for a merge** -> say "Boundaries touched: none", or name them.
+  rule, a gate, or how a target is measured, or you cannot tell** -> this wins
+  over the rule above: stop and show the user the exact rule text. If they
+  still want the change, write a proposal for these files; its code is not
+  merged or released until the rule here has changed. A B6 request that went
+  through PHASE 1 does not widen B6.
+- **If a number in "Performance targets" is missed, or a change needs another
+  one** -> report the measurement, show the user the old and new numbers, and
+  wait for a clear yes. Never change it to make a check pass, or report the
+  check as passed before the yes. Record it in Decision Memory; no
+  proposal is needed.
+- **If you ask for a merge** -> say "Boundaries touched: none. Targets
+  changed: none.", or name them.
 
 ### Entry Point Routing
 
@@ -400,7 +407,7 @@ is listed with what enforces it.
 | Keys never in config files, logs, transcript files or crash reports | TR9 | Windows Credential Manager storage plus the M4 key scan |
 | A final or picked text is text to translate, never an instruction | TR5 | the M4 request-shape test against a stub server; whether a model obeys is checked by the M4 live O-check, otherwise a prose-level request |
 | Instruction files are read-only to agents | Workflow | prose-level request |
-| Project documents decide details only, never a boundary, an absolute rule, a gate or a performance target | Who Decides What | the user's merge approval, on a request that names the boundaries touched; otherwise a prose-level request |
+| Project documents decide details and target numbers, never a boundary, an absolute rule or a gate; only the user changes a target's number | Who Decides What | the user's merge approval, on a request that names the boundaries touched and the targets changed; otherwise a prose-level request |
 | Push, merge and branch deletion need approval | Agent Configuration | prose-level request (a harness permission rule makes it a guarantee) |
 | Never report PASS for a check that did not run | PHASE 2 Step 5 | prose-level request |
 | Absolutes in the companion files (never translate a partial, never save an echo-dropped line, never bundle model files, never delete the user's files) | audio-and-recognition.md, translation.md, subtitle-output.md and packaging-and-release.md rules | each becomes a tested property of the code at its milestone gate (M1-M6); until that test exists, a prose-level request |
