@@ -6,7 +6,7 @@
 languages (GitHub issue #2, [URD](more-languages.md) and
 [PRD](more-languages-prd.md)) on 2026-12-20.
 **Status:** waiting for an answer. Issue #2 is not merged or released until
-the rules have changed (the entry files' "Who Decides What"). Two more
+the rules have changed (the entry files' "Who Decides What"). Three more
 sections were added on 2026-12-25, after Josh chose re-reading.
 
 ## RE4: the memory limit comes before the default's tie win
@@ -76,14 +76,46 @@ languages; English and Chinese keep streaming X-ASR.
 
 | | Today (streaming Nemotron) | Re-reading |
 |---|---|---|
-| FLEURS errors, Japanese / Korean / French | 16.3% / 10.0% / 13.3% | 8.4% / 7.9% / 5.5% |
+| FLEURS errors in the app, Japanese / Korean / French | 16.3% / 10.0% / 13.3% | 11.1% / 7.3% / 9.0% |
 | Lyrics heard right, Korean song | 25% | 75% |
 | Speech with no new text over 2 s, French film, 2 1/2 min | 18 s | 5 s |
 | Shown characters that change later | 0% | 16-22% |
 
-**Still to measure, in the app:** RE4's speed bar with both streams for 10
-minutes, and Step 3's targets. No target is asked to change now; a language
-that misses one gets its own proposal.
+**Korean is under the 3 points on FLEURS** (2.7). Its case rests on Josh's
+own Korean song and film, which is why the proposed rule counts both. English
+alone gained only 2.4 points, so it streams with Nemotron again (Josh,
+2026-12-25).
+
+**Speed bar, both streams for 10 minutes, window and translation on:** real-time
+factor 0.33 (French), 0.32 (Japanese), 0.26 (Korean); the limit is 0.5.
+
+## Step 3: partial text of a re-read language (added 2026-12-25)
+
+**Where:** `.workflow-references/phase-2-execution.md`, Step 3, "Partial text
+on screen".
+
+**Now:** "90% of words within 1.2 s of the word being spoken".
+
+**Proposed:** "90% of words within 1.2 s of the word being spoken; for a
+language that is re-read (RE2), within 1.5 s with SenseVoice-Small and within
+2.0 s with Parakeet".
+
+**Why:** a re-read word shows only when the growing phrase is read again, and
+a longer phrase takes longer to read. Measured over 10 minutes, both streams,
+window and translation on:
+
+| | 90% of words within | Finished lines in their limit (target 90%) | Average CPU | Peak memory |
+|---|---|---|---|---|
+| French | 1.87 s | 96% | 20% | 1,537 MB |
+| Japanese | 1.23 s | 92% | 19% | 949 MB |
+| Korean | 1.22 s | 94% | 17% | 947 MB |
+
+- **No other target is asked to change.** French's memory holds about 73 MB
+  of the test's own sound; the app alone takes about 1,464 MB, by calculation,
+  of the 1,536 allowed.
+- **Still open:** a Parakeet language on one source with Japanese or Korean
+  on the other took 1,603 MB in a one-minute run, over the limit. Josh decides
+  what the app does then; the memory limit is not asked to change.
 
 ## RE3: Parakeet joins the shortlist for languages beyond the pair (added 2026-12-25)
 
@@ -102,4 +134,4 @@ detecting the language). Its licenses are recorded in
 for other languages, and RE3 lets a candidate in only through its list.
 
 The measurements are in [pc-test-report.md](pc-test-report.md), "Re-reading
-trial".
+trial" and "Step 5".

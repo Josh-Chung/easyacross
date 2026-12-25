@@ -481,12 +481,33 @@ closes it, that pause (0.6 s here) and 1.2 s.
   French with Japanese took 1,603 MB in a one-minute run. Nothing fell behind.
 - Lines not timed, being sentences cut out of a longer line: French 23,
   Japanese 12, Korean 2. Nemotron's words are counted by its tokens.
-- **Why lines are late:** past 9 s with no sentence end, the phrase is cut at
-  its longest gap, often seconds old. In a replay of 40 sentences, 15% of
-  such lines were in time in Japanese and none in French; cutting at a gap
-  of the last 2 s gave 83% and 18%, all lines 62% and 35%, with errors
-  10.1% (9.8% before) and 7.6% (the same). Not in the app yet. Shorter waits
-  at a sentence end (TAIL, one reading instead of two) hardly helped.
+- **Why lines were late:** past 9 s with no sentence end, the phrase was cut
+  at its longest gap, often seconds old. A pause waited for one more reading
+  of the whole phrase, and noise after the last word kept a line open.
+
+**Lines closed sooner** (2026-12-25, the same 10-minute runs). A long phrase
+is now cut at a recent gap, and never inside a word; Parakeet's from 7 s,
+not 9. A line also closes once no new word has come for 1.2 s, and a pause
+needs no new reading when the last one heard all but that quiet.
+
+| PC audio | RTF | Words within 1.2 s, 90% within | Lines in time | Closed while spoken: in time, median | Closed by a pause: in time, median | Translations within 1.5 s | Peak memory |
+|---|---|---|---|---|---|---|---|
+| French | 0.33 | 51%, 1.87 s | **96%** | 90%, 2.1 s | 100%, 1.2 s | 94.8% | 1,537 MB |
+| Japanese | 0.32 | 88%, 1.23 s | **92%** | 95%, 1.9 s | 87%, 1.2 s | 99.5% | 949 MB |
+| Korean | 0.26 | 89%, 1.22 s | **94%** | 82%, 1.9 s | 98%, 1.3 s | 100% | 947 MB |
+
+- **Finished lines pass (target 90%).** Lines not timed: French 22, Japanese
+  17, Korean 1. An earlier set of runs is not used: the tool left out lines
+  that closed with no new reading.
+- **French's memory** holds about 73 MB of the test's own sound (two sources,
+  600 s at 16,000 samples a second, 4 bytes each), which the app never has:
+  about 1,464 MB without it, by calculation. French with Japanese stays over
+  the limit and was not measured again.
+- **What it costs:** errors on the same 40 sentences, Japanese 11.1% (9.4%
+  before), Korean 7.3% (7.5%), French 9.0% (7.2%). Lyrics heard right:
+  Japanese 60.8% (59.8%), Korean 73.4% (78.3%), French 85.8% (90.4%), though
+  these ran at the PC's own pace and the earlier ones at fixed times. A
+  shorter phrase gives the model less to go by.
 
 ## Earlier runs (superseded by the gate run)
 
