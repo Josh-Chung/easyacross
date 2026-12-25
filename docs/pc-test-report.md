@@ -521,6 +521,10 @@ and 90% of words within 2.0 s (French) and 1.5 s (Japanese).
 | Japanese, second run | 1,526 MB | 90%, **85%** | 1.92 s, 1.29 s | 0.35, 0.32 | 21% |
 | English alone (Nemotron) | **1,917 MB** | **88%**, streamed | 1.99 s, 0.91 s | 0.36, 0.39 | 27% |
 
+Japanese on the PC audio with English alone on the microphone passes: 1,390 MB,
+93% of lines in time, 90% of words within 1.38 s, RTF 0.34 and 0.39, CPU 26%.
+Only a language Parakeet hears, beside another large model, misses a limit.
+
 - Bold misses its limit. Nothing fell behind in any run. The lines of a model
   that streams are not timed by this tool.
 - **Nothing cheap saves memory or time:** reading 9.5 s of silence once after
