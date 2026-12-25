@@ -130,6 +130,11 @@ def spoken_languages() -> tuple[str, ...]:
     return load_model_spec(_model_list()["many_languages"]).languages
 
 
+def is_reread(language: str) -> bool:
+    """Whether a whole-sentence model hears this language, better than the model of many languages."""
+    return any(language in languages for languages in _model_list().get("reading", {}).values())
+
+
 def for_spoken(spoken: str, lighter: bool = False) -> tuple[ModelSpec, str]:
     """The model for what a source speaks -- EN_ZH, DETECT or one language's code -- and the language it is told.
 

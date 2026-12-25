@@ -32,6 +32,10 @@ Lines that fall behind while two large models run bring one notice a
 session, whose click changes to the lighter way (PRD F16); the app never
 changes it by itself.
 
+A source that detects its language and keeps to one that another model hears
+better brings one question (language_offer.py, PRD F15): on the window, or as
+a notice to click where the window is locked or hidden.
+
 When the free limit pauses translation, its notice and a tray item offer
 the switch window; nothing switches provider but the user's click there
 (B2), and a switch reaches a running session at once.
@@ -44,6 +48,7 @@ from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 
+from realtime_subtitles.app.language_offer import LanguageOffers, Offer
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, wants_lighter
 from realtime_subtitles.app.translate import provider_for as settings_provider
@@ -57,6 +62,7 @@ from realtime_subtitles.translation.choices import spoken_now, targets_now
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.translation.translator import PAUSED, RESUMED, TranslationNotice
 from realtime_subtitles.ui import theme
+from realtime_subtitles.ui.language_menu import language_name
 
 HOTKEYS = ("start_stop_session", "show_hide_window", "toggle_microphone", "lookup")
 SAVING = {"transcript": "transcript", "audio": "audio_file"}  # the switch -> its settings section
@@ -91,6 +97,9 @@ class Controller(QObject):
         self._last_message = ""
         self._switch_message = None  # the paused notice last shown with its "click to switch" hint
         self._lighter_message = None  # this session's falling-behind notice that offers the lighter way
+        self._offers = LanguageOffers()
+        self._offer: Offer | None = None  # the question last asked
+        self._offer_message = None  # its words, when it went out as a notice
         self.message.connect(self._said)
         self.running = False
         self.restarting = False  # Restart now: once finished, the app opens again
@@ -105,6 +114,8 @@ class Controller(QObject):
         tray.source_toggled.connect(lambda source, on: self.set_source(source, on))
         window.source_toggled.connect(lambda source, on: self.set_source(source, on))  # PC and Mic (issue #1)
         window.language_chosen.connect(lambda key, value: self.set_language(key, value))
+        window.offer_accepted.connect(self._take_offer)
+        window.offer_refused.connect(lambda: self._offers.refuse(self._offer))
         for asks in (window, tray):
             asks.lighter_toggled.connect(lambda on: self.set_two_at_once(LIGHTER if on else ACCURATE))
         tray.one_sentence_toggled.connect(lambda on: self.set_one_sentence(on))
@@ -163,6 +174,7 @@ class Controller(QObject):
         self.running = True
         self._generation += 1
         self._lighter_message = None
+        self._offers.new_session()
         self.set_window_shown(True)  # a session shows its subtitles (#7, URD open point 8)
         self.window.set_running(True)
         self._show_state()
@@ -199,6 +211,7 @@ class Controller(QObject):
         if not self.running:
             return
         self.running = False
+        self._withdraw_offer()
         self.window.set_running(False)  # the lines stay, dimmed (SE3)
         self._show_state()
         self.running_changed.emit(False)
@@ -266,6 +279,8 @@ class Controller(QObject):
             self._show_state()
             return
         self._remember("sources", source, on)
+        if not on:
+            self._withdraw_offer(source)
         if self.running:
             self._tasks.submit(self._source_task, source, on)
         self._show_state()
@@ -282,6 +297,7 @@ class Controller(QObject):
         if self._must_wait(change, self._heard_after(change, key) if key in self.settings["sources"] else []):
             return
         self._remember("languages", key, value)
+        self._withdraw_offer(key)
         self._show_state()
         if self.running:
             self._tasks.submit(self._language_task, key, value)
@@ -452,6 +468,35 @@ class Controller(QObject):
                                       notice=notice.message)
             self.message.emit(self._lighter_message)
 
+    def line(self, line) -> None:
+        """A finished line, new or with its translation (through the Qt adapter): it may bring the question whether to
+        switch to the language it is in (PRD F15)."""
+        if not self.running or (offer := self._offers.line(line, asking=not self.window.offer.isHidden())) is None:
+            return
+        change = ("languages", *offer)
+        if self._heard_after(change, offer.source)[0].lighter:  # the same model would go on hearing it
+            return
+        sounds = t("PC audio sounds like {language}.", language=language_name(offer.language)) \
+            if offer.source == PC_AUDIO else t("The microphone sounds like {language}.", language=language_name(offer.language))
+        self._offer = offer
+        if self.window.locked or not self.window.isVisible():  # a click goes through it, or it is not there
+            self._offer_message = t("{sounds} Click here to switch for better accuracy.", sounds=sounds)
+            self.message.emit(self._offer_message)
+        else:
+            self.window.ask_offer(t("{sounds} Switch for better accuracy?", sounds=sounds))
+
+    def _take_offer(self) -> None:
+        offer, self._offer, self._offer_message = self._offer, None, None
+        self.set_language(offer.source, offer.language)
+
+    def _withdraw_offer(self, source: str = "") -> None:
+        """The question no longer holds: this source changed, or, with none named, the session stopped."""
+        if source:
+            self._offers.forget(source)
+        if self._offer and source in ("", self._offer.source):
+            self._offer = self._offer_message = None
+            self.window.offer.withdraw()
+
     def switch_translator(self, provider: str) -> None:
         """The user's click in the switch window (B2): this provider from now on, at once in a running session."""
         built, problem = self._provider_for({**self.settings["translator"], "provider": provider})
@@ -481,6 +526,8 @@ class Controller(QObject):
             self.offer_switch.emit()
         elif self.running and self._last_message == self._lighter_message:
             self.set_two_at_once(LIGHTER)
+        elif self.running and self._offer and self._last_message == self._offer_message:
+            self._take_offer()
 
     def _show_state(self) -> None:
         self.window.set_languages({source: spoken_now(self.settings, source) for source in (PC_AUDIO, MICROPHONE)},

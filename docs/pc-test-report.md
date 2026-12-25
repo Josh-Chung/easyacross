@@ -553,6 +553,10 @@ Songs heard right: 60.3% and 72.6% (60.8%, 73.4%).
 `set_config` cannot change a loaded model's language: 0 of 16 readings then
 matched those of a model loaded with it.
 
+**Japanese + Korean together, whole app, 10 min** (2026-12-26, full speed):
+words 90% within 1.38 s and 1.31 s (target 1.5 s), lines in time 94.6% and
+**88.5% (54 of 61; target 90%: missed)**, 998 MB, RTF 0.34 and 0.28.
+
 ## Earlier runs (superseded by the gate run)
 
 ### Preliminary (2026-12-10, fast, public slice only)

@@ -230,7 +230,7 @@ def run_app(argv: list[str] | None = None) -> int:
     popup.chosen.connect(lookups.choose)
     popup.language_chosen.connect(lookups.choose_language)
     popup.quiet_asked.connect(lambda: controller.apply_setting("lookups", "tell_pushed_out", False))
-    pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show)
+    pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
     settings_window = SettingsWindow(settings)
     settings_window.changed.connect(controller.apply_setting)
     settings_window.restart_asked.connect(controller.restart)

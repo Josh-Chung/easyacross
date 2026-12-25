@@ -33,3 +33,7 @@
 "Loading the speech model..." = "正在載入語音模型..."
 "{source}: the speech model is ready" = "{source}：語音模型已就緒"
 "{notice}. Click here to use one lighter model: it keeps up, with more mistakes." = "{notice}。點擊此處改用一個輕量模型：能跟上，但錯誤較多。"
+"PC audio sounds like {language}." = "系統音訊聽起來是{language}。"
+"The microphone sounds like {language}." = "麥克風聽起來是{language}。"
+"{sounds} Switch for better accuracy?" = "{sounds}切換以提高準確度？"
+"{sounds} Click here to switch for better accuracy." = "{sounds}點擊此處切換以提高準確度。"

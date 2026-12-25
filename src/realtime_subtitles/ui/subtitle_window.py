@@ -37,6 +37,7 @@ from realtime_subtitles.ui.subtitle_model import (
     FINAL_ROW, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, Mark,
     Row, SubtitleModel,
 )
+from realtime_subtitles.ui.offer_bar import OfferBar
 from realtime_subtitles.ui.typeface import font_for, right_to_left, subtitle_font
 from realtime_subtitles.ui.window_controls import HAIRLINE, WindowControls
 
@@ -96,6 +97,8 @@ class SubtitleWindow(QWidget):
     language_chosen = Signal(str, str)  # a source or translate_into, and the language asked for (issue #2)
     all_languages_asked = Signal()
     lighter_toggled = Signal(bool)
+    offer_accepted = Signal()  # Switch or No, under the question that suggests a language (PRD F15)
+    offer_refused = Signal()
 
     def __init__(self, model: SubtitleModel, look: theme.Look, show_source_marks: bool = True):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
@@ -122,6 +125,10 @@ class SubtitleWindow(QWidget):
         self.controls.language_chosen.connect(self.language_chosen)
         self.controls.all_languages_asked.connect(self.all_languages_asked)
         self.controls.lighter_toggled.connect(self.lighter_toggled)
+        self.offer = OfferBar(self)
+        self.offer.accepted.connect(self.offer_accepted)
+        self.offer.refused.connect(self.offer_refused)
+        self.offer.gone.connect(self.update)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
         self._settle.timeout.connect(self._report_placement)
         self._targets: dict[tuple, float] = {}  # each shown row's top, as its height above the rows' bottom line, by key
@@ -151,6 +158,8 @@ class SubtitleWindow(QWidget):
         self._shadow.setEnabled(look.effect != theme.OUTLINE)  # Outline only strokes each glyph instead
         self._shadow.setColor(QColor(look.effect_color))
         self.controls.set_look(look, self._fonts["tag"])
+        self.offer.set_look(look, self._fonts["tag"], self.controls.styleSheet())
+        self._place_offer()
         self._show_controls()
         self._settle_rows()
         self.update()
@@ -163,6 +172,8 @@ class SubtitleWindow(QWidget):
     def set_locked(self, locked: bool) -> None:
         """Locked: click-through, no buttons. Set on the live window, so it never hides (DI1)."""
         self.locked = locked
+        if locked:
+            self.offer.withdraw()  # its buttons could not be clicked
         self._show_controls()
         if self.windowHandle() is not None:
             self.windowHandle().setFlag(Qt.WindowType.WindowTransparentForInput, locked)
@@ -197,6 +208,17 @@ class SubtitleWindow(QWidget):
         self.controls.set_lighter(offered, on)
         self._settle_rows()
         self.update()
+
+    def ask_offer(self, words: str) -> None:
+        """A question with Switch and No, under the buttons, until it is answered or its time is over."""
+        self.offer.ask(words)
+        self._place_offer()
+        self.update()
+
+    def _place_offer(self) -> None:
+        padding = self._space["space_panel_padding"]
+        self.offer.fit(self.width() - 2 * padding)
+        self.offer.move(padding, padding + self.controls.sizeHint().height() + self._space["space_icon_gap"])
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled; stopped, the last lines stay, dimmed (SE3)."""
@@ -279,6 +301,7 @@ class SubtitleWindow(QWidget):
         self._text.setGeometry(self.rect())
         padding = self._space["space_panel_padding"]
         self.controls.move(padding, padding)
+        self._place_offer()
         self._settle_rows()  # a new width wraps the lines anew
         self._settle.start()
 
@@ -363,6 +386,8 @@ class SubtitleWindow(QWidget):
         rows_top = area.top() + self._band_height(bool(marks))  # the lines start right under the band
         if marks:
             rows_top = max(rows_top, self._paint_marks(painter, marks, area))  # or under marks moved below it
+        if not self.offer.isHidden():
+            rows_top = max(rows_top, self.offer.geometry().bottom() + space["space_icon_gap"])
         painter.setClipRect(QRectF(bounds.left(), rows_top, bounds.width(), bounds.bottom() - rows_top))
         bottom = area.bottom() - self._band_height(True)  # the band's space again below, so top and bottom match
         reach = max(map(abs, self._starts.values()), default=0.0) * self._remaining  # rows still away from their places

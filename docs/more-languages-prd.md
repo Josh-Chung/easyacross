@@ -351,17 +351,26 @@ built 2026-12-26)
   folder. The developer tools look for their candidate models in the chosen
   folder too, and the app copies only its own two.
 
-**F15. A better model is suggested while detecting** (Josh, 2026-12-25;
-planned, not built)
+**F15. A better model is suggested while detecting** (Josh, 2026-12-25; its
+details agreed and built 2026-12-26: `pipeline/line_language.py`,
+`app/language_offer.py`, `ui/offer_bar.py`)
 
 - With Detect automatically on, when a source's lines are clearly in a
   language that a re-read model hears (F5), the app asks: "This sounds like
-  Japanese. Switch for better accuracy?" One click chooses that language
-  (F6). Nothing changes without the click.
+  Japanese. Switch for better accuracy?", naming the source. One click
+  chooses that language (F6), its model's download first if it is missing.
+  Nothing changes without the click.
 - sherpa-onnx does not pass on the language Nemotron detected, so the app
-  works it out on the PC from the lines' text.
-- To design after step 6a: how many lines make it "clearly", where the
-  question shows, and how "no" is remembered.
+  works it out on the PC from the lines' text: letters for Japanese, Korean,
+  Russian and Ukrainian, common small words for the others.
+- Clearly: three clear lines in a row from that source. A short or mixed line
+  neither counts nor breaks the row.
+- It shows in one row under the window's buttons, with Switch and No. Where
+  the window is locked or hidden, a Windows notice asks, and a click on it
+  switches.
+- No holds for that source and language until the app closes. Unanswered, the
+  row goes after 20 seconds and does not come back in that session.
+- Nothing is asked where the lighter model would go on hearing it (F16).
 
 ### The PC test (RE4), first
 
@@ -495,7 +504,7 @@ said so since 2026-12-25.
    their downloads with Silero VAD, the Languages page's four models. Then
    the RE4 speed bar with both sources for 10 minutes, the partial and load
    targets, FLEURS and the songs again; then **Josh plays videos and songs**.
-6b. The suggestion while detecting (F15): its details, for Josh to confirm.
+6b. (Built 2026-12-26.) The suggestion while detecting (F15).
 6c. (Built 2026-12-25.) Two languages at once (F16), without its buttons.
 7. (Built 2026-12-26: the pictures, the buttons, the tray switch and the
    Settings page, F7, F9 and F16; the popup's list, F8;
