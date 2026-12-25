@@ -405,6 +405,55 @@ the row above was measured. Parakeet alone, reading plain 8-20 s pieces,
 heard 86-91% of the lyrics. A Japanese word written in kana where the
 lyrics use kanji counts as an error.
 
+## Step 5: re-reading in the app (2026-12-25)
+
+Measured with `tools/measure_languages.py`, through the app's own engine.
+The table in "Re-reading trial" gave each model whole sentences; the app
+reads speech while it goes on, and first did much worse.
+
+**Lost words, found and fixed.** The voice detector missed quiet speech after
+louder speech, because the loudness boost took about 26 minutes to forget
+half of a loud sound: in a check of 16 sentences, 60 of 61 lost Japanese
+characters and 28 of 39 lost English words were never read at all. The
+detector now has its own boost, which follows a speaker within seconds, and a
+threshold of 0.3 (0.5 before). Parakeet also left words out without silence
+around a reading, so its readings get 0.3 s on both sides; SenseVoice heard
+songs worse with it and gets none.
+
+Errors, 40 FLEURS sentences a language:
+
+| Language | Before | After | Nemotron, told the language |
+|---|---|---|---|
+| Japanese | 16.4% | 9.9% | 16.3% |
+| Korean | 12.1% | 7.7% | 10.0% |
+| French | 10.5% | 7.2% | 13.3% |
+| English alone | 23.2% | 10.5% | 12.9% |
+
+Lyrics heard right, readings at fixed times: Japanese 60.2% before, 59.8%
+after; Korean 76.4%, 78.3%; French 87.3%, 90.4%.
+
+**Speed: not passed.** Sentences 0.3 s apart, no window and no translation.
+RTF is the real-time factor (limit 0.5 per stream); "in time" is the share of
+words shown within 1.2 s (target 90%).
+
+| Run | RTF | In time | CPU | Peak memory | Fell behind |
+|---|---|---|---|---|---|
+| French + English/Chinese, 10 min, before the fix | 0.39 / 0.12 | 41% / 100% | 21% | 1,386 MB | never |
+| French + Japanese, 10 min, before the fix | 0.59 / 0.46 | 17% / 36% | 29% | 1,529 MB | 4 times |
+| The same, repeated | 0.45 / 0.34 | 32% / 58% | 23% | 1,532 MB | 5 times |
+| French + English/Chinese, 10 min, after, PC slowed | 0.76 / 0.29 | 3% / 100% | 47% | 1,408 MB | over 40 times |
+| French + Japanese, 10 min, after, PC slowed | 0.78 / 0.67 | 2% / 13% | 41% | 1,542 MB | over 40 times |
+
+- **The PC slowed down, not the app:** old and new settings in turn, a minute
+  each, gave French 0.80, 0.77, 0.77, 0.78 (old, new, new, old). The
+  processor ran at 47-111% of its base speed then, 127-178% during the
+  repeat, with Windows' performance limit at 89%. The cause is not known.
+- **The delay misses its target at full speed too.** Before the fix, one
+  minute each: Japanese 76%, Korean 77%, French 43% in time. Reading more
+  often did not help: French every 0.5 s gave 24% and an RTF of 0.66.
+- **Still to do:** the 10-minute runs after the fix on a PC at full speed,
+  and memory with the window and translation.
+
 ## Earlier runs (superseded by the gate run)
 
 ### Preliminary (2026-12-10, fast, public slice only)

@@ -224,3 +224,15 @@ def test_shown_words_that_a_last_reading_takes_back_close_as_an_empty_line():
 
     engine, model = make([])
     assert run(engine, voiced(4.0, [(0.0, 2.0)])) == []  # nothing shown: nothing to let go
+
+
+def test_the_silence_a_model_needs_is_around_each_reading_and_out_of_its_times():
+    plain, _ = make(words("bonjour je suis", 0.5))
+    around, model = make(words("bonjour je suis", 0.5))
+    around.silence_around, sounds, decode = 0.3, [], model.decode_stream
+    model.decode_stream = lambda stream: (sounds.append(stream.sound), decode(stream))
+    sound = voiced(4.0, [(0.0, 2.24)])
+    (expected,), (line,) = finals(run(plain, sound)), finals(run(around, sound))
+    edge = round(0.3 * RATE)
+    assert sounds and not any(heard[:edge].any() or heard[-edge:].any() for heard in sounds)
+    assert (line.text, line.end) == (expected.text, expected.end) and line.start == pytest.approx(expected.start, abs=0.01)

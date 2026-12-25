@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from measure_languages import (WINDOW_SECONDS, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
+from measure_languages import (WINDOW_SECONDS, ReadingTap, RereadDelays, WordDelays, clips_from, join, judge, no_digits, read_wav, share_within)
 from realtime_subtitles.recognition.engine import FINAL, PARTIAL, PC_AUDIO, Pieces, RecognitionEvent
 
 RATE = 16000
@@ -123,3 +123,24 @@ def test_a_step_longer_than_its_piece_is_kept_with_when_it_began():
 
 def test_the_share_within_a_target_is_of_all_the_delays():
     assert share_within([0.5, 1.0, 1.2, 1.3], 1.2) == 0.75
+
+
+def test_a_re_read_word_is_timed_once_from_its_place_in_the_phrase_to_the_first_reading_that_shows_it():
+    now, readings = [100.0], [(["\u2581un"], [0.8]), (["\u2581an", "\u2581deux"], [0.85, 1.3])]
+    model = SimpleNamespace(decode_stream=lambda stream: setattr(
+        stream, "result", SimpleNamespace(tokens=readings[0][0], timestamps=readings.pop(0)[1])))
+    tap = ReadingTap(model)
+
+    class Engine:
+        pieces, _at, silence_around = Pieces(1.0), 2.0, 0.3  # the phrase began 2 s into the stream
+
+        def accept(self, samples):
+            now[0] += 0.2  # what the reading takes
+            tap.decode_stream(SimpleNamespace())
+            return [RecognitionEvent(PARTIAL, "words", PC_AUDIO, 2.0, 4.0, "")]
+
+    timed = RereadDelays(Engine(), tap, clock=lambda: now[0])
+    timed.accept(np.zeros(3 * RATE, np.float32))  # captured from 97.0 on: "un", spoken at 2.5, shows at 3.2
+    now[0] += 0.8
+    timed.accept(np.zeros(RATE, np.float32))  # "un" reworded is not new; "deux", spoken at 3.0, shows at 4.2
+    assert timed.delays == pytest.approx([0.7 + WINDOW_SECONDS, 1.2 + WINDOW_SECONDS])

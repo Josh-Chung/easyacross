@@ -23,6 +23,12 @@ recording of each, in the data folder's test-sets/fleurs/LANGUAGE/ with the
 set's own test.tsv; English and Chinese together play the public slice of
 the PC test. Only numbers are printed, unless --show asks for the sentences.
 
+A re-read model (recognition/rereading.py) is measured as the app runs it. A
+word counts once, from its own time to the first reading that shows a word
+there, though a later reading may still change it. --pause shortens the
+silence between the sentences: with little of it a re-read model works
+harder, as on a film or a talk.
+
 Run from the repository root, with the app closed and the PC plugged in:
     .venv/Scripts/python tools/measure_languages.py load --pc ja --mic en_zh --minutes 10
     .venv/Scripts/python tools/measure_languages.py accuracy ja ko fr
@@ -35,6 +41,7 @@ import os
 import queue
 import struct
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,7 +51,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from measure_pipeline import LoopedRecording, RecordingStream, recording_device
 from process_load import ProcessLoad
-from spoken_times import TokenTap
+from spoken_times import TokenTap, word_times
 
 from realtime_subtitles.app import speech_models
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
@@ -56,7 +63,7 @@ from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import LISTENING, StreamNotice
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH, FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent, pieces_of
-from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, EngineMaker, SherpaTransducerEngine, load_transducer
+from realtime_subtitles.recognition.sherpa_engine import DEFAULT_THREADS, WHOLE_SENTENCE, EngineMaker, SherpaTransducerEngine, load_transducer
 
 FOLDERS = {"ar": "ar_eg", "de": "de_de", "en": "en_us", "es": "es_419", "fr": "fr_fr", "hi": "hi_in", "it": "it_it",
            "ja": "ja_jp", "ko": "ko_kr", "nl": "nl_nl", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "uk": "uk_ua",
@@ -66,6 +73,7 @@ PAUSE_SECONDS = 2.5  # longer than the silence that closes a line
 LINE_CLOSING_SILENCE = 1.2  # Settings Contract row 19
 WINDOW_SECONDS = 0.04  # the window reads its queue this often: the worst case for the screen
 PARTIAL_TARGET = 1.2  # Step 3: 90% of words on screen within this
+SAME_WORD = 0.1  # s: a re-reading may move a word's time this much
 END_MARKS = "。.？?！!।؟…"
 WAVE_PCM, WAVE_FLOAT = 1, 3
 
@@ -167,13 +175,17 @@ class WordDelays:
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         if self._began is None:
             self._began = self._clock() - samples.size / RECOGNIZER_RATE
-        started = self._clock()
+        started, phrase_start = self._clock(), getattr(self._engine, "_at", 0.0)
         events = self._engine.accept(samples)
         took = self._clock() - started
         self.busy += took
         self.heard += samples.size / RECOGNIZER_RATE
         if took > self.pieces.seconds:
             self.slow.append((started, took))
+        self._time(events, phrase_start)
+        return events
+
+    def _time(self, events: list[RecognitionEvent], phrase_start: float) -> None:
         result = self._tap.take()
         if events and result is not None and len(result.timestamps):
             line_start = events[-1].end - result.timestamps[-1]  # the model times words from the line's start
@@ -182,10 +194,50 @@ class WordDelays:
             self._counted = len(result.timestamps)
         if any(event.kind == FINAL for event in events):
             self._counted = 0
-        return events
 
     def finish(self) -> list[RecognitionEvent]:
         return self._engine.finish()
+
+
+class ReadingTap:
+    """Stands in front of a loaded whole-sentence model, keeping each thread's latest reading."""
+
+    def __init__(self, recognizer):
+        self._recognizer, self._latest = recognizer, {}
+
+    def __getattr__(self, name):
+        return getattr(self._recognizer, name)
+
+    def decode_stream(self, stream) -> None:
+        self._recognizer.decode_stream(stream)
+        self._latest[threading.get_ident()] = stream.result
+
+    def take(self):
+        return self._latest.pop(threading.get_ident(), None)
+
+
+class RereadDelays(WordDelays):
+    """WordDelays for a re-read model: its readings are timed from the phrase's start, and may change their words."""
+
+    rewords = True
+
+    def __init__(self, engine, tap: ReadingTap, clock=time.perf_counter):
+        super().__init__(engine, tap, clock)
+        self._latest_word = -1.0  # when the newest word already timed was spoken
+
+    def choose(self, one_sentence: bool) -> None:
+        self._engine.choose(one_sentence)
+
+    def _time(self, events: list[RecognitionEvent], phrase_start: float) -> None:
+        reading = self._tap.take()
+        if reading is None or not any(event.text for event in events):
+            return
+        shown = self._clock() - self._began + WINDOW_SECONDS
+        phrase_start -= self._engine.silence_around  # a reading's times begin with its silence
+        for at in word_times(reading.tokens, reading.timestamps):
+            if phrase_start + at > self._latest_word + SAME_WORD:
+                self._latest_word = phrase_start + at
+                self.delays.append(shown - self._latest_word)
 
 
 def share_within(delays: list[float], target: float) -> float:
@@ -196,29 +248,37 @@ def _folder(spec: models.ModelSpec, root: Path | None) -> Path:
     return root / spec.key if root else models.model_dir(spec)
 
 
-def _audio_for(spoken: str, seconds: float, offset: float) -> np.ndarray:
+def _audio_for(spoken: str, seconds: float, offset: float, pause: float = PAUSE_SECONDS) -> np.ndarray:
     """The recordings for a spoken language, repeated to last seconds, begun offset of the way through."""
     if spoken == EN_ZH:
         once = read_wav_16k(slice_dir() / SLICE_WAV)
     else:
         languages = ("ja", "ko", "fr", "en") if spoken == DETECT else (spoken,)
         once, _ = join([clip for code in languages for clip in
-                        clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], 60 // len(languages))])
+                        clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], 60 // len(languages))], pause)
     once = np.roll(once, -round(once.size * offset))
     length = round(seconds * RECOGNIZER_RATE)
     return np.tile(once, int(np.ceil(length / once.size)))[:length]
 
 
+def _reread(key: str) -> bool:
+    return models.load_model_spec(key).kind in WHOLE_SENTENCE
+
+
+def _tap_for(key: str):
+    return ReadingTap if _reread(key) else TokenTap
+
+
 def load_command(args) -> dict:
     """Both sources at the live pace for args.minutes."""
     chosen = {source: spoken for source, spoken in ((PC_AUDIO, args.pc), (MICROPHONE, args.mic)) if spoken != "off"}
-    recordings = {source: LoopedRecording(_audio_for(spoken, args.minutes * 60, 0.5 * number))
+    recordings = {source: LoopedRecording(_audio_for(spoken, args.minutes * 60, 0.5 * number, args.pause))
                   for number, (source, spoken) in enumerate(chosen.items())}
     taps, engines = {}, {}
 
     def tapped(key: str, *settings) -> EngineMaker:
         maker = EngineMaker(key, *settings)
-        taps[key] = maker.recognizer = TokenTap(maker.recognizer)  # the model's word times
+        taps[key] = maker.recognizer = _tap_for(key)(maker.recognizer)  # the model's word times
         return maker
 
     speech_models.EngineMaker = tapped
@@ -226,8 +286,8 @@ def load_command(args) -> dict:
     speech.use(args.threads, LINE_CLOSING_SILENCE)
     began = time.perf_counter()
     for source, spoken in chosen.items():
-        engine = speech.engine(source, spoken).result()
-        engines[source] = WordDelays(engine, taps[models.for_spoken(spoken)[0].key])
+        engine, key = speech.engine(source, spoken).result(), models.for_spoken(spoken)[0].key
+        engines[source] = (RereadDelays if _reread(key) else WordDelays)(engine, taps[key])
     print(f"loaded in {time.perf_counter() - began:.0f} s", file=sys.stderr, flush=True)
     plans = [StreamPlan(source, lambda source=source: RecordingStream(recording_device(source), recordings[source]),
                         lambda source=source: engines[source]) for source in chosen]
@@ -258,15 +318,23 @@ def load_command(args) -> dict:
 
 def accuracy_command(args) -> dict:
     """Each language alone, as fast as the PC can."""
-    spec, _ = models.for_spoken(DETECT)
+    many, _ = models.for_spoken(DETECT)
     clips = {code: clips_from(data_root() / "test-sets" / "fleurs" / FOLDERS[code], args.clips) for code in args.languages}
-    recognizer = load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE)
+    recognizer, makers = None, {}
     report = {"told": "the language" if not args.detect else DETECT, "languages": {}}
     for code in args.languages:
         audio, starts = join(clips[code])
-        engine = SherpaTransducerEngine(spec, Path(), PC_AUDIO, recognizer=recognizer, language=DETECT if args.detect else code)
-        events, speed = run_stream(engine, audio, spec.chunk_seconds, paced=False, lead_seconds=spec.lead_seconds)
-        first, found = 4 if code in BY_CHARACTER else 2, {"real_time_factor": round(speed.real_time_factor, 3)}
+        spec = many if args.detect or args.streaming else models.for_spoken(code)[0]
+        if _reread(spec.key):
+            if spec.key not in makers:
+                makers[spec.key] = EngineMaker(spec.key, args.threads)
+            engine = makers[spec.key](PC_AUDIO, code)
+        else:
+            recognizer = recognizer or load_transducer(spec, _folder(spec, args.models), args.threads, LINE_CLOSING_SILENCE)
+            engine = SherpaTransducerEngine(spec, Path(), PC_AUDIO, recognizer=recognizer,
+                                            language=DETECT if args.detect else code)
+        events, speed = run_stream(engine, audio, pieces_of(engine).seconds, paced=False, lead_seconds=pieces_of(engine).lead)
+        first, found = 4 if code in BY_CHARACTER else 2, {"model": spec.key, "real_time_factor": round(speed.real_time_factor, 3)}
         for name, keep, show in (("all", None, print if args.show else None), ("without_digits", no_digits, None)):
             result = judge(events, clips[code], starts, first, show, keep)
             found[name] = {
@@ -287,10 +355,12 @@ def main(argv=None) -> int:
     load.add_argument("--pc", default="ja", help="a language code, en_zh, detect or off")
     load.add_argument("--mic", default="en_zh", help="a language code, en_zh, detect or off")
     load.add_argument("--minutes", type=float, default=10)
+    load.add_argument("--pause", type=float, default=PAUSE_SECONDS, help="seconds of silence between sentences")
     accuracy = commands.add_parser("accuracy", help="error rates and first words, language by language")
     accuracy.add_argument("languages", nargs="+", choices=sorted(FOLDERS))
     accuracy.add_argument("--clips", type=int, default=40, help="sentences a language")
     accuracy.add_argument("--detect", action="store_true", help="let the model find the language")
+    accuracy.add_argument("--streaming", action="store_true", help="the model of many languages, though another is re-read")
     accuracy.add_argument("--show", action="store_true", help="print each sentence and what was heard")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")

@@ -300,6 +300,7 @@ language_guess = ""
 vad = "silero-vad"
 # Re-read every 1.0 s: a reading takes it longer than SenseVoice (0.40 s, median,
 # against 0.23-0.38), as in the trial (docs/pc-test-report.md, "Re-reading trial").
+silence_around = 0.3  # without it, words go missing (docs/pc-test-report.md, "Step 5", 2026-12-25)
 read_every = 1.0
 
 # remote_path is the file's path inside the archive. Each sha256 was taken by

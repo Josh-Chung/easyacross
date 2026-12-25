@@ -20,7 +20,15 @@ A song must not depend on the voice detector: fed sound whose loudness boost
 changed with every piece, it heard voice in 17% of a French song (83% at a
 fixed boost), and most of the song was lost (docs/pc-test-report.md,
 "Re-reading trial"). So any sound louder than LOUD keeps a phrase open as
-voice does, and the boost changes slowly (DECAY).
+voice does, and the boost of what the model reads changes slowly (DECAY).
+
+A quiet speaker after a loud one must be heard too: with that slow boost the
+detector missed them, and most lost words were never read at all
+(docs/pc-test-report.md, "Step 5"). So the detector has a boost of its own
+that follows the speaker within seconds (VOICE_DECAY), and needs to be less
+sure of a voice (VOICE). And a model may need silence on both sides of each
+reading (silence_around): without it Parakeet left words out, or read nothing
+at all, while SenseVoice heard songs worse with it.
 
 A sentence end at the very edge of the sound is shown only once two readings
 agree on it: a whole-sentence model ends what it reads with a period, which
@@ -53,6 +61,8 @@ LOUD = 0.02  # a piece this loud (root mean square, before the boost) keeps a ph
 BACK = 0.12  # a cut lets go of the sound up to this long before the next word
 TARGET, MOST, FLOOR = 0.5, 8.0, 0.03  # the boost brings the loudest recent sound to TARGET, at most MOST times
 DECAY = 0.9999  # how fast the loudest recent sound is forgotten, per piece
+VOICE = 0.3  # how sure of a voice the detector must be, 0 to 1 (its default is 0.5)
+VOICE_DECAY, VOICE_FLOOR = 0.95, 0.01  # the detector's own boost: forgets faster, and treats less than this as noise
 ENDS = "。？！.?!\u061f\u0964"
 EDGE = ENDS + "，、,;；:："  # marks hidden at a partial's end until two readings agree
 _UNSPOKEN = re.compile(r"[\s。？！.?!、，,;；:：\u061f\u0964]+")
@@ -73,15 +83,19 @@ class VoiceDetector:
     def __init__(self, model: Path, pause: float = PAUSE):
         config = sherpa_onnx.VadModelConfig()
         config.silero_vad.model = str(model)
+        config.silero_vad.threshold = VOICE
         config.silero_vad.min_silence_duration = pause
         config.silero_vad.min_speech_duration = 0.1
         config.sample_rate = RECOGNIZER_RATE
         self._vad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=30)
         self._window = config.silero_vad.window_size
         self._pending = np.zeros(0, np.float32)
+        self._peak = 0.05  # the loudest recent sound, for the detector's own boost
 
     def hears(self, samples: np.ndarray) -> bool:
-        self._pending = np.concatenate([self._pending, samples])
+        """samples: the sound as captured, before any boost."""
+        self._peak = max(VOICE_FLOOR, self._peak * VOICE_DECAY, float(np.abs(samples).max()) if samples.size else 0.0)
+        self._pending = np.concatenate([self._pending, (samples * (TARGET / self._peak)).astype(np.float32)])
         whole = len(self._pending) // self._window * self._window
         for offset in range(0, whole, self._window):
             self._vad.accept_waveform(self._pending[offset : offset + self._window])
@@ -99,11 +113,12 @@ class RereadingEngine:
     """
 
     def __init__(self, recognizer, detector, source: str, spoken: str = "", read_every: float = READ_EVERY,
-                 clock=time.perf_counter):
+                 clock=time.perf_counter, silence_around: float = 0.0):
         self.pieces = Pieces(PIECE_SECONDS)
         self.rewords = True  # a partial may change what it showed: one sentence per line cuts finals only
         self._recognizer, self._detector, self._clock = recognizer, detector, clock
         self._source, self._spoken, self._read_every = source, spoken, read_every
+        self.silence_around = silence_around  # seconds of silence put on each side of a reading
         self._sentences = True  # sentence ends close lines: one sentence per line
         self._peak = 0.05  # the loudest recent sound, for the boost
         self._seen = 0  # samples taken
@@ -124,8 +139,8 @@ class RereadingEngine:
         loud = float(np.sqrt(np.mean(np.square(samples)))) >= LOUD if samples.size else False
         self._quiet = 0.0 if loud else self._quiet + samples.size / RECOGNIZER_RATE
         self._peak = max(FLOOR, self._peak * DECAY, float(np.abs(samples).max()) if samples.size else 0.0)
-        samples = np.clip(samples * min(MOST, TARGET / self._peak), -1, 1).astype(np.float32)
         voice = self._detector.hears(samples) or self._quiet < PAUSE
+        samples = np.clip(samples * min(MOST, TARGET / self._peak), -1, 1).astype(np.float32)
         self._seen += samples.size
         if self._phrase is None:
             self._lead = np.concatenate([self._lead, samples])[-round(LEAD * RECOGNIZER_RATE):]
@@ -148,10 +163,12 @@ class RereadingEngine:
     def _read(self, sound: np.ndarray) -> tuple[list[str], list[float]]:
         began = self._clock()
         stream = self._recognizer.create_stream()
-        stream.accept_waveform(RECOGNIZER_RATE, sound)
+        silence = np.zeros(round(self.silence_around * RECOGNIZER_RATE), np.float32)
+        stream.accept_waveform(RECOGNIZER_RATE, np.concatenate([silence, sound, silence]))
         self._recognizer.decode_stream(stream)
         self._cost = self._clock() - began
-        tokens, times = list(stream.result.tokens), list(stream.result.timestamps)
+        tokens = list(stream.result.tokens)
+        times = [min(max(0.0, at - self.silence_around), sound.size / RECOGNIZER_RATE) for at in stream.result.timestamps]
         return tokens, times + [times[-1] if times else 0.0] * (len(tokens) - len(times))
 
     def _event(self, kind: str, text: str, start: float, end: float) -> RecognitionEvent:

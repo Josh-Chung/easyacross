@@ -300,7 +300,7 @@ class EngineMaker:
         """language: what the source is told is spoken, for a model that takes one (models.for_spoken)."""
         if self._spec.kind in WHOLE_SENTENCE:  # each source its own voice detector: it keeps the stream's state
             return RereadingEngine(self.recognizer, VoiceDetector(self._vad), source, language,
-                                   self._spec.read_every or READ_EVERY)
+                                   self._spec.read_every or READ_EVERY, silence_around=self._spec.silence_around)
         engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer, language)
         if not self._spec.punctuation:
             return engine

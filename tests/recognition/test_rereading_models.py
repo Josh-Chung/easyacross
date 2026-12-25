@@ -57,6 +57,22 @@ def test_a_re_read_model_shows_words_while_people_speak_and_hears_them_well(load
     assert total.rate < 0.2, f"{code}: {100 * total.rate:.1f}% errors"
 
 
+def test_a_quiet_speaker_is_heard_after_a_loud_one(loaded):
+    """The detector heard nothing of a quiet sentence after a loud one, so no word of it was read (2026-12-25)."""
+    code, maker, clips = loaded
+    loud = clips[0].samples * (0.9 / np.abs(clips[0].samples).max())
+    quiet = clips[1].samples * (0.03 / np.abs(clips[1].samples).max())
+    events = heard(maker(PC_AUDIO, code), np.concatenate([loud, GAP, quiet, GAP]))
+    lines = " ".join(event.text for event in events if event.kind == FINAL)
+    assert score(f"{clips[0].reference} {clips[1].reference}", lines).rate < 0.2
+
+
+def test_faint_noise_shows_no_words(loaded):
+    code, maker, _ = loaded
+    noise = np.random.default_rng(2).normal(0, 0.001, 20 * RATE).astype(np.float32)
+    assert [event.text for event in heard(maker(PC_AUDIO, code), noise) if event.text] == []
+
+
 def test_both_sources_can_read_with_one_loaded_model_at_the_same_time(loaded):
     """The app loads a model once for both sources (EngineMaker): two readings at once read as each does alone."""
     code, maker, clips = loaded
