@@ -7,14 +7,19 @@ sound, or 1.3 times what the last reading took if that is longer, so
 readings never pile up on a slow PC. Each reading is a partial, and a word
 already shown may still change in the next one.
 
-A line closes as a final in three ways:
+A line closes as a final in four ways:
 - **A sentence end two readings agree on,** once the words after it are
   TAIL seconds old: the next words may still join the sentence until then.
   Its sound is let go, and the phrase goes on from there.
-- **A long phrase** with no such end, past LONG seconds, is cut at its
-  longest gap between two words; past HARD, it closes whole.
+- **Words that stopped** while the sound goes on, as noise or music does:
+  two readings agree, and the last word is STILL seconds old.
+- **A long phrase** with none of these, past LONG seconds, is cut before a
+  word, at the longest gap that is still RECENT, so the line shows soon
+  after its last word. With no such gap for WAIT seconds more, any gap will
+  do; past HARD, it closes whole.
 - **The end of the phrase:** voice is heard no more, and the sound has been
-  quiet for PAUSE seconds. Then the whole phrase is read once more.
+  quiet for PAUSE seconds. Then the whole phrase is read once more, unless
+  the last reading already heard all but that quiet.
 
 A song must not depend on the voice detector: fed sound whose loudness boost
 changed with every piece, it heard voice in 17% of a French song (83% at a
@@ -53,7 +58,11 @@ PIECE_SECONDS = 0.224  # the sound taken at a time: seven of the voice detector'
 READ_EVERY = 0.67  # new sound between two readings, at least, unless the model's spec gives its own: three pieces
 SLOWER = 1.3  # ... or this many times what the last reading took, when that is longer
 TAIL = 0.9  # a sentence closes only once the words after it are this many seconds old
-LONG = 9.0  # a phrase with no sentence end is cut past this many seconds, at its longest gap
+NEW = 0.5  # a word newer than this may still change, so a long phrase is not cut after it
+STILL = 1.2  # no new word for this many seconds, though the sound goes on, closes the line
+LONG = 9.0  # a phrase with no sentence end is cut past this many seconds, unless the model's spec gives its own
+RECENT = 2.3  # ... at a gap whose line shows within this many seconds of its last word, the reading's own time in it
+WAIT = 1.5  # ... or, after this many seconds with no such gap, at the longest of all
 HARD = 18.0  # past this, a phrase with no gap to cut at closes whole, so a reading never grows without end
 LEAD = 0.5  # sound kept from before the voice starts, so its first syllable is not cut
 PAUSE = 0.6  # quiet that ends a phrase
@@ -65,6 +74,7 @@ VOICE = 0.3  # how sure of a voice the detector must be, 0 to 1 (its default is 
 VOICE_DECAY, VOICE_FLOOR = 0.95, 0.01  # the detector's own boost: forgets faster, and treats less than this as noise
 ENDS = "。？！.?!\u061f\u0964"
 EDGE = ENDS + "，、,;；:："  # marks hidden at a partial's end until two readings agree
+_WORD_START = re.compile(r"[\s\u2581\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")  # a cut goes before such a token only
 _UNSPOKEN = re.compile(r"[\s。？！.?!、，,;；:：\u061f\u0964]+")
 
 
@@ -113,12 +123,13 @@ class RereadingEngine:
     """
 
     def __init__(self, recognizer, detector, source: str, spoken: str = "", read_every: float = READ_EVERY,
-                 clock=time.perf_counter, silence_around: float = 0.0):
+                 clock=time.perf_counter, silence_around: float = 0.0, long: float = LONG):
         self.pieces = Pieces(PIECE_SECONDS)
         self.rewords = True  # a partial may change what it showed: one sentence per line cuts finals only
         self._recognizer, self._detector, self._clock = recognizer, detector, clock
         self._source, self._spoken, self._read_every = source, spoken, read_every
         self.silence_around = silence_around  # seconds of silence put on each side of a reading
+        self._long = long  # a phrase with no sentence end is cut past this many seconds
         self._sentences = True  # sentence ends close lines: one sentence per line
         self._peak = 0.05  # the loudest recent sound, for the boost
         self._seen = 0  # samples taken
@@ -128,6 +139,7 @@ class RereadingEngine:
         self._at = 0.0  # where the phrase starts on the stream's clock
         self._read_at = 0.0  # how long the phrase was at its last reading
         self._cost = 0.0  # what the last reading took
+        self._whole: tuple[list[str], list[float]] | None = None  # the last reading, if the phrase is still all of it
         self._before = ""  # the open text of the last reading
         self._shown = ""  # the words a partial of this phrase shows now
 
@@ -148,6 +160,7 @@ class RereadingEngine:
                 return []
             self._phrase, self._lead = self._lead, self._lead[:0]
             self._at, self._read_at, self._before, self._shown = (self._seen - self._phrase.size) / RECOGNIZER_RATE, 0.0, "", ""
+            self._whole = None
         else:
             self._phrase = np.concatenate([self._phrase, samples])
         if not voice:
@@ -175,8 +188,9 @@ class RereadingEngine:
         return RecognitionEvent(kind, text, self._source, start, end, "", self._spoken)
 
     def _close(self) -> list[RecognitionEvent]:
-        """The phrase has ended: read whole once more, it is the line."""
-        tokens, times = self._read(self._phrase)
+        """The phrase has ended: read whole, it is the line."""
+        unread = self._phrase.size / RECOGNIZER_RATE - self._read_at
+        tokens, times = self._whole if self._whole and unread <= PAUSE else self._read(self._phrase)
         text, end = _text(tokens).strip(), self._at + self._phrase.size / RECOGNIZER_RATE
         start = self._at + (times[0] if times else 0.0)
         self._phrase = None
@@ -186,10 +200,11 @@ class RereadingEngine:
 
     def _reread(self, long: float) -> list[RecognitionEvent]:
         tokens, times = self._read(self._phrase)
-        self._read_at, out = long, []
+        self._read_at, self._whole, out = long, (tokens, times), []
         if long > LONG and not _plain(_text(tokens)):  # long sound with no words, as music: only the lead is kept
             where = long - LEAD
             self._phrase, self._at, self._read_at = self._phrase[-round(LEAD * RECOGNIZER_RATE):], self._at + where, LEAD
+            self._whole = None
             return out
         cut = self._cut(tokens, times, long)
         if cut:
@@ -198,7 +213,7 @@ class RereadingEngine:
             if _plain(head):
                 out.append(self._event(FINAL, head, self._at + times[0], self._at + where))
             self._phrase = self._phrase[round(where * RECOGNIZER_RATE):]
-            self._at, self._read_at, self._shown = self._at + where, long - where, ""
+            self._at, self._read_at, self._shown, self._whole = self._at + where, long - where, "", None
             tokens, times = tokens[cut:], [t - where for t in times[cut:]]
         text, agreed = _text(tokens).strip(), self._before
         self._before = text
@@ -218,9 +233,21 @@ class RereadingEngine:
                 mark = tokens[i].strip()[-1:]
                 if mark and mark in ENDS and times[i + 1] < long - TAIL and agreed.startswith(_plain(_text(tokens[: i + 1]))):
                     cut = i + 1
-        if cut or long <= LONG:
+        if cut:
             return cut
-        gaps = [(times[i + 1] - times[i], i + 1) for i in range(len(tokens) - 1) if long * 0.35 < times[i] < long - TAIL]
+        words = [at for at, token in zip(times, tokens) if _plain(token)]
+        if words and long - words[-1] > STILL and _plain(self._before) == _plain(_text(tokens)):
+            return len(tokens)
+        if long <= self._long:
+            return 0
+        gaps = [(times[i + 1] - times[i], i + 1) for i in range(len(tokens) - 1) if _WORD_START.match(tokens[i + 1])]
+        oldest = long - max(RECENT - self._cost, NEW + 0.8)  # however slow the reading, some gap must do
+        recent = [(gap, i) for gap, i in gaps if oldest < times[i - 1] < long - NEW]
+        if recent:
+            return max(recent)[1]
+        if long < self._long + WAIT:
+            return 0
+        gaps = [(gap, i) for gap, i in gaps if long * 0.35 < times[i - 1] < long - TAIL]
         if gaps:
             return max(gaps)[1]
         return len(tokens) if long > HARD else 0  # no gap to cut at: whole, once it is very long

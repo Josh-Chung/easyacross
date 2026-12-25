@@ -138,8 +138,9 @@ language a whole-sentence model covers.
   when two readings agree on its sentence, at a pause, or at a quiet moment
   in a long phrase.
 - **What it gained** (2026-12-21 to 12-25): errors on FLEURS sentences,
-  Japanese 8.4% against 16.3%, Korean 7.9% against 10.0%, French 5.5%
-  against 13.3%; lyrics heard right, Korean 75% against 25%; speech with no
+  whole sentences, Japanese 8.4% against 16.3%, Korean 7.9% against 10.0%,
+  French 5.5% against 13.3%; in the app, reading while people speak, 11.1%,
+  7.3% and 9.0%; lyrics heard right, Korean 75% against 25%; speech with no
   new text for over 2 s, French 5 s against 18 s in 2 1/2 minutes. What it
   costs: 16-22% of the characters shown change a moment later.
 - **A song must not depend on the voice detector.** Fed sound whose
@@ -163,9 +164,10 @@ language a whole-sentence model covers.
   language: told one, it heard FLEURS no better. One loaded copy of each
   model serves both sources.
 - **With one sentence per line off,** a re-read line ends at a pause (0.6 s
-  of quiet) or, past 9 s, at its longest gap between words. With it on, a
-  line closes at a sentence end two readings agree on; a partial is never
-  cut early, since its words may still change.
+  of quiet), once no new word has come for 1.2 s though the sound goes on,
+  or, past 9 s (7 s with Parakeet), at a recent gap between words. With it
+  on, a line also closes at a sentence end two readings agree on; a partial
+  is never cut early, since its words may still change.
 - **Shown words a last reading takes back** (a cough, music) leave the
   window; nothing is translated or saved.
 - Not merged before the instruction files allow re-reading

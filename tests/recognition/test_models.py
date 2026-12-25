@@ -168,8 +168,8 @@ def test_every_language_a_model_re_reads_is_one_the_app_offers_and_each_has_its_
         assert set(languages) <= set(models.spoken_languages()) and spec.kind in ("sense_voice", "offline_transducer")
         assert [helper.key for helper in models.with_helpers(spec)] == [key, "silero-vad"]
     parakeet = models.load_model_spec("parakeet-tdt-0.6b-v3-int8")
-    assert (parakeet.license, parakeet.model_type, parakeet.read_every, parakeet.archive_size) == (
-        "CC-BY-4.0", "nemo_transducer", 1.0, 488343609)
+    assert (parakeet.license, parakeet.model_type, parakeet.read_every, parakeet.cut_after, parakeet.archive_size) == (
+        "CC-BY-4.0", "nemo_transducer", 1.0, 7.0, 488343609)
 
 
 def test_the_app_s_models_are_each_listed_once_with_their_helper():

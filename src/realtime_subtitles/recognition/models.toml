@@ -303,6 +303,7 @@ vad = "silero-vad"
 # against 0.23-0.38), as in the trial (docs/pc-test-report.md, "Re-reading trial").
 silence_around = 0.3  # without it, words go missing (docs/pc-test-report.md, "Step 5", 2026-12-25)
 read_every = 1.0
+cut_after = 7.0  # long phrases take it too long to read: more lines on time than at 9 s, and no more errors
 
 # remote_path is the file's path inside the archive. Each sha256 was taken by
 # the agent from the archive above, after the archive matched its digest; the

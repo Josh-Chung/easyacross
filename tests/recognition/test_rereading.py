@@ -159,9 +159,8 @@ def test_an_end_at_the_edge_of_the_sound_shows_once_two_readings_agree():
     engine, _ = make(words("bonjour je suis ici", 0.5), period_at_edge=True)
     events = run(engine, voiced(6.0, [(0.448, 4.032)]), finish=False)
     shown = [event.text for event in partials(events)]
-    growing = shown[: shown.index("bonjour je suis ici")]
-    assert growing and not any(text.endswith(".") for text in growing)
-    assert shown[-1] == "bonjour je suis ici."  # the words stopped growing: two readings agree on its end
+    assert shown[-1] == "bonjour je suis ici" and not any(text.endswith(".") for text in shown)
+    assert [line.text for line in finals(events)] == ["bonjour je suis ici."]  # two readings agree on its end
 
 
 def test_a_long_phrase_with_no_sentence_end_is_cut_at_its_longest_gap():
@@ -237,3 +236,60 @@ def test_the_silence_a_model_needs_is_around_each_reading_and_out_of_its_times()
     edge = round(0.3 * RATE)
     assert sounds and not any(heard[:edge].any() or heard[-edge:].any() for heard in sounds)
     assert (line.text, line.end) == (expected.text, expected.end) and line.start == pytest.approx(expected.start, abs=0.01)
+
+
+def test_a_long_phrase_is_cut_at_a_recent_gap_not_a_longer_old_one():
+    said = words(" ".join(f"m{i}" for i in range(14)), 0.2) + words(" ".join(f"n{i}" for i in range(10)), 5.0)
+    said += words(" ".join(f"o{i}" for i in range(20)), 8.3)  # gaps of 0.9 s at 5 s, and of 0.6 s at 8.3 s
+    engine, _ = make(said)
+    events = run(engine, voiced(15.0, [(0.0, 14.0)]), finish=False)
+    when, first = next((at, event) for at, event in events if event.kind == FINAL)
+    assert first.text.endswith("n9") and when - 7.7 <= 2.5  # its last word was at 7.7 s
+
+
+def test_a_slow_reading_leaves_only_newer_gaps_to_cut_at():
+    said = words(" ".join(f"m{i}" for i in range(60)), 0.2)
+    said = [(at + (0.2 if at > 7.4 else 0.0), word) for at, word in said]  # a gap that is too old after a slow reading
+    engine, model = make(said, cost=lambda seconds: seconds / 9)
+    size, late = PIECE, []
+    sound = voiced(20.0, [(0.0, 19.0)])
+    for i in range(0, sound.size, size):
+        model.clock.now = max(model.clock.now, (i + size) / RATE)
+        for event in engine.accept(sound[i : i + size]):
+            if event.kind == FINAL:
+                last = max(at for at, _ in said if at <= event.end)
+                late.append(model.clock.now - last)
+    assert late and max(late) <= 2.5
+
+
+def test_a_cut_never_splits_a_word():
+    said = []
+    for i in range(30):  # each word in two tokens, its longest gap inside it
+        said += [(0.2 + i * 0.5, f"\u2581a{i}"), (0.2 + i * 0.5 + 0.35, "b")]
+    engine, _ = make(said)
+    lines = finals(run(engine, voiced(16.0, [(0.0, 15.4)])))
+    assert len(lines) > 1 and all(line.text.endswith("b") and line.text.startswith("a") for line in lines)
+
+
+def test_a_line_closes_when_sound_goes_on_with_no_new_words():
+    engine, _ = make(words("bonjour je suis ici", 0.5) + words("encore moi", 6.0))
+    events = run(engine, voiced(9.0, [(0.0, 8.064)]))
+    when, first = next((at, event) for at, event in events if event.kind == FINAL)
+    assert first.text == "bonjour je suis ici" and 1.4 + rereading.STILL <= when <= 1.4 + 2.5
+    assert [line.text for line in finals(events)] == ["bonjour je suis ici", "encore moi"]
+
+
+def test_the_pause_needs_no_reading_when_the_last_one_heard_every_word():
+    engine, model = make(words("bonjour je suis ici", 0.5))
+    events = run(engine, voiced(4.0, [(0.0, 1.792)]))
+    lengths = [length for _, length in model.reads]
+    (line,) = finals(events)
+    assert line.text == "bonjour je suis ici" and lengths == pytest.approx([3 * PIECE_SECONDS * n for n in range(1, len(lengths) + 1)])
+
+
+def test_a_model_may_be_cut_earlier_than_long():
+    clock = Clock()
+    engine = RereadingEngine(Model(words(" ".join(f"m{i}" for i in range(40)), 0.2), clock), Detector(), PC_AUDIO, "fr",
+                             clock=clock, long=5.0)
+    events = run(engine, voiced(10.0, [(0.0, 9.0)]), finish=False)
+    assert next(at for at, event in events if event.kind == FINAL) < 6.0

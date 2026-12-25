@@ -46,6 +46,7 @@ class ModelSpec:
     replaces: str = ""  # key of the model this one took the place of
     languages: tuple[str, ...] = ()  # the spoken languages it can be told, by sherpa-onnx's codes; none: it takes no language
     read_every: float = 0.0  # re-read (recognition/rereading.py): seconds between readings; 0: READ_EVERY
+    cut_after: float = 0.0  # re-read: seconds after which a phrase with no sentence end is cut; 0: LONG
     silence_around: float = 0.0  # re-read: seconds of silence the model needs on each side of a reading
 
     def path_of(self, folder: Path, role: str) -> Path:
@@ -94,6 +95,7 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         replaces=entry.get("replaces", ""),
         languages=tuple(entry.get("languages", ())),
         read_every=entry.get("read_every", 0.0),
+        cut_after=entry.get("cut_after", 0.0),
         silence_around=entry.get("silence_around", 0.0),
     )
 

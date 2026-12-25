@@ -17,7 +17,7 @@ import sherpa_onnx
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
 from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, Pieces, RecognitionEvent, SentenceTracker, pieces_of
 from realtime_subtitles.recognition.models import ModelSpec, load_model_spec, model_dir
-from realtime_subtitles.recognition.rereading import READ_EVERY, RereadingEngine, VoiceDetector
+from realtime_subtitles.recognition.rereading import LONG, READ_EVERY, RereadingEngine, VoiceDetector
 
 # Silence fed after the last chunk so the model decodes the stream's tail:
 # one 480 ms chunk plus the encoder's look-ahead, with room to spare.
@@ -300,7 +300,8 @@ class EngineMaker:
         """language: what the source is told is spoken, for a model that takes one (models.for_spoken)."""
         if self._spec.kind in WHOLE_SENTENCE:  # each source its own voice detector: it keeps the stream's state
             return RereadingEngine(self.recognizer, VoiceDetector(self._vad), source, language,
-                                   self._spec.read_every or READ_EVERY, silence_around=self._spec.silence_around)
+                                   self._spec.read_every or READ_EVERY, silence_around=self._spec.silence_around,
+                                   long=self._spec.cut_after or LONG)
         engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer, language)
         if not self._spec.punctuation:
             return engine
