@@ -46,3 +46,4 @@
 | 2026-12-25 | Size ceiling (the file over 32 KB before #2's recognition decision): the keep-warm decision (built, tested, merged) moved verbatim to `MEMORY-archive.md` and joined its area; #2's models row marked Superseded in part |
 | 2026-12-25 | Size ceiling (180 bytes left) and Josh's OK to split: gate evidence and old Cleanup Log lines moved from `MEMORY-archive.md` to the new `MEMORY-archive-history.md`; three finished Lines decisions (line-closing silence 1.2 s; Settings rows 9, 17 and 19; the comma past 30) moved verbatim to `MEMORY-archive.md` |
 | 2026-12-25 | Size ceiling: 1 solved Error rows moved to `MEMORY-archive-errors.md`; the earlier line here to the history file |
+| 2026-12-26 | Size ceiling: the models' folder decision (built, tested) moved to `MEMORY-archive.md`; the earlier line here to the history file |

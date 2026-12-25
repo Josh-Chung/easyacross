@@ -8,6 +8,11 @@ order: 2 threads with both sources; if that is too slow, 1 thread with both;
 if that is still too slow, one source only, with whichever thread count was
 faster. It stops at the first setup that keeps up and recommends it.
 
+My languages (issue #2, PRD F12; Josh, 2026-12-26) measures the speech models
+of the languages the user chose for the two sources instead. Where they are a
+heavy mix, one lighter model for both is tried before 1 thread, and one source
+is the slower one. The slice is still what plays, so there is no accuracy.
+
 The real-time factor is the time the recognizer works divided by the length
 of the audio: at most 0.5 per stream keeps up with room to spare (RE4). The
 accuracy is the mixed error rate on the slice: Chinese by character, English
@@ -17,6 +22,7 @@ holds numbers only.
 
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,21 +34,23 @@ from realtime_subtitles.pctest.scoring import Score
 from realtime_subtitles.recognition.engine import CHUNK_SECONDS, MICROPHONE, PC_AUDIO, Engine
 
 MINUTES = 10  # per run, both sources running (RE4)
-MOST_RUNS = 3
+MOST_RUNS = 3  # one more where the lighter model can be tried
 BOTH = (PC_AUDIO, MICROPHONE)
-ONE = (PC_AUDIO,)  # the slice plays on one source; either source would load the PC the same
 
 
 @dataclass(frozen=True)
 class Setup:
     threads: int
     sources: tuple[str, ...]
+    lighter: bool = False  # one lighter model hears both languages (app/two_models.py)
 
     @property
     def label(self) -> str:
         threads = threads_text(self.threads)
-        return t("{threads}, both sources", threads=threads) if len(self.sources) > 1 else \
-            t("{threads}, one source only", threads=threads)
+        if len(self.sources) == 1:
+            return t("{threads}, one source only", threads=threads)
+        return t("{threads}, both sources, one lighter model", threads=threads) if self.lighter else \
+            t("{threads}, both sources", threads=threads)
 
 
 def threads_text(count: int) -> str:
@@ -56,7 +64,7 @@ class Measurement:
     max_lag_seconds: float
     cpu_percent: float
     peak_memory_mb: int
-    error_rate: float  # the mixed error rate on the slice
+    error_rate: float | None  # the mixed error rate on the slice; None for the user's own languages
 
     @property
     def worst(self) -> float:
@@ -73,58 +81,99 @@ class Advice:
     threads: int  # the thread count to use
     one_source: bool  # run one source at a time
     text: str
+    lighter: bool = False  # change to one lighter model for both languages
 
 
-def next_setup(done: list[Measurement]) -> Setup | None:
-    """The setup to measure next, or None: the last one kept up, or every setup has been tried."""
+def next_setup(done: list[Measurement], lighter: bool = False, can_lighten: bool = False) -> Setup | None:
+    """The setup to measure next, or None: the last one kept up, or every setup has been tried.
+    lighter: the user's languages are heard by one lighter model already; can_lighten: they could be."""
     if not done:
-        return Setup(2, BOTH)
-    if done[-1].passes or len(done) >= MOST_RUNS:
+        return Setup(2, BOTH, lighter)
+    if done[-1].passes or len(done) >= most_runs(can_lighten):
         return None
-    if len(done) == 1:
-        return Setup(1, BOTH)
+    if can_lighten and len(done) == 1:
+        return Setup(2, BOTH, True)
+    if len(done) == 1 + can_lighten:
+        return Setup(1, BOTH, lighter or can_lighten)
     faster = min(done, key=lambda measurement: measurement.worst)
-    return Setup(faster.setup.threads, ONE)
+    factors = done[0].real_time_factors  # by its own model again: one source alone needs no lighter one
+    return Setup(faster.setup.threads, (max(factors, key=factors.get),))
 
 
-def recommend(done: list[Measurement]) -> Advice:
+def most_runs(can_lighten: bool = False) -> int:
+    return MOST_RUNS + can_lighten
+
+
+def recommend(done: list[Measurement], mine: bool = False) -> Advice:
     """What to change, from the first setup that kept up."""
     kept_up = next((measurement for measurement in done if measurement.passes), None)
     if kept_up is None:
-        return Advice(False, 1, True, t("This PC is too slow for live subtitles with this model, even with one "
-                                        "source and 1 thread. A faster PC is what is left."))
+        return Advice(False, 1, True, t("This PC is too slow for live subtitles in your languages, even with one "
+                                        "source and 1 thread. A faster PC is what is left.") if mine else
+                      t("This PC is too slow for live subtitles with this model, even with one "
+                        "source and 1 thread. A faster PC is what is left."))
     setup = kept_up.setup
     if len(setup.sources) == 1:
         return Advice(True, setup.threads, True,
                       t("Run one source at a time, with {threads}: switch off PC audio or the microphone (the tray has "
                         "both switches).", threads=threads_text(setup.threads)))
+    if setup.lighter and not done[0].setup.lighter:
+        return Advice(True, setup.threads, False,
+                      t("Use one lighter model for both languages (Settings, Languages, Two languages at once), with "
+                        "{threads}: both sources then keep up, with more mistakes.", threads=threads_text(setup.threads)),
+                      lighter=True)
     if setup.threads == 1:
         return Advice(True, 1, False, t("Use 1 thread (Settings, Sources, Recognition): both sources then keep up."))
+    if mine:
+        return Advice(True, setup.threads, False, t("This PC keeps up with your languages: {setup}.", setup=setup.label))
     return Advice(True, setup.threads, False, t("This PC keeps up with the default settings: {setup}.", setup=setup.label))
 
 
-def measure(setup: Setup, engines_for: Callable[[int, tuple[str, ...]], dict[str, Engine]], item: TestItem,
-            seconds: float, paced: bool = True) -> Measurement:
+class _MostMemory:
+    """The most memory held during one run: the process's own peak where this run raised it, or the most seen, once
+    a second, where an earlier run with a larger model holds that record."""
+
+    def __enter__(self) -> "_MostMemory":
+        self._before, self._seen, self._stop = speed.peak_memory_bytes(), speed.memory_now_bytes(), threading.Event()
+        self._watcher = threading.Thread(target=self._watch, name="memory", daemon=True)
+        self._watcher.start()
+        return self
+
+    def _watch(self) -> None:
+        while not self._stop.wait(1.0):
+            self._seen = max(self._seen, speed.memory_now_bytes())
+
+    def __exit__(self, *error) -> None:
+        self._stop.set()
+        self._watcher.join()
+        peak = speed.peak_memory_bytes()
+        self.bytes = peak if peak > self._before else max(self._seen, speed.memory_now_bytes())
+
+
+def measure(setup: Setup, engines_for: Callable[[Setup], dict[str, Engine]], item: TestItem,
+            seconds: float, paced: bool = True, scored: bool = True) -> Measurement:
     """One run: each source of the setup plays the slice, its engine loaded with the setup's threads."""
-    engines = engines_for(setup.threads, setup.sources)
-    wall, cpu = time.perf_counter(), time.process_time()
-    result = run_candidate(engines, {source: [item] for source in setup.sources}, seconds, CHUNK_SECONDS, paced)
-    wall, cpu = time.perf_counter() - wall, time.process_time() - cpu
+    with _MostMemory() as memory:
+        engines = engines_for(setup)
+        wall, cpu = time.perf_counter(), time.process_time()
+        result = run_candidate(engines, {source: [item] for source in setup.sources}, seconds, CHUNK_SECONDS, paced)
+        wall, cpu = time.perf_counter() - wall, time.process_time() - cpu
     total = sum(result.scores.values(), Score(0, 0))
     return Measurement(
         setup,
         {source: round(stream.real_time_factor, 3) for source, stream in result.speed.items()},
         round(max(stream.max_lag_seconds for stream in result.speed.values()), 2),
         round(speed.cpu_percent(cpu, wall, os.cpu_count() or 1), 1),
-        round(speed.peak_memory_bytes() / 2**20),
-        round(total.rate, 4),
+        round(memory.bytes / 2**20),
+        round(total.rate, 4) if scored else None,
     )
 
 
-def run(measure_one: Callable[[Setup], Measurement], tell: Callable[[tuple], None] = lambda event: None) -> list[Measurement]:
+def run(measure_one: Callable[[Setup], Measurement], tell: Callable[[tuple], None] = lambda event: None,
+        lighter: bool = False, can_lighten: bool = False) -> list[Measurement]:
     """Measure setup after setup until one keeps up or all are tried; tell ("started" | "measured", number, ...)."""
     done: list[Measurement] = []
-    while (setup := next_setup(done)) is not None:
+    while (setup := next_setup(done, lighter, can_lighten)) is not None:
         tell(("started", len(done) + 1, setup))
         done.append(measure_one(setup))
         tell(("measured", len(done), done[-1]))
@@ -146,12 +195,12 @@ def duration(seconds: float) -> str:
     return t("1 minute") if minutes == 1 else t("{minutes} minutes", minutes=minutes)
 
 
-def run_label(number: int, setup: Setup) -> str:
-    return t("Run {number} of up to {most}: {setup}", number=number, most=MOST_RUNS, setup=setup.label)
+def run_label(number: int, setup: Setup, most: int = MOST_RUNS) -> str:
+    return t("Run {number} of up to {most}: {setup}", number=number, most=most, setup=setup.label)
 
 
-def run_line(number: int, setup: Setup, seconds: float) -> str:
-    return t("Run {number} of up to {most}: {setup}, {duration} ...", number=number, most=MOST_RUNS, setup=setup.label,
+def run_line(number: int, setup: Setup, seconds: float, most: int = MOST_RUNS) -> str:
+    return t("Run {number} of up to {most}: {setup}, {duration} ...", number=number, most=most, setup=setup.label,
              duration=duration(seconds))
 
 
@@ -163,8 +212,9 @@ def tick_line(elapsed: float, total: float) -> str:
     return f"  {tick_text(elapsed, total)}"
 
 
-def run_event(number: int, setup: Setup) -> dict:
-    return {"run": number, "threads": setup.threads, "sources": list(setup.sources)}
+def run_event(number: int, setup: Setup, most: int = MOST_RUNS) -> dict:
+    return {"run": number, "most": most, "threads": setup.threads, "sources": list(setup.sources),
+            "lighter": setup.lighter}
 
 
 def tick_event(elapsed: float, total: float) -> dict:
@@ -206,10 +256,16 @@ def report_details(done: list[Measurement], model_name: str, cpu: str, processor
           "is the time recognition takes per second of audio.", duration=duration(seconds)),
         "",
         *(_speed_line(number, measurement) for number, measurement in enumerate(done, 1)),
-        t("Accuracy on the public test slice: {rate:.1%} mixed error rate (Chinese by character, English by word)",
-          rate=done[0].error_rate),
-        t("Chunk size: {milliseconds:.0f} ms, the only size this version ships.", milliseconds=CHUNK_SECONDS * 1000),
+        *_accuracy_lines(done[0].error_rate),
     ]
+
+
+def _accuracy_lines(rate: float | None) -> list[str]:
+    if rate is None:
+        return [t("No accuracy: the test slice is in English and Chinese, whatever your languages are.")]
+    return [t("Accuracy on the public test slice: {rate:.1%} mixed error rate (Chinese by character, English by word)",
+              rate=rate),
+            t("Chunk size: {milliseconds:.0f} ms, the only size this version ships.", milliseconds=CHUNK_SECONDS * 1000)]
 
 
 def report_text(done: list[Measurement], advice: Advice, model_name: str, cpu: str, processors: int, seconds: float) -> str:
@@ -226,10 +282,12 @@ def result_record(done: list[Measurement], advice: Advice, model_key: str, cpu: 
         "logical_processors": processors,
         "minutes_per_run": round(seconds / 60, 2),
         "runs": [
-            {"threads": m.setup.threads, "sources": list(m.setup.sources), "real_time_factors": m.real_time_factors,
+            {"threads": m.setup.threads, "sources": list(m.setup.sources), "lighter": m.setup.lighter,
+             "real_time_factors": m.real_time_factors,
              "max_lag_seconds": m.max_lag_seconds, "cpu_percent": m.cpu_percent, "peak_memory_mb": m.peak_memory_mb,
              "error_rate": m.error_rate}
             for m in done
         ],
-        "recommendation": {"passed": advice.passed, "threads": advice.threads, "one_source": advice.one_source},
+        "recommendation": {"passed": advice.passed, "threads": advice.threads, "one_source": advice.one_source,
+                           "lighter": advice.lighter},
     }

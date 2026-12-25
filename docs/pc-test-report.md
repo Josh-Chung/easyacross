@@ -555,7 +555,7 @@ matched those of a model loaded with it.
 
 **Japanese + Korean together, whole app, 10 min** (2026-12-26, full speed):
 words 90% within 1.38 s and 1.31 s (target 1.5 s), lines in time 94.6% and
-**88.5% (54 of 61; target 90%: missed)**, 998 MB, RTF 0.34 and 0.28.
+**88.5% (54 of 61; target 90%: missed, accepted by Josh)**, 998 MB, RTF 0.34 and 0.28.
 
 ## Earlier runs (superseded by the gate run)
 

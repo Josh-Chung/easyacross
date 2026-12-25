@@ -453,6 +453,31 @@ def test_test_my_pc_s_progress_report_and_advice_show_no_english(qapp, chinese, 
     assert english_left(printed + texts, PC_TEST_NAMES + saved) == []
 
 
+@pytest.mark.parametrize("factors", [(0.2,), (0.9, 0.2), (0.9, 0.9, 0.2), (0.9,) * 4])
+def test_testing_my_languages_shows_no_english(qapp, chinese, ready, tmp_path, monkeypatch, factors):
+    settings = copy.deepcopy(load_defaults())
+    settings["languages"].update(pc_audio="fr", microphone="ja")
+    settings["speech_models"]["two_at_once"] = "accurate"
+    monkeypatch.setattr(pc_command, "load_settings", lambda: settings)
+    out, report = Lines(), tmp_path / "report.json"
+    assert pc_command.command(out, report=report, mine=True, opener=Server(), measure_one=worst_factors(*factors)) == 0
+    result = json.loads(report.read_text(encoding="utf-8"))
+    window = pc_test_window(2, FakeCheck(report=result))
+    window.what.setCurrentIndex(1)
+    texts = shown_texts(window) + [window.what.itemText(1)]
+    window.action.click()
+    for line in out.getvalue().splitlines():
+        window._line.emit(line)
+        texts.append(window.status.text())
+    window._runner.finish()
+    texts += shown_texts(window)
+    if not window.apply.isHidden():
+        window.apply.click()
+        texts.append(window.status.text())
+    window.close()
+    assert english_left(texts, PC_TEST_NAMES + [spec.name for spec in models.recognizers()]) == []
+
+
 def test_test_my_pc_s_problems_show_no_english(qapp, chinese, ready, tmp_path, monkeypatch):
     printed = []
     for opener, free in ((Server(fail=True), lambda folder: 10**9), (Server(), lambda folder: 0)):

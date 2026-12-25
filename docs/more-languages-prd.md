@@ -304,15 +304,22 @@ built 2026-12-26)
   stay on the left. The popup, the history and Settings do the same.
 - Saved files hold the text as it is, in UTF-8.
 
-**F12. Test my PC** (`pctest/test_my_pc.py`, `ui/test_my_pc_window.py`)
+**F12. Test my PC** (`pctest/test_my_pc.py`, `app/test_my_pc_command.py`,
+`ui/test_my_pc_window.py`; Josh, 2026-12-26; built that day)
 
-- The window asks which to test: **English and Chinese**, as today, or
-  **Other languages**, once that model is downloaded. Open (2026-12-25):
-  how it tests the re-read models, at step 8.
-- Other languages runs the new model on both sources, the heaviest case for
-  the processor, in the same steps as today (fewer threads, then one
-  source). It reports speed, processor and memory. It gives no error rate,
-  because the test recording is Chinese and English.
+- The window asks what to test: **English and Chinese**, as before, or **My
+  languages**: what the user chose for PC audio and the microphone, each on
+  the model the app hears it with. It starts on My languages where one of them
+  is not English and Chinese. On the command line: `--my-languages`.
+- Too slow, it tries one lighter model where there is a heavy mix (F16) and
+  that model is on the PC, then 1 thread, then the slower source alone: up to
+  four runs, 40 minutes. The advice is applied in one click.
+- It reports speed, processor and memory. It gives no error rate, because the
+  test recording is Chinese and English.
+- **Lighter saves memory, not time** (2026-12-26, 37 s a run, French with
+  Japanese, More accurate against Lighter): RTF 0.38 and 0.27 against 0.53 and
+  0.51 on half of the dev PC's processor, 0.68 and 0.55 against 1.05 and 1.20
+  on a quarter. Open: whether a PC with a slow processor should be offered it.
 
 **F13. Words and docs**
 

@@ -96,10 +96,11 @@ def test_download_model_runs_the_first_run_download_into_the_chosen_folder(monke
 def test_test_my_pc_runs_the_check_with_its_minutes_and_its_report_file(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(main.test_my_pc_command, "command",
-                        lambda out, minutes=10, report=None: calls.append((minutes, report)) or 0)
-    assert main.main(["--test-my-pc"]) == 0 and calls == [(10, None)]
+                        lambda out, minutes=10, report=None, mine=False: calls.append((minutes, report, mine)) or 0)
+    assert main.main(["--test-my-pc"]) == 0 and calls == [(10, None, False)]
     assert main.main(["--test-my-pc", "--minutes", "1", "--report", str(tmp_path / "r.json")]) == 0
-    assert calls[-1] == (1.0, tmp_path / "r.json")
+    assert calls[-1] == (1.0, tmp_path / "r.json", False)
+    assert main.main(["--test-my-pc", "--my-languages"]) == 0 and calls[-1] == (10, None, True)
 
 
 def test_restart_now_opens_the_app_again_only_once_it_has_finished(monkeypatch, tmp_path):
@@ -119,6 +120,6 @@ def test_restart_now_opens_the_app_again_only_once_it_has_finished(monkeypatch, 
 
 def test_test_my_pc_speaks_the_language_its_window_gives_it(monkeypatch):
     spoken = []
-    monkeypatch.setattr(main.test_my_pc_command, "command", lambda out, minutes=10, report=None: spoken.append(language()) or 0)
+    monkeypatch.setattr(main.test_my_pc_command, "command", lambda out, minutes=10, report=None, mine=False: spoken.append(language()) or 0)
     assert main.main(["--test-my-pc"]) == 0 and main.main(["--test-my-pc", "--language", TRADITIONAL]) == 0
     assert spoken == [ENGLISH, TRADITIONAL]  # a console run without it stays English

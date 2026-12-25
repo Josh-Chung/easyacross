@@ -127,6 +127,15 @@ class _MemoryCounters(ctypes.Structure):
 
 def peak_memory_bytes() -> int:
     """The most memory this process has held so far (its peak working set)."""
+    return _memory().PeakWorkingSetSize
+
+
+def memory_now_bytes() -> int:
+    """The memory this process holds now (its working set)."""
+    return _memory().WorkingSetSize
+
+
+def _memory() -> _MemoryCounters:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     kernel32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MemoryCounters), wintypes.DWORD]
@@ -134,4 +143,4 @@ def peak_memory_bytes() -> int:
     counters.cb = ctypes.sizeof(counters)
     if not kernel32.K32GetProcessMemoryInfo(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
         raise ctypes.WinError(ctypes.get_last_error())
-    return counters.PeakWorkingSetSize
+    return counters

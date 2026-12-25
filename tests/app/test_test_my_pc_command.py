@@ -1,5 +1,6 @@
 """--test-my-pc: the model checked, the slice fetched like a model, the runs, the report and the numbers saved (RE6)."""
 
+import copy
 import hashlib
 import io
 import json
@@ -12,6 +13,7 @@ import pytest
 
 from realtime_subtitles.app import test_my_pc_command as command
 from realtime_subtitles.infra.pinned import PinnedFile
+from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.pctest import test_my_pc as check
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 
@@ -30,7 +32,7 @@ def test_test_my_pc_loads_the_model_as_the_app_does_with_its_line_closing_silenc
     made = []
     monkeypatch.setattr(command, "EngineMaker", lambda key, threads, silence: made.append((key, threads, silence)) or
                         (lambda source: f"engine for {source}"))
-    engines = command.app_engines("x-asr-zh-en-480ms", 1.2)(2, (MICROPHONE, PC_AUDIO))
+    engines = command.app_engines("x-asr-zh-en-480ms", 1.2)(check.Setup(2, (MICROPHONE, PC_AUDIO)))
     assert made == [("x-asr-zh-en-480ms", 2, 1.2)]
     assert engines == {MICROPHONE: f"engine for {MICROPHONE}", PC_AUDIO: f"engine for {PC_AUDIO}"}
 
@@ -130,3 +132,70 @@ def test_a_run_prints_how_far_it_is_while_it_measures(ready):
                            tick_seconds=0.05) == 0
     ticks = [seen for line in window.getvalue().splitlines() if (seen := check.progress_of(line)) and "elapsed" in seen]
     assert ticks and all(tick["total"] == 3 for tick in ticks)  # the window turns these into its progress bar
+
+
+# --- my languages (issue #2, PRD F12) ---------------------------------------------------------------
+
+@pytest.fixture
+def choose(ready, monkeypatch):
+    """The user's languages for the two sources, and how two at once are heard."""
+    def choose(pc, mic, two_at_once="accurate"):
+        settings = copy.deepcopy(load_defaults())
+        settings["languages"].update({PC_AUDIO: pc, MICROPHONE: mic})
+        settings["speech_models"]["two_at_once"] = two_at_once
+        settings["sources"] = {PC_AUDIO: True, MICROPHONE: False}  # off: its language is tested all the same
+        monkeypatch.setattr(command, "load_settings", lambda: settings)
+        return settings
+    return choose
+
+
+def test_my_languages_are_loaded_as_the_app_loads_them(choose, monkeypatch):
+    made = []
+    monkeypatch.setattr(command, "EngineMaker", lambda key, threads, silence, language: made.append((key, language)) or
+                        (lambda source, spoken: (key, source, spoken)))
+    sense, many = "sense-voice-small-2024-07-17", command.models.for_spoken("fr", True)[0].key
+    engines = command.MyLanguages(choose("ja", "ko")).engines_for(check.Setup(2, check.BOTH))
+    assert made == [(sense, "ja"), (sense, "ko")] and engines[MICROPHONE] == (sense, MICROPHONE, "ko")
+    made.clear()
+    command.MyLanguages(choose("fr", "de")).engines_for(check.Setup(2, check.BOTH))
+    assert len(made) == 1  # one model hears both
+    made.clear()
+    own = command.MyLanguages(choose("fr", "ja"))
+    own.engines_for(check.Setup(2, check.BOTH, lighter=True))
+    assert own.can_lighten and made == [(many, "")]
+
+
+@pytest.mark.parametrize("pc, mic, choice, lighter, can", [
+    ("ja", "ko", "accurate", False, False), ("fr", "en_zh", "accurate", False, False),
+    ("fr", "ja", "accurate", False, True), ("fr", "ja", "lighter", True, False)])
+def test_the_lighter_model_is_tried_only_for_a_heavy_mix_not_heard_that_way_yet(choose, pc, mic, choice, lighter, can):
+    own = command.MyLanguages(choose(pc, mic, choice))
+    assert (own.lighter, own.can_lighten) == (lighter, can)
+
+
+def test_a_lighter_model_that_is_not_downloaded_is_not_tried(choose, monkeypatch):
+    many = command.models.for_spoken("fr", True)[0].key
+    monkeypatch.setattr(command.models, "check_files", lambda spec, folder: ["missing"] if spec.key == many else [])
+    own = command.MyLanguages(choose("fr", "ja"))
+    assert not own.can_lighten and own.problems() == []
+
+
+def test_my_languages_are_measured_reported_and_saved_by_name(choose, ready, tmp_path):
+    choose("fr", "ja")
+    out, report = Lines(), tmp_path / "report.json"
+    slow_then_light = lambda setup: check.Measurement(setup, dict.fromkeys(setup.sources, 0.3 if setup.lighter else 0.8),
+                                                      0.4, 31.0, 950, None)
+    assert command.command(out, report=report, mine=True, opener=Server(), measure_one=slow_then_light) == 0
+    shown = json.loads(report.read_text(encoding="utf-8"))
+    assert shown["languages"] == {PC_AUDIO: "fr", MICROPHONE: "ja"} and shown["recommendation"]["lighter"]
+    assert "PC audio, French: " in shown["details"][0] and "microphone, Japanese: SenseVoice" in shown["details"][0]
+    first = check.progress_of(next(line for line in out.getvalue().splitlines() if check.progress_of(line)))
+    assert first["most"] == 4
+
+
+def test_my_languages_without_their_models_measure_nothing(choose, monkeypatch):
+    choose("fr", "ja")
+    monkeypatch.setattr(command.models, "check_files", lambda spec, folder: ["missing"] if "parakeet" in spec.key else [])
+    out, server = Lines(), Server()
+    assert command.command(out, mine=True, opener=server, measure_one=fast_pc) == 1
+    assert "not downloaded yet" in out.getvalue() and server.asked == []

@@ -11,6 +11,10 @@ up, a button for each source, so the user picks which to turn off. Advice
 that this PC is too slow offers nothing to click. It will not start while a
 session runs, since a session would compete with the test for the
 processor, and it warns if a session starts during the test.
+
+The user picks what is tested: English and Chinese, or the languages chosen
+for the two sources (issue #2, PRD F12). There the advice may also be one
+lighter model for both.
 """
 
 import json
@@ -26,35 +30,58 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton
 
+from realtime_subtitles.app.two_models import LIGHTER
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pctest import test_my_pc as check
-from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
-from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, measure, style_sheet
+from realtime_subtitles.recognition.engine import EN_ZH, MICROPHONE, PC_AUDIO
+from realtime_subtitles.translation.choices import spoken_now
+from realtime_subtitles.ui.language_menu import spoken_name
+from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
 CLI_PROGRAM = "RealtimeSubtitles-cli.exe"  # the build's console program (packaging/realtime_subtitles.spec)
 STEPS = 1000  # the bar counts in thousandths of a run
 
 
-def check_command(report: Path) -> list[str]:
+def check_command(report: Path, mine: bool = False) -> list[str]:
     """The hidden program: the build's console program, or the app's module when run from source."""
     if getattr(sys, "frozen", False):
         program = [str(Path(sys.executable).with_name(CLI_PROGRAM))]
     else:
         program = [sys.executable, "-m", "realtime_subtitles.app.main"]
-    return [*program, "--test-my-pc", "--report", str(report), "--language", wording.language()]
+    return [*program, "--test-my-pc", "--report", str(report), "--language", wording.language(),
+            *(["--my-languages"] if mine else [])]
 
 
-def spawn_check(report: Path):
+def spawn_check(report: Path, mine: bool = False):
     """Start the hidden program, its output read line by line as UTF-8, with no console window."""
-    return subprocess.Popen(check_command(report), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    return subprocess.Popen(check_command(report, mine), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                             creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 def start_thread(work) -> None:
     threading.Thread(target=work, name="test-my-pc", daemon=True).start()
+
+
+def _english_and_chinese_intro() -> str:
+    return t(
+        "Test my PC checks whether this PC keeps up with live subtitles. It plays a public test slice -- six "
+        "minutes of people talking in English and Chinese -- through the speech model on both sources at once, as "
+        "a session would, for 10 minutes. If that is too slow, it tries 1 thread, then one source, up to 30 "
+        "minutes in all. Use the PC as you usually do, plugged in. No microphone or speaker is opened. The first "
+        "time, it downloads the 12 MB test slice.")
+
+
+def _my_languages_intro() -> str:
+    return t(
+        "Test my PC checks whether this PC keeps up with the languages you chose for PC audio and the microphone. It "
+        "plays a public test slice through their speech models at once, as a session would, for 10 minutes. If that "
+        "is too slow, it tries one lighter model where there is one, then 1 thread, then one source, up to 40 minutes "
+        "in all. It measures speed and memory, not mistakes: the slice is in English and Chinese. Use the PC as you "
+        "usually do, plugged in. No microphone or speaker is opened. The first time, it downloads the 12 MB test "
+        "slice.")
 
 
 class TestMyPcWindow(Page):
@@ -68,17 +95,23 @@ class TestMyPcWindow(Page):
         self.setWindowIcon(app_icon())
         self.setStyleSheet(style_sheet())
         self._spawn, self._runner = spawn, runner
+        self._settings = settings
         self._threads = settings["recognition"]["threads"]
+        self._two_at_once = settings["speech_models"]["two_at_once"]
         self._session, self._process, self._scratch = False, None, None
         self._cancelled, self._run, self._printed = False, "", []
         self._advice = None  # the last test's recommendation, until it is applied
         self.group(t("Test my PC"))
-        self.intro = HelpText(t(
-            "Test my PC checks whether this PC keeps up with live subtitles. It plays a public test slice -- six "
-            "minutes of people talking in English and Chinese -- through the speech model on both sources at once, as "
-            "a session would, for 10 minutes. If that is too slow, it tries 1 thread, then one source, up to 30 "
-            "minutes in all. Use the PC as you usually do, plugged in. No microphone or speaker is opened. The first "
-            "time, it downloads the 12 MB test slice."))
+        self.what = Choice()
+        self.what.setSizeAdjustPolicy(Choice.SizeAdjustPolicy.AdjustToContents)
+        self.what.addItem(t("English and Chinese"), False)
+        self.what.addItem("", True)
+        self.what.setCurrentIndex(int(any(spoken != EN_ZH for spoken in self._spoken())))
+        self.what.currentIndexChanged.connect(self._say_intro)
+        self.row(t("Languages to test"), self.what)
+        self.intro = HelpText()
+        self._name_languages()
+        self._say_intro()
         self.full_row(self.intro)
         self.bar = QProgressBar()
         self.bar.setRange(0, STEPS)
@@ -114,6 +147,16 @@ class TestMyPcWindow(Page):
         self._ended.connect(self._show_end)
         self._idle()
 
+    def _spoken(self) -> list[str]:
+        return [spoken_now(self._settings, source) for source in check.BOTH]
+
+    def _name_languages(self) -> None:
+        names = t(", ", context="list").join(dict.fromkeys(map(spoken_name, self._spoken())))
+        self.what.setItemText(1, t("My languages: {languages}", languages=names))
+
+    def _say_intro(self) -> None:
+        self.intro.say(_my_languages_intro() if self.what.currentData() else _english_and_chinese_intro())
+
     # --- what the app tells it ---
 
     def open(self) -> None:
@@ -125,6 +168,11 @@ class TestMyPcWindow(Page):
         if (section, key) == ("recognition", "threads"):
             self._threads = value
             self._offer()
+        elif (section, key) == ("speech_models", "two_at_once"):
+            self._two_at_once = value
+            self._offer()
+        elif section == "languages":
+            self._name_languages()
 
     def set_running(self, running: bool) -> None:
         """A session started or stopped."""
@@ -163,13 +211,14 @@ class TestMyPcWindow(Page):
         self._scratch = Path(tempfile.mkdtemp(prefix="test-my-pc-"))
         report = self._scratch / "report.json"
         try:
-            self._process = self._spawn(report)
+            self._process = self._spawn(report, self.what.currentData())
         except OSError as error:
             self._finish()
             self.warning.say([t("Test my PC could not start: {error}", error=error)])
             self.action.setText(t("Try again"))
             return
         self.action.setHidden(True)
+        self.what.setEnabled(False)
         self.cancel.setHidden(False)
         self.cancel.setEnabled(True)
         self.bar.setHidden(False)
@@ -202,7 +251,8 @@ class TestMyPcWindow(Page):
                 self._printed = (self._printed + [line.strip()])[-3:]  # what it said last, should it fail
             return
         if "run" in event:  # "Run 1 of up to 3: 2 threads, both sources", in this window's words
-            self._run = check.run_label(event["run"], check.Setup(event["threads"], tuple(event["sources"])))
+            self._run = check.run_label(event["run"], check.Setup(event["threads"], tuple(event["sources"]), event["lighter"]),
+                                        event["most"])
             self.bar.setValue(0)
             self.status.say(self._run)
             return
@@ -225,6 +275,7 @@ class TestMyPcWindow(Page):
 
     def _finish(self) -> None:
         self._process = None
+        self.what.setEnabled(True)
         if self._scratch is not None:
             shutil.rmtree(self._scratch, ignore_errors=True)
             self._scratch = None
@@ -247,20 +298,26 @@ class TestMyPcWindow(Page):
         advice = self._advice if self._advice and self._advice["passed"] else None
         one_source = advice is not None and advice["one_source"]
         if advice is not None:
-            self.apply.setText(t("Use {threads}", threads=check.threads_text(advice["threads"])))
-        self.apply.setHidden(advice is None or one_source or advice["threads"] == self._threads)
+            using, other_threads = check.threads_text(advice["threads"]), advice["threads"] != self._threads
+            lighter = advice["lighter"] and self._two_at_once != LIGHTER
+            self.apply.setText(t("Use {threads}", threads=using) if not lighter else
+                               t("Use the lighter model and {threads}", threads=using) if other_threads else
+                               t("Use the lighter model"))
+        self.apply.setHidden(advice is None or one_source or not (other_threads or lighter))
         for button in self.turn_off.values():
             button.setHidden(not one_source)
         self.offers.setHidden(all(button.isHidden() for button in (self.apply, *self.turn_off.values())))
 
     def _apply(self, source: str = "") -> None:
         """The advice, applied through the settings: its threads, and the source the user chose to turn off."""
-        threads = self._advice["threads"]
+        threads, lighter = self._advice["threads"], self._advice["lighter"]
         self._advice = None
         self._offer()
         if threads != self._threads:
             self._threads = threads
             self.changed.emit("recognition", "threads", threads)
+        if lighter and self._two_at_once != LIGHTER:
+            self.changed.emit("speech_models", "two_at_once", LIGHTER)
         if source:
             self.changed.emit("sources", source, False)
         using = check.threads_text(threads)
@@ -270,5 +327,8 @@ class TestMyPcWindow(Page):
         elif source == MICROPHONE:
             self.status.say(t("Done: the microphone is switched off (the tray switches it back on), and sessions from "
                               "the next Start use {threads}.", threads=using))
+        elif lighter:
+            self.status.say(t("Done: one lighter model hears both languages, and sessions from the next Start use "
+                              "{threads}.", threads=using))
         else:
             self.status.say(t("Done: sessions from the next Start use {threads}.", threads=using))
