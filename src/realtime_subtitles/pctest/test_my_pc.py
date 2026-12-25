@@ -10,8 +10,9 @@ faster. It stops at the first setup that keeps up and recommends it.
 
 My languages (issue #2, PRD F12; Josh, 2026-12-26) measures the speech models
 of the languages the user chose for the two sources instead. Where they are a
-heavy mix, one lighter model for both is tried before 1 thread, and one source
-is the slower one. The slice is still what plays, so there is no accuracy.
+heavy mix and the PC ran short of memory, one lighter model for both is tried
+before 1 thread: it needs less memory, but more of the processor. One source is
+the slower one. The slice is still what plays, so there is no accuracy.
 
 The real-time factor is the time the recognizer works divided by the length
 of the audio: at most 0.5 per stream keeps up with room to spare (RE4). The
@@ -66,6 +67,8 @@ class Measurement:
     peak_memory_mb: int
     error_rate: float | None  # the mixed error rate on the slice; None for the user's own languages
 
+    short_of_memory: bool = False  # the PC's memory, all programs together, was nearly full during the run
+
     @property
     def worst(self) -> float:
         return max(self.real_time_factors.values())
@@ -86,9 +89,11 @@ class Advice:
 
 def next_setup(done: list[Measurement], lighter: bool = False, can_lighten: bool = False) -> Setup | None:
     """The setup to measure next, or None: the last one kept up, or every setup has been tried.
-    lighter: the user's languages are heard by one lighter model already; can_lighten: they could be."""
+    lighter: the user's languages are heard by one lighter model already; can_lighten: they could be, which
+    is tried where memory ran short."""
     if not done:
         return Setup(2, BOTH, lighter)
+    can_lighten = lightens(done, can_lighten)
     if done[-1].passes or len(done) >= most_runs(can_lighten):
         return None
     if can_lighten and len(done) == 1:
@@ -98,6 +103,11 @@ def next_setup(done: list[Measurement], lighter: bool = False, can_lighten: bool
     faster = min(done, key=lambda measurement: measurement.worst)
     factors = done[0].real_time_factors  # by its own model again: one source alone needs no lighter one
     return Setup(faster.setup.threads, (max(factors, key=factors.get),))
+
+
+def lightens(done: list[Measurement], can_lighten: bool) -> bool:
+    """Whether the lighter model is worth a run: the first one ran short of memory."""
+    return can_lighten and bool(done) and done[0].short_of_memory
 
 
 def most_runs(can_lighten: bool = False) -> int:
@@ -131,7 +141,10 @@ def recommend(done: list[Measurement], mine: bool = False) -> Advice:
 
 class _MostMemory:
     """The most memory held during one run: the process's own peak where this run raised it, or the most seen, once
-    a second, where an earlier run with a larger model holds that record."""
+    a second, where an earlier run with a larger model holds that record; and whether the PC ran short of it."""
+
+    def __init__(self, short_of_memory: Callable[[], bool] = lambda: False):
+        self._is_short, self.short = short_of_memory, False
 
     def __enter__(self) -> "_MostMemory":
         self._before, self._seen, self._stop = speed.peak_memory_bytes(), speed.memory_now_bytes(), threading.Event()
@@ -141,19 +154,25 @@ class _MostMemory:
 
     def _watch(self) -> None:
         while not self._stop.wait(1.0):
-            self._seen = max(self._seen, speed.memory_now_bytes())
+            self._look()
+
+    def _look(self) -> None:
+        self._seen = max(self._seen, speed.memory_now_bytes())
+        self.short = self.short or self._is_short()
 
     def __exit__(self, *error) -> None:
         self._stop.set()
         self._watcher.join()
+        self._look()
         peak = speed.peak_memory_bytes()
-        self.bytes = peak if peak > self._before else max(self._seen, speed.memory_now_bytes())
+        self.bytes = peak if peak > self._before else self._seen
 
 
 def measure(setup: Setup, engines_for: Callable[[Setup], dict[str, Engine]], item: TestItem,
-            seconds: float, paced: bool = True, scored: bool = True) -> Measurement:
+            seconds: float, paced: bool = True, scored: bool = True,
+            short_of_memory: Callable[[], bool] = lambda: False) -> Measurement:
     """One run: each source of the setup plays the slice, its engine loaded with the setup's threads."""
-    with _MostMemory() as memory:
+    with _MostMemory(short_of_memory) as memory:
         engines = engines_for(setup)
         wall, cpu = time.perf_counter(), time.process_time()
         result = run_candidate(engines, {source: [item] for source in setup.sources}, seconds, CHUNK_SECONDS, paced)
@@ -166,15 +185,17 @@ def measure(setup: Setup, engines_for: Callable[[Setup], dict[str, Engine]], ite
         round(speed.cpu_percent(cpu, wall, os.cpu_count() or 1), 1),
         round(memory.bytes / 2**20),
         round(total.rate, 4) if scored else None,
+        memory.short,
     )
 
 
 def run(measure_one: Callable[[Setup], Measurement], tell: Callable[[tuple], None] = lambda event: None,
         lighter: bool = False, can_lighten: bool = False) -> list[Measurement]:
-    """Measure setup after setup until one keeps up or all are tried; tell ("started" | "measured", number, ...)."""
+    """Measure setup after setup until one keeps up or all are tried; tell ("started", number, setup,
+    most runs) and ("measured", number, measurement)."""
     done: list[Measurement] = []
     while (setup := next_setup(done, lighter, can_lighten)) is not None:
-        tell(("started", len(done) + 1, setup))
+        tell(("started", len(done) + 1, setup, most_runs(lightens(done, can_lighten))))
         done.append(measure_one(setup))
         tell(("measured", len(done), done[-1]))
     return done
@@ -285,7 +306,7 @@ def result_record(done: list[Measurement], advice: Advice, model_key: str, cpu: 
             {"threads": m.setup.threads, "sources": list(m.setup.sources), "lighter": m.setup.lighter,
              "real_time_factors": m.real_time_factors,
              "max_lag_seconds": m.max_lag_seconds, "cpu_percent": m.cpu_percent, "peak_memory_mb": m.peak_memory_mb,
-             "error_rate": m.error_rate}
+             "error_rate": m.error_rate, "short_of_memory": m.short_of_memory}
             for m in done
         ],
         "recommendation": {"passed": advice.passed, "threads": advice.threads, "one_source": advice.one_source,

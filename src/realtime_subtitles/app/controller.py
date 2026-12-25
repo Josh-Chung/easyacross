@@ -29,8 +29,9 @@ The lookup hotkey (#7) is handed on as lookup_asked: lookups need no
 session, and run in their own flow (app/lookups.py).
 
 Lines that fall behind while two large models run bring one notice a
-session, whose click changes to the lighter way (PRD F16); the app never
-changes it by itself.
+session (PRD F16). Where the PC is short of memory, its click changes to the
+lighter way; elsewhere that would only add work, so it advises to turn one
+source off. The app never changes anything by itself.
 
 A source that detects its language and keeps to one that another model hears
 better brings one question (language_offer.py, PRD F15): on the window, or as
@@ -50,7 +51,7 @@ from PySide6.QtCore import QObject, Signal
 
 from realtime_subtitles.app.language_offer import LanguageOffers, Offer
 from realtime_subtitles.app.model_download import ModelNotReady
-from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, wants_lighter
+from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, short_of_memory, wants_lighter
 from realtime_subtitles.app.translate import provider_for as settings_provider
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
@@ -97,6 +98,7 @@ class Controller(QObject):
         self._last_message = ""
         self._switch_message = None  # the paused notice last shown with its "click to switch" hint
         self._lighter_message = None  # this session's falling-behind notice that offers the lighter way
+        self._advised = False  # this session's falling-behind notice is out
         self._offers = LanguageOffers()
         self._offer: Offer | None = None  # the question last asked
         self._offer_message = None  # its words, when it went out as a notice
@@ -173,7 +175,7 @@ class Controller(QObject):
             return
         self.running = True
         self._generation += 1
-        self._lighter_message = None
+        self._lighter_message, self._advised = None, False
         self._offers.new_session()
         self.set_window_shown(True)  # a session shows its subtitles (#7, URD open point 8)
         self.window.set_running(True)
@@ -459,14 +461,20 @@ class Controller(QObject):
             self.message.emit(self._switch_message if paused else item.message)
 
         if isinstance(item, StreamNotice) and item.kind == FALLING_BEHIND:
-            self._offer_lighter(item)
+            self._advise(item)
 
-    def _offer_lighter(self, notice: StreamNotice) -> None:
+    def _advise(self, notice: StreamNotice) -> None:
         """Two large models are too much for this PC now: said once a session; only a click changes it."""
-        if self.running and self._lighter_message is None and heavy(self.settings) and not wants_lighter(self.settings):
-            self._lighter_message = t("{notice}. Click here to use one lighter model: it keeps up, with more mistakes.",
-                                      notice=notice.message)
+        if not self.running or self._advised or not heavy(self.settings) or wants_lighter(self.settings):
+            return
+        self._advised = True
+        if short_of_memory():
+            self._lighter_message = t("{notice}. This PC is short of memory. Click here to use one lighter model: it "
+                                      "needs less memory, with more mistakes.", notice=notice.message)
             self.message.emit(self._lighter_message)
+        else:
+            self.message.emit(t("{notice}. Two languages at once are too much for this PC now: turning off PC audio or "
+                                "the microphone helps the other keep up.", notice=notice.message))
 
     def line(self, line) -> None:
         """A finished line, new or with its translation (through the Qt adapter): it may bring the question whether to

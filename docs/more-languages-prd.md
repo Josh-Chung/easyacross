@@ -311,15 +311,18 @@ built 2026-12-26)
   languages**: what the user chose for PC audio and the microphone, each on
   the model the app hears it with. It starts on My languages where one of them
   is not English and Chinese. On the command line: `--my-languages`.
-- Too slow, it tries one lighter model where there is a heavy mix (F16) and
-  that model is on the PC, then 1 thread, then the slower source alone: up to
-  four runs, 40 minutes. The advice is applied in one click.
+- Too slow, it tries 1 thread, then the slower source alone: up to three
+  runs, 30 minutes. In a heavy mix (F16) whose first run found the PC short of
+  memory, with 90% or more in use, one lighter model is tried first, if it is
+  on the PC. The advice is applied in one click.
 - It reports speed, processor and memory. It gives no error rate, because the
   test recording is Chinese and English.
 - **Lighter saves memory, not time** (2026-12-26, 37 s a run, French with
   Japanese, More accurate against Lighter): RTF 0.38 and 0.27 against 0.53 and
   0.51 on half of the dev PC's processor, 0.68 and 0.55 against 1.05 and 1.20
-  on a quarter. Open: whether a PC with a slow processor should be offered it.
+  on a quarter. So it is suggested only where memory is short, here and in the
+  falling-behind notice; elsewhere the notice advises turning one source off
+  (Josh, 2026-12-26).
 
 **F13. Words and docs**
 
@@ -481,7 +484,7 @@ said so since 2026-12-25.
   against 9.0%, 16.3% in Japanese against 11.1%. It passes the usual targets, at 1,080 MB.
 - **One button on the subtitle window,** Lighter, shown only while a heavy mix runs,
   switches both ways; Settings and the tray menu have the choice too, since a
-  locked window takes no clicks. The falling-behind notice offers it, once a session. The app
+  locked window takes no clicks. The falling-behind notice offers it, once a session, where memory is short (F12). The app
   never switches during a session by itself: only a click, or a change of
   language or source that begins or ends a heavy mix, does.
 - Switching closes the open line, then waits for the model. One that is not

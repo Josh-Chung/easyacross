@@ -184,13 +184,13 @@ def test_my_languages_are_measured_reported_and_saved_by_name(choose, ready, tmp
     choose("fr", "ja")
     out, report = Lines(), tmp_path / "report.json"
     slow_then_light = lambda setup: check.Measurement(setup, dict.fromkeys(setup.sources, 0.3 if setup.lighter else 0.8),
-                                                      0.4, 31.0, 950, None)
+                                                      0.4, 31.0, 950, None, True)
     assert command.command(out, report=report, mine=True, opener=Server(), measure_one=slow_then_light) == 0
     shown = json.loads(report.read_text(encoding="utf-8"))
     assert shown["languages"] == {PC_AUDIO: "fr", MICROPHONE: "ja"} and shown["recommendation"]["lighter"]
     assert "PC audio, French: " in shown["details"][0] and "microphone, Japanese: SenseVoice" in shown["details"][0]
-    first = check.progress_of(next(line for line in out.getvalue().splitlines() if check.progress_of(line)))
-    assert first["most"] == 4
+    runs = [seen for line in out.getvalue().splitlines() if (seen := check.progress_of(line)) and "run" in seen]
+    assert [run["most"] for run in runs] == [3, 4]  # one more, once the first ran short of memory
 
 
 def test_my_languages_without_their_models_measure_nothing(choose, monkeypatch):

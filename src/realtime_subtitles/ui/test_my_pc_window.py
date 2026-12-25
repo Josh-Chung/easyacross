@@ -78,8 +78,8 @@ def _my_languages_intro() -> str:
     return t(
         "Test my PC checks whether this PC keeps up with the languages you chose for PC audio and the microphone. It "
         "plays a public test slice through their speech models at once, as a session would, for 10 minutes. If that "
-        "is too slow, it tries one lighter model where there is one, then 1 thread, then one source, up to 40 minutes "
-        "in all. It measures speed and memory, not mistakes: the slice is in English and Chinese. Use the PC as you "
+        "is too slow, it tries 1 thread, then one source, up to 30 minutes in all; a PC short of memory gets one more "
+        "run, with one lighter model. It measures speed and memory, not mistakes: the slice is in English and Chinese. Use the PC as you "
         "usually do, plugged in. No microphone or speaker is opened. The first time, it downloads the 12 MB test "
         "slice.")
 

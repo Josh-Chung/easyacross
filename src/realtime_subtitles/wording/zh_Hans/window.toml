@@ -11,7 +11,7 @@
 "Translator key rejected" = "翻译服务密钥被拒绝"
 "(not translated)" = "（未翻译）"
 "Lighter" = "轻量"
-"One lighter model hears both languages: more mistakes, but it keeps up on a slower PC." = "用一个较轻的模型识别两种语言：错误较多，但较慢的电脑也能跟上。"
+"One lighter model hears both languages: more mistakes, but it needs less memory." = "用一个较轻的模型识别两种语言：错误较多，但占用内存较少。"
 "Detect automatically" = "自动检测"
 "Choosing the language is more accurate." = "自己选择语言会更准确。"
 "PC audio: {language}" = "系统音频：{language}"

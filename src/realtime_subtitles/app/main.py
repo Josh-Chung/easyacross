@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--test-my-pc", action="store_true",
                       help="measure how well this PC keeps up, and get settings advice (10 minutes, up to 30)")
     parser.add_argument("--my-languages", action="store_true",
-                        help="with --test-my-pc: measure the speech models of your own languages (up to 40 minutes)")
+                        help="with --test-my-pc: measure the speech models of your own languages (one run more on a PC short of memory)")
     mode.add_argument("--set-key", choices=sorted(PROVIDERS), metavar="PROVIDER",
                       help=f"keep a translation key in Windows Credential Manager ({', '.join(sorted(PROVIDERS))})")
     mode.add_argument("--translate-test", choices=sorted(PROVIDERS), metavar="PROVIDER",

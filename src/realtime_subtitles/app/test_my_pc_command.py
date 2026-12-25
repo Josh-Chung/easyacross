@@ -154,7 +154,8 @@ def command(out=sys.stdout, minutes: float = check.MINUTES, report: Path | None 
         engines_for = own.engines_for if own else app_engines(spec.key, load_settings()["recognition"]["line_closing_silence"])
 
         def measure_one(setup: check.Setup) -> check.Measurement:
-            return check.measure(setup, engines_for, item, seconds, scored=own is None)
+            return check.measure(setup, engines_for, item, seconds, scored=own is None,
+                                 short_of_memory=two_models.short_of_memory)
 
     def timed(setup: check.Setup) -> check.Measurement:
         stop, started = threading.Event(), time.monotonic()
@@ -173,12 +174,10 @@ def command(out=sys.stdout, minutes: float = check.MINUTES, report: Path | None 
             stop.set()
             ticker.join()
 
-    most = check.most_runs(own.can_lighten if own else False)
-
     def tell(event: tuple) -> None:
         if event[0] == "started":
-            say(check.run_line(event[1], event[2], played, most) if report is None else
-                check.progress_line(check.run_event(event[1], event[2], most)))
+            say(check.run_line(event[1], event[2], played, event[3]) if report is None else
+                check.progress_line(check.run_event(event[1], event[2], event[3])))
 
     done = check.run(timed, tell, *((own.lighter, own.can_lighten) if own else ()))
     advice = check.recommend(done, mine)

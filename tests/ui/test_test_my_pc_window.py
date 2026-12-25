@@ -217,11 +217,11 @@ def test_the_hidden_program_is_the_console_program_in_the_build_and_the_module_f
 def test_the_user_s_own_languages_are_offered_and_ready_where_they_are_not_the_default(make):
     window = make(spoken=("ja", "ko"))
     assert [window.what.itemText(i) for i in (0, 1)] == ["English and Chinese", "My languages: Japanese, Korean"]
-    assert window.what.currentIndex() == 1 and "up to 40 minutes" in window.intro.text()
+    assert window.what.currentIndex() == 1 and "languages you chose" in window.intro.text()
     window.action.click()
     assert window.fake.mine is True
     window.what.setCurrentIndex(0)
-    assert "up to 30" in window.intro.text() and "up to 40" not in window.intro.text()
+    assert "languages you chose" not in window.intro.text()
     window.action.click()
     assert window.fake.mine is False and make().what.currentIndex() == 0
 

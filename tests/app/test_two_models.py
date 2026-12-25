@@ -180,3 +180,11 @@ def test_a_language_that_makes_the_mix_heavy_waits_for_the_lighter_model_not_its
     choosing.settings["speech_models"]["two_at_once"] = LIGHTER
     choosing.apply_setting("languages", MICROPHONE, "fr")
     assert [needed.spec.key for needed in choosing.asked] == [MANY]
+
+
+@pytest.mark.parametrize("load, short", [(89, False), (90, True), (100, True)])
+def test_the_pc_is_short_of_memory_from_nine_tenths_in_use(monkeypatch, load, short):
+    status = two_models._MemoryStatus()
+    status.dwMemoryLoad = load
+    monkeypatch.setattr(two_models, "_memory", lambda: status)
+    assert two_models.short_of_memory() is short

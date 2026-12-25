@@ -5,7 +5,7 @@ import queue
 
 import pytest
 
-from realtime_subtitles.app import live
+from realtime_subtitles.app import controller, live
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.pipeline.stream_worker import FALLING_BEHIND, StreamNotice, stream_message
@@ -185,13 +185,13 @@ def test_the_language_lines_go_into_changes_from_the_next_line_on(session, monke
 
 # --- the subtitle window's and the tray's language controls (PRD F7 and F16) ---------------------
 
-def heavy_session(controller, choice="accurate"):
+def heavy_session(app, choice="accurate"):  # noqa: F811
     """Both sources on, French beside Japanese: two large models, all of them on this PC."""
-    controller.disk.gone.clear()
-    controller.settings["sources"] = {PC_AUDIO: True, MICROPHONE: True}
-    controller.settings["languages"].update({PC_AUDIO: "fr", MICROPHONE: "ja", "translate_into": "zh-Hans"})
-    controller.settings["speech_models"]["two_at_once"] = choice
-    controller.start()
+    app.disk.gone.clear()
+    app.settings["sources"] = {PC_AUDIO: True, MICROPHONE: True}
+    app.settings["languages"].update({PC_AUDIO: "fr", MICROPHONE: "ja", "translate_into": "zh-Hans"})
+    app.settings["speech_models"]["two_at_once"] = choice
+    app.start()
 
 
 def test_a_choice_in_the_window_s_menu_is_made_and_shown(choosing, qapp):
@@ -233,19 +233,35 @@ def test_lighter_goes_back_while_its_model_waits_for_a_download(choosing, qapp):
     settle(choosing, qapp)
 
 
-def test_falling_behind_offers_the_lighter_way_once_and_only_a_click_takes_it(choosing, qapp):
+def test_short_of_memory_falling_behind_offers_the_lighter_way_once_and_only_a_click_takes_it(choosing, qapp, monkeypatch):
+    monkeypatch.setattr(controller, "short_of_memory", lambda: True)
     behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
     choosing.notice(behind)  # nothing runs
     heavy_session(choosing)
     choosing.notice(behind)
     choosing.notice(behind)
     offers = [text for text in choosing.messages if "lighter model" in text]
-    assert offers == ["PC audio is falling behind. Click here to use one lighter model: it keeps up, with more mistakes."]
+    assert offers == ["PC audio is falling behind. This PC is short of memory. Click here to use one lighter model: "
+                      "it needs less memory, with more mistakes."]
     assert choosing.settings["speech_models"]["two_at_once"] == "accurate"
     choosing.tray.message_clicked.emit()
     settle(choosing, qapp)
     assert choosing.settings["speech_models"]["two_at_once"] == "lighter"
     assert choosing.sessions.log[-1] == ("set_two_at_once", "lighter", 1)
+
+
+def test_with_memory_to_spare_falling_behind_advises_one_source_and_a_click_changes_nothing(choosing, qapp, monkeypatch):
+    """The lighter model is more work for the processor: it would make a slow PC slower (measured 2026-12-26)."""
+    monkeypatch.setattr(controller, "short_of_memory", lambda: False)
+    behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
+    heavy_session(choosing)
+    choosing.notice(behind)
+    choosing.notice(behind)
+    advice = [text for text in choosing.messages if "Two languages at once" in text]
+    assert len(advice) == 1 and "turning off PC audio or the microphone" in advice[0]
+    choosing.tray.message_clicked.emit()
+    settle(choosing, qapp)
+    assert choosing.settings["speech_models"]["two_at_once"] == "accurate" and len(choosing.sessions.log) == 1
 
 
 def test_falling_behind_offers_nothing_where_lighter_would_not_help(choosing, qapp):
@@ -255,5 +271,5 @@ def test_falling_behind_offers_nothing_where_lighter_would_not_help(choosing, qa
     choosing.apply_setting("languages", MICROPHONE, EN_ZH)
     choosing.set_two_at_once("accurate")
     choosing.notice(behind)
-    assert not [text for text in choosing.messages if "lighter model" in text]
+    assert not [text for text in choosing.messages if "lighter model" in text or "Two languages" in text]
     settle(choosing, qapp)

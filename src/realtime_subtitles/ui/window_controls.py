@@ -60,7 +60,7 @@ class WindowControls(QWidget):
         self.lighter_button = QPushButton(t("Lighter"), self)
         self.lighter_button.setCheckable(True)
         self.lighter_button.setProperty("switch", True)
-        self.lighter_button.setToolTip(t("One lighter model hears both languages: more mistakes, but it keeps up on a slower PC."))
+        self.lighter_button.setToolTip(t("One lighter model hears both languages: more mistakes, but it needs less memory."))
         self.lighter_button.clicked.connect(lambda on: self.lighter_toggled.emit(on))
         self.lighter_button.hide()
         for button in (self.language_button, self.lighter_button):

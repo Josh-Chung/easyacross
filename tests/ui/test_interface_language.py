@@ -403,13 +403,13 @@ def test_clicking_the_paused_notice_in_chinese_offers_the_switch(qapp, chinese, 
 
 # --- Test my PC: its console program speaks the window's language; the window reads fields, never words ---
 
-def worst_factors(*factors):
+def worst_factors(*factors, short=False):
     """Stands in for measuring: each run's real-time factor in turn (above the speed bar is too slow)."""
     runs = iter(factors)
 
     def measure(setup):
         factor = next(runs)
-        return check.Measurement(setup, {source: factor for source in setup.sources}, 0.4, 31.0, 950, 0.102)
+        return check.Measurement(setup, {source: factor for source in setup.sources}, 0.4, 31.0, 950, 0.102, short)
 
     return measure
 
@@ -460,7 +460,7 @@ def test_testing_my_languages_shows_no_english(qapp, chinese, ready, tmp_path, m
     settings["speech_models"]["two_at_once"] = "accurate"
     monkeypatch.setattr(pc_command, "load_settings", lambda: settings)
     out, report = Lines(), tmp_path / "report.json"
-    assert pc_command.command(out, report=report, mine=True, opener=Server(), measure_one=worst_factors(*factors)) == 0
+    assert pc_command.command(out, report=report, mine=True, opener=Server(), measure_one=worst_factors(*factors, short=True)) == 0
     result = json.loads(report.read_text(encoding="utf-8"))
     window = pc_test_window(2, FakeCheck(report=result))
     window.what.setCurrentIndex(1)

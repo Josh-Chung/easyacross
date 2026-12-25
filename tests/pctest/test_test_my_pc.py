@@ -134,15 +134,15 @@ def test_the_saved_result_holds_numbers_and_settings_never_text():
 
 # --- my languages (issue #2, PRD F12) ---------------------------------------------------------------
 
-def order(factors, **how):
+def order(factors, short=False, **how):
     """The setups measured, each with the factor given for it, both sources alike."""
     left = iter(factors)
     return check.run(lambda setup: check.Measurement(setup, {source: next(left) for source in setup.sources}, 0.4, 31.0,
-                                                     950, None), **how)
+                                                     950, None, short), **how)
 
 
-def test_a_heavy_mix_tries_the_lighter_model_then_1_thread_then_the_slower_source_alone():
-    done = order([0.4, 0.9, 0.7, 0.8, 0.8, 0.8, 0.3], can_lighten=True)
+def test_a_heavy_mix_short_of_memory_tries_the_lighter_model_then_1_thread_then_the_slower_source_alone():
+    done = order([0.4, 0.9, 0.7, 0.8, 0.8, 0.8, 0.3], short=True, can_lighten=True)
     assert [m.setup for m in done] == [check.Setup(2, BOTH), check.Setup(2, BOTH, True), check.Setup(1, BOTH, True),
                                        check.Setup(2, (MICROPHONE,))]  # the first of the fastest
     advice = check.recommend(done, mine=True)
@@ -150,10 +150,23 @@ def test_a_heavy_mix_tries_the_lighter_model_then_1_thread_then_the_slower_sourc
 
 
 def test_keeping_up_with_the_lighter_model_recommends_it_and_its_threads():
-    done = order([0.9, 0.9, 0.4, 0.4], can_lighten=True)
+    done = order([0.9, 0.9, 0.4, 0.4], short=True, can_lighten=True)
     advice = check.recommend(done, mine=True)
     assert advice.lighter and advice.threads == 2 and "Two languages at once" in advice.text and "more mistakes" in advice.text
-    assert check.recommend(order([0.9] * 4 + [0.4] * 2, can_lighten=True), mine=True).threads == 1
+    assert check.recommend(order([0.9] * 4 + [0.4] * 2, short=True, can_lighten=True), mine=True).threads == 1
+
+
+def test_with_memory_to_spare_the_lighter_model_is_not_tried():
+    """It is more work for the processor than two models (measured 2026-12-26)."""
+    told = []
+    done = order([0.9] * 5, can_lighten=True, tell=told.append)
+    assert [m.setup.lighter for m in done] == [False] * 3 and {event[3] for event in told if event[0] == "started"} == {3}
+
+
+def test_a_run_notes_when_the_pc_was_short_of_memory():
+    with check._MostMemory(lambda: True) as memory:
+        pass
+    assert memory.short
 
 
 def test_a_mix_heard_the_lighter_way_already_starts_with_it_and_is_not_told_to_change():
