@@ -120,9 +120,9 @@ with a human owner making the decisions.
 - **Project memory** -- [`MEMORY.md`](MEMORY.md) records facts, decisions
   with the alternatives considered, and lessons learned; what a session
   rarely needs moves to [`MEMORY-archive.md`](MEMORY-archive.md) (decisions
-  about one finished area, the milestones' gate evidence) and
-  [`MEMORY-archive-errors.md`](MEMORY-archive-errors.md) (errors already
-  fixed).
+  about one finished area), [`MEMORY-archive-errors.md`](MEMORY-archive-errors.md)
+  (errors already fixed) and [`MEMORY-archive-history.md`](MEMORY-archive-history.md)
+  (the milestones' gate evidence).
 
 ## Development setup
 
