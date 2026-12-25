@@ -8,8 +8,8 @@ from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.tray import Tray
 from tests.ui.test_window_controls import grey
 
-ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line", "Show subtitle window",
-         "Lock window", "Reset position", "Save transcript",
+ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line",
+         "Lighter model for two languages", "Show subtitle window", "Lock window", "Reset position", "Save transcript",
          "Save audio (MP3)", "Save lookups", "Open save folder", "Lookups...", "Settings...", "Test my PC", "Quit"]
 
 
@@ -39,7 +39,7 @@ def test_the_menu_shows_the_current_state(tray):
     assert labels(tray)[0] == "Stop session"
     checked = {item.text(): item.isChecked() for item in tray.menu.actions() if item.isCheckable()}
     assert checked == {"PC audio": True, "Microphone": False, "One sentence per line": False,
-                       "Show subtitle window": False, "Lock window": True,
+                       "Lighter model for two languages": False, "Show subtitle window": False, "Lock window": True,
                        "Save transcript": True, "Save audio (MP3)": False, "Save lookups": True}
 
 
@@ -74,6 +74,7 @@ def test_each_item_tells_the_app(tray):
     tray.start_stop.connect(lambda: heard.append("start_stop"))
     tray.source_toggled.connect(lambda source, on: heard.append((source, on)))
     tray.one_sentence_toggled.connect(lambda on: heard.append(("one_sentence", on)))
+    tray.lighter_toggled.connect(lambda on: heard.append(("lighter", on)))
     tray.window_shown_toggled.connect(lambda on: heard.append(("shown", on)))
     tray.lock_toggled.connect(lambda on: heard.append(("lock", on)))
     tray.reset_position.connect(lambda: heard.append("reset"))
@@ -87,8 +88,19 @@ def test_each_item_tells_the_app(tray):
     tray.quit.connect(lambda: heard.append("quit"))
     for text in ITEMS:
         action(tray, text).trigger()
-    assert heard == ["start_stop", (PC_AUDIO, False), (MICROPHONE, False), ("one_sentence", False), ("shown", False), ("lock", True), "reset",
+    assert heard == ["start_stop", (PC_AUDIO, False), (MICROPHONE, False), ("one_sentence", False), ("lighter", True), ("shown", False), ("lock", True), "reset",
                      ("transcript", True), ("audio", True), ("save lookups", True), "folder", "lookups", "settings", "test", "quit"]
+
+
+def test_the_lighter_model_is_offered_only_for_a_heavy_mix(tray):
+    """Issue #2, PRD F16: a locked window takes no clicks, so the switch is here too."""
+    lighter, heard = action(tray, "Lighter model for two languages"), []
+    tray.lighter_toggled.connect(heard.append)
+    assert not lighter.isVisible()
+    tray.set_lighter(True, True)
+    assert lighter.isVisible() and lighter.isChecked()
+    tray.set_lighter(False, False)
+    assert not lighter.isVisible() and heard == []
 
 
 def test_clicking_the_icon_brings_the_window_back(tray):

@@ -6,7 +6,7 @@ from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter
 from PySide6.QtWidgets import QStyle, QStyleOptionButton
 
-from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
+from realtime_subtitles.recognition.engine import DETECT, EN_ZH, MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import theme, tokens
 from tests.ui.test_subtitle_window import close_to, mouse, panel_pixel, picture, window  # noqa: F401 (a fixture)
 
@@ -128,7 +128,7 @@ def test_the_pc_and_mic_buttons_follow_start_and_stop_as_a_group_of_their_own(wi
     pc, mic = window.controls.source_buttons[PC_AUDIO], window.controls.source_buttons[MICROPHONE]
     row = window.controls.start_button.parentWidget().layout()
     shown = [row.itemAt(index).widget() for index in range(row.count()) if row.itemAt(index).widget()]
-    assert shown == [window.controls.start_button, window.controls.stop_button, pc, mic] and (pc.text(), mic.text()) == ("PC", "Mic")
+    assert shown[:4] == [window.controls.start_button, window.controls.stop_button, pc, mic] and (pc.text(), mic.text()) == ("PC", "Mic")
 
     def gap(left, right):
         return right.geometry().left() - left.geometry().right()
@@ -216,3 +216,72 @@ def test_a_source_switched_off_looks_off_without_color_and_still_answers_the_mou
     label = np.abs(pixels - fill).sum(axis=2) > np.abs(ink - fill).sum() / 2  # mostly the label's color
     runs = [max(map(len, "".join("1" if on else " " for on in row).split()), default=0) for row in label]
     assert max(runs) < 0.6 * QFontMetricsF(mic.font()).horizontalAdvance(mic.text()), name  # no line across it
+
+
+# --- the languages (issue #2, PRD F7 and F16) ---------------------------------------------------
+
+def texts(menu):
+    return [action.text() for action in menu.actions() if not action.isSeparator()]
+
+
+def in_use(menu):
+    return [action.data() for action in menu.actions() if not action.icon().isNull()]
+
+
+@pytest.fixture
+def speaking(window):
+    window.set_languages({PC_AUDIO: "ja", MICROPHONE: EN_ZH}, "fr")
+    return window.controls
+
+
+def test_the_language_button_names_the_language_lines_go_into_and_its_menu_every_choice(speaking):
+    assert speaking.language_button.text().startswith("→ French")
+    assert texts(speaking.menu) == ["PC audio: Japanese", "Microphone: English and Chinese", "Translate into: French"]
+    pc, into = speaking.menu.lists[PC_AUDIO], speaking.menu.lists["translate_into"]
+    assert texts(pc)[:3] == ["English and Chinese", "Detect automatically", "Choosing the language is more accurate."]
+    assert len(texts(pc)) == 3 + 15 and "Portuguese" in texts(pc)  # no country: the model hears them all
+    assert not pc.actions()[2].isEnabled() and "less accurate" not in " ".join(texts(pc))
+    assert len(texts(into)) == 17 + 1 and texts(into)[-1] == "All languages..."
+    assert in_use(pc) == ["ja"] and in_use(speaking.menu.lists[MICROPHONE]) == [EN_ZH] and in_use(into) == ["fr"]
+
+
+def test_a_language_outside_the_short_list_is_listed_while_it_is_in_use(window):
+    window.set_languages({PC_AUDIO: DETECT, MICROPHONE: EN_ZH}, "sv")
+    assert "Swedish" in texts(window.controls.menu.lists["translate_into"])
+    window.set_languages({PC_AUDIO: DETECT, MICROPHONE: EN_ZH}, "fr")
+    assert "Swedish" not in texts(window.controls.menu.lists["translate_into"])
+
+
+def test_a_choice_asks_the_app_and_the_menu_waits_for_its_answer(window, speaking):
+    asked = []
+    window.language_chosen.connect(lambda key, value: asked.append((key, value)))
+    window.all_languages_asked.connect(lambda: asked.append("all"))
+    for key, text in ((PC_AUDIO, "Korean"), (MICROPHONE, "Detect automatically"), ("translate_into", "German"),
+                      ("translate_into", "All languages...")):
+        next(action for action in speaking.menu.lists[key].actions() if action.text() == text).trigger()
+    assert asked == [(PC_AUDIO, "ko"), (MICROPHONE, DETECT), ("translate_into", "de"), "all"]
+    assert in_use(speaking.menu.lists[PC_AUDIO]) == ["ja"]
+
+
+def test_lighter_shows_only_when_offered_and_a_click_asks_for_the_other_way(window, speaking):
+    asked = []
+    window.lighter_toggled.connect(asked.append)
+    assert not speaking.lighter_button.isVisibleTo(window)
+    window.set_lighter(True, False)
+    assert speaking.lighter_button.isVisibleTo(window) and not speaking.lighter_button.isChecked()
+    speaking.lighter_button.click()
+    window.set_lighter(True, True)
+    speaking.lighter_button.click()
+    assert asked == [True, False]
+    window.set_locked(True)
+    assert not speaking.lighter_button.isVisible() and not speaking.language_button.isVisible()
+
+
+def test_the_buttons_grow_with_their_words_and_the_marks_stay_clear_of_them(window, qapp):
+    window.set_languages({PC_AUDIO: "ja", MICROPHONE: EN_ZH}, "fr")
+    window.set_lighter(True, False)
+    qapp.processEvents()
+    controls = window.controls
+    assert controls.width() >= controls.sizeHint().width()
+    top, _ = window._mark_rows(window.model.marks(), controls.width())
+    assert top >= controls.height()  # as wide as the buttons only: the marks go below them (issue #8)

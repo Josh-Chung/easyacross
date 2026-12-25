@@ -242,7 +242,12 @@ def test_the_languages_page_shows_no_english(qapp, chinese, monkeypatch, tmp_pat
     monkeypatch.setattr(model_folder, "in_onedrive", lambda folder: True)
     page = LanguagesPage(copy.deepcopy(load_defaults()), pick_folder=lambda current: str(tmp_path / "new"))
     page.folder.browse_button.click()
-    texts = [page.title] + shown_texts(page, names_shown=[page.folder_path])
+    page.reflect("languages", PC_AUDIO, "ja")  # beside the microphone's own: the echo note shows
+    # Microsoft gives some languages no Chinese name: they show their own, so the long lists are names
+    long_lists = [page.choices["translate_into"], page.choices["second"]]
+    texts = [page.title] + shown_texts(page, names_shown=[page.folder_path, *long_lists])
+    texts += [box.itemText(i) for box in long_lists for i in range(2 if box is long_lists[1] else 1)]
+    assert page.echo_note.text()
     assert not page.folder.warning.isHidden()
     for left in (["tokens.txt"], None):  # a copy that failed, one that was stopped, and one on its way
         page.folder._show_result("", str(tmp_path), left)
@@ -250,7 +255,7 @@ def test_the_languages_page_shows_no_english(qapp, chinese, monkeypatch, tmp_pat
     page.folder._show_progress(1, 2)
     page.folder._take("", tmp_path, moved=True)
     texts += [page.folder.note.text().replace(str(tmp_path), "")]
-    assert english_left(texts, names=["tokens.txt", "OneDrive", "USB"]) == []
+    assert english_left(texts, names=["tokens.txt", "OneDrive", "USB", "GB"]) == []
 
 
 class NearTheLimit:

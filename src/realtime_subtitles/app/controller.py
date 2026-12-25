@@ -28,6 +28,10 @@ mid-session waits the same way.
 The lookup hotkey (#7) is handed on as lookup_asked: lookups need no
 session, and run in their own flow (app/lookups.py).
 
+Lines that fall behind while two large models run bring one notice a
+session, whose click changes to the lighter way (PRD F16); the app never
+changes it by itself.
+
 When the free limit pauses translation, its notice and a tray item offer
 the switch window; nothing switches provider but the user's click there
 (B2), and a switch reaches a running session at once.
@@ -41,15 +45,15 @@ from typing import Callable
 from PySide6.QtCore import QObject, Signal
 
 from realtime_subtitles.app.model_download import ModelNotReady
-from realtime_subtitles.app.two_models import Heard, hearing
+from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, wants_lighter
 from realtime_subtitles.app.translate import provider_for as settings_provider
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.save_folder import SavingNotice, resolve
 from realtime_subtitles.pipeline.session import on_launch
-from realtime_subtitles.pipeline.stream_worker import STOPPED, StreamNotice
-from realtime_subtitles.recognition.engine import MICROPHONE
-from realtime_subtitles.translation.choices import spoken_now
+from realtime_subtitles.pipeline.stream_worker import FALLING_BEHIND, STOPPED, StreamNotice
+from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
+from realtime_subtitles.translation.choices import spoken_now, targets_now
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.translation.translator import PAUSED, RESUMED, TranslationNotice
 from realtime_subtitles.ui import theme
@@ -86,6 +90,7 @@ class Controller(QObject):
         self._paused = False  # free translation paused: the switch is on offer
         self._last_message = ""
         self._switch_message = None  # the paused notice last shown with its "click to switch" hint
+        self._lighter_message = None  # this session's falling-behind notice that offers the lighter way
         self.message.connect(self._said)
         self.running = False
         self.restarting = False  # Restart now: once finished, the app opens again
@@ -99,6 +104,9 @@ class Controller(QObject):
         tray.start_stop.connect(self.toggle_session)
         tray.source_toggled.connect(lambda source, on: self.set_source(source, on))
         window.source_toggled.connect(lambda source, on: self.set_source(source, on))  # PC and Mic (issue #1)
+        window.language_chosen.connect(lambda key, value: self.set_language(key, value))
+        for asks in (window, tray):
+            asks.lighter_toggled.connect(lambda on: self.set_two_at_once(LIGHTER if on else ACCURATE))
         tray.one_sentence_toggled.connect(lambda on: self.set_one_sentence(on))
         tray.window_shown_toggled.connect(lambda on: self.set_window_shown(on))
         tray.lock_toggled.connect(lambda on: self.set_locked(on))
@@ -154,6 +162,7 @@ class Controller(QObject):
             return
         self.running = True
         self._generation += 1
+        self._lighter_message = None
         self.set_window_shown(True)  # a session shows its subtitles (#7, URD open point 8)
         self.window.set_running(True)
         self._show_state()
@@ -273,6 +282,7 @@ class Controller(QObject):
         if self._must_wait(change, self._heard_after(change, key) if key in self.settings["sources"] else []):
             return
         self._remember("languages", key, value)
+        self._show_state()
         if self.running:
             self._tasks.submit(self._language_task, key, value)
 
@@ -284,8 +294,10 @@ class Controller(QObject):
         """Two languages at once (PRD F16): in a running session at once."""
         change = ("speech_models", "two_at_once", choice)
         if self._must_wait(change, self._heard_after(change)):
+            self._show_state()  # the button goes back
             return
         self._remember(*change)
+        self._show_state()
         if self.running:
             self._tasks.submit(self._two_at_once_task, choice)
 
@@ -430,6 +442,16 @@ class Controller(QObject):
                 self._switch_message = t("{notice} Click here to switch to a paid translator.", notice=item.message)
             self.message.emit(self._switch_message if paused else item.message)
 
+        if isinstance(item, StreamNotice) and item.kind == FALLING_BEHIND:
+            self._offer_lighter(item)
+
+    def _offer_lighter(self, notice: StreamNotice) -> None:
+        """Two large models are too much for this PC now: said once a session; only a click changes it."""
+        if self.running and self._lighter_message is None and heavy(self.settings) and not wants_lighter(self.settings):
+            self._lighter_message = t("{notice}. Click here to use one lighter model: it keeps up, with more mistakes.",
+                                      notice=notice.message)
+            self.message.emit(self._lighter_message)
+
     def switch_translator(self, provider: str) -> None:
         """The user's click in the switch window (B2): this provider from now on, at once in a running session."""
         built, problem = self._provider_for({**self.settings["translator"], "provider": provider})
@@ -457,8 +479,16 @@ class Controller(QObject):
     def _message_clicked(self) -> None:
         if self._paused and self._last_message == self._switch_message:
             self.offer_switch.emit()
+        elif self.running and self._last_message == self._lighter_message:
+            self.set_two_at_once(LIGHTER)
 
     def _show_state(self) -> None:
+        self.window.set_languages({source: spoken_now(self.settings, source) for source in (PC_AUDIO, MICROPHONE)},
+                                  targets_now(self.settings).yours)
+        mixed = heavy(self.settings)
+        lighter = mixed and wants_lighter(self.settings)
+        self.window.set_lighter(mixed and self.running, lighter)
+        self.tray.set_lighter(mixed, lighter)
         self.window.set_sources(self.settings["sources"])
         self.tray.set_state(self.running, self.settings["sources"], self.settings["window"]["locked"],
                             self.settings["transcript"]["enabled"], self.settings["audio_file"]["enabled"],

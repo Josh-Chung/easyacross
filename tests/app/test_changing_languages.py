@@ -8,6 +8,7 @@ import pytest
 from realtime_subtitles.app import live
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.infra.settings import load_defaults
+from realtime_subtitles.pipeline.stream_worker import FALLING_BEHIND, StreamNotice, stream_message
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH, MICROPHONE, PC_AUDIO
 from realtime_subtitles.translation.direction import Targets
@@ -180,3 +181,79 @@ def test_the_language_lines_go_into_changes_from_the_next_line_on(session, monke
     session.set_language("translate_into", "fr")
     session.set_language("second", "en")
     assert given == [Targets("fr"), Targets("fr", "en")]
+
+
+# --- the subtitle window's and the tray's language controls (PRD F7 and F16) ---------------------
+
+def heavy_session(controller, choice="accurate"):
+    """Both sources on, French beside Japanese: two large models, all of them on this PC."""
+    controller.disk.gone.clear()
+    controller.settings["sources"] = {PC_AUDIO: True, MICROPHONE: True}
+    controller.settings["languages"].update({PC_AUDIO: "fr", MICROPHONE: "ja", "translate_into": "zh-Hans"})
+    controller.settings["speech_models"]["two_at_once"] = choice
+    controller.start()
+
+
+def test_a_choice_in_the_window_s_menu_is_made_and_shown(choosing, qapp):
+    choosing.disk.gone.clear()
+    choosing.window.controls.menu.chosen.emit("translate_into", "de")
+    choosing.window.controls.menu.chosen.emit(PC_AUDIO, "ko")
+    assert choosing.settings["languages"]["translate_into"] == "de" and choosing.settings["languages"][PC_AUDIO] == "ko"
+    assert choosing.window.controls.language_button.text().startswith("→ German")
+    assert choosing.window.controls.menu.lists[PC_AUDIO].title() == "PC audio: Korean"
+
+
+def test_lighter_shows_on_the_window_only_while_a_heavy_mix_runs(choosing, qapp):
+    button, item = choosing.window.controls.lighter_button, choosing.tray._lighter
+    heavy_session(choosing)
+    assert not button.isHidden() and not button.isChecked() and item.isVisible()
+    choosing.apply_setting("languages", MICROPHONE, EN_ZH)  # an ordinary mix
+    assert button.isHidden() and not item.isVisible()
+    choosing.apply_setting("languages", MICROPHONE, "ja")
+    choosing.stop()
+    assert button.isHidden() and item.isVisible()  # stopped, the tray still sets the next session's way
+    settle(choosing, qapp)
+
+
+def test_a_click_on_lighter_switches_the_running_session_both_ways(choosing, qapp):
+    heavy_session(choosing)
+    choosing.window.controls.lighter_button.click()
+    assert choosing.window.controls.lighter_button.isChecked() and choosing.tray._lighter.isChecked()
+    choosing.tray._lighter.trigger()
+    settle(choosing, qapp)
+    assert choosing.sessions.log[1:] == [("set_two_at_once", "lighter", 1), ("set_two_at_once", "accurate", 1)]
+    assert not choosing.window.controls.lighter_button.isChecked()
+
+
+def test_lighter_goes_back_while_its_model_waits_for_a_download(choosing, qapp):
+    heavy_session(choosing)
+    choosing.disk.gone.add(models.for_spoken("fr", lighter=True)[0].key)
+    choosing.window.controls.lighter_button.click()
+    assert choosing.asked and not choosing.window.controls.lighter_button.isChecked()
+    settle(choosing, qapp)
+
+
+def test_falling_behind_offers_the_lighter_way_once_and_only_a_click_takes_it(choosing, qapp):
+    behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
+    choosing.notice(behind)  # nothing runs
+    heavy_session(choosing)
+    choosing.notice(behind)
+    choosing.notice(behind)
+    offers = [text for text in choosing.messages if "lighter model" in text]
+    assert offers == ["PC audio is falling behind. Click here to use one lighter model: it keeps up, with more mistakes."]
+    assert choosing.settings["speech_models"]["two_at_once"] == "accurate"
+    choosing.tray.message_clicked.emit()
+    settle(choosing, qapp)
+    assert choosing.settings["speech_models"]["two_at_once"] == "lighter"
+    assert choosing.sessions.log[-1] == ("set_two_at_once", "lighter", 1)
+
+
+def test_falling_behind_offers_nothing_where_lighter_would_not_help(choosing, qapp):
+    heavy_session(choosing, "lighter")
+    behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
+    choosing.notice(behind)
+    choosing.apply_setting("languages", MICROPHONE, EN_ZH)
+    choosing.set_two_at_once("accurate")
+    choosing.notice(behind)
+    assert not [text for text in choosing.messages if "lighter model" in text]
+    settle(choosing, qapp)

@@ -237,6 +237,7 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.running_changed.connect(settings_window.set_running)
     controller.hotkey_problem.connect(settings_window.show_hotkey_problem)
     tray.open_settings.connect(settings_window.open)
+    window.all_languages_asked.connect(settings_window.open_languages)
     switch_window = SwitchTranslatorWindow(settings)
     controller.offer_switch.connect(switch_window.open)
     switch_window.chosen.connect(controller.switch_translator)  # B2: only the user's click switches

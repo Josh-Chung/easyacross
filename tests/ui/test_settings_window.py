@@ -168,3 +168,10 @@ def test_a_refused_hotkey_reaches_the_general_page(qapp):
     general = next(page for page in window.pages if page.title == "General")
     window.show_hotkey_problem("start_stop_session", "Ctrl+Alt+S is taken by another program.")
     assert not general.hotkey_warnings["start_stop_session"].isHidden()
+
+
+def test_all_languages_opens_the_languages_page(qapp):
+    window, _ = make(qapp)
+    window.open_languages()
+    assert window.pages[window.page_list.currentRow()].title == "Languages" and window.isVisible()
+    window.close()

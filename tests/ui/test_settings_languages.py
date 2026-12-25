@@ -3,11 +3,13 @@
 import copy
 
 import pytest
+from PySide6.QtCore import QPoint
 
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.recognition import models
 from realtime_subtitles.ui import model_folder, settings_languages
 from realtime_subtitles.ui.settings_languages import LanguagesPage
+from realtime_subtitles.ui.settings_parts import style_sheet
 from tests.app.test_model_folder import ONE, TWO, files_in, put, two_models  # noqa: F401 -- a fixture
 
 
@@ -122,3 +124,75 @@ def test_the_real_models_each_say_the_languages_they_hear_and_count_their_voice_
     assert [state.text() for state in page.states] == [
         "Not downloaded (134 MB)", "Not downloaded (240 MB)", "Not downloaded (489 MB)", "Not downloaded (682 MB)"]
     page.deleteLater()
+
+
+# --- the languages (PRD F9) -----------------------------------------------------------------------
+
+@pytest.fixture
+def page(make, monkeypatch):
+    from realtime_subtitles.app import two_models as mixes
+    from realtime_subtitles.translation import choices
+
+    monkeypatch.setattr(choices, "windows_display_language", lambda: "fr-FR")
+    monkeypatch.setattr(mixes, "installed_memory", lambda: 16 * 2**30)
+    return make()
+
+
+def test_an_automatic_choice_says_what_it_comes_to(page):
+    first = {key: box.itemText(0) for key, box in page.choices.items()}
+    assert first == {"pc_audio": "Automatic (Detect automatically)", "microphone": "Automatic (Detect automatically)",
+                     "translate_into": "Follow Windows (French)", "second": "Automatic (English)"}
+    assert page.two_at_once.itemText(0) == "Automatic (More accurate)"
+    page.reflect("languages", "translate_into", "en")
+    assert page.choices["second"].itemText(0) == "Automatic (Off)"  # English cannot be both
+
+
+def test_the_lists_hold_every_language_and_a_choice_is_said_once(page):
+    assert page.choices["pc_audio"].count() == 3 + 15
+    assert page.choices["translate_into"].count() == 1 + 154 and page.choices["second"].count() == 2 + 154
+    for key, code in (("pc_audio", "ja"), ("translate_into", "sv"), ("second", "off")):
+        box = page.choices[key]
+        box.activated.emit(box.findData(code))
+        page.reflect("languages", key, code)  # the app's answer
+        box.activated.emit(box.findData(code))  # the same again changes nothing
+        assert box.currentData() == code
+    page.two_at_once.activated.emit(page.two_at_once.findData("lighter"))
+    assert page.changes == [("languages", "pc_audio", "ja"), ("languages", "translate_into", "sv"),
+                            ("languages", "second", "off"), ("speech_models", "two_at_once", "lighter")]
+
+
+def test_a_long_list_is_searched_by_part_of_a_name_and_nonsense_goes_back(page):
+    box = page.choices["translate_into"]
+    box.completer().setCompletionPrefix("wedi")
+    assert box.completer().currentCompletion() == "Swedish"
+    box.setEditText("no such language")
+    box.lineEdit().editingFinished.emit()
+    assert box.currentText() == "Follow Windows (French)" and page.changes == []
+
+
+def test_two_sources_in_different_languages_bring_the_loudspeaker_note(page):
+    page.reflect("sources", "pc_audio", True)
+    page.reflect("sources", "microphone", True)
+    assert page.echo_note.isHidden()
+    page.reflect("languages", "pc_audio", "ja")
+    assert not page.echo_note.isHidden() and "headphones" in page.echo_note.text()
+    page.reflect("sources", "microphone", False)
+    assert page.echo_note.isHidden()
+
+
+def test_a_searchable_list_shows_its_choice_whole(page, qapp):
+    """Seen in a picture, 2026-12-26: "Follow Windows" began cut off."""
+    page.setStyleSheet(style_sheet())  # as inside the settings window
+    page.show()
+    qapp.processEvents()
+    for key in ("translate_into", "second"):
+        box = page.choices[key]
+        line = box.lineEdit()
+        box.setCurrentIndex(max(range(box.count()), key=lambda i: line.fontMetrics().horizontalAdvance(box.itemText(i))))
+        line.setCursorPosition(0)
+        begins = line.cursorRect().center().x()
+        line.end(False)  # as after a choice: words too long for the box scroll, and their start is cut off
+        assert line.cursorPositionAt(QPoint(begins, line.height() // 2)) == 0, key
+        assert line.fontMetrics().horizontalAdvance(line.text()) + 2 * begins <= line.width(), key
+        assert line.font().family() == page.choices["pc_audio"].font().family()
+    page.close()

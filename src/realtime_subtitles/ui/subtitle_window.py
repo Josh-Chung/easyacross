@@ -90,6 +90,9 @@ class SubtitleWindow(QWidget):
     stop_requested = Signal()
     placement_changed = Signal(str, list)  # the monitor setup, and [x, y, width, height] there
     source_toggled = Signal(str, bool)  # a click on PC or Mic: the source and the state asked for (issue #1)
+    language_chosen = Signal(str, str)  # a source or translate_into, and the language asked for (issue #2)
+    all_languages_asked = Signal()
+    lighter_toggled = Signal(bool)
 
     def __init__(self, model: SubtitleModel, look: theme.Look, show_source_marks: bool = True):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
@@ -113,6 +116,9 @@ class SubtitleWindow(QWidget):
         self.controls.start_requested.connect(self.start_requested)
         self.controls.stop_requested.connect(self.stop_requested)
         self.controls.source_toggled.connect(self.source_toggled)
+        self.controls.language_chosen.connect(self.language_chosen)
+        self.controls.all_languages_asked.connect(self.all_languages_asked)
+        self.controls.lighter_toggled.connect(self.lighter_toggled)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
         self._settle.timeout.connect(self._report_placement)
         self._targets: dict[tuple, float] = {}  # each shown row's top, as its height above the rows' bottom line, by key
@@ -177,6 +183,17 @@ class SubtitleWindow(QWidget):
     def set_sources(self, sources: dict) -> None:
         """Each source's state as the app has it: shown on PC and Mic without a click going back (issue #1)."""
         self.controls.set_sources(sources)
+
+    def set_languages(self, spoken: dict[str, str], into: str) -> None:
+        """The languages as the app has them (issue #2); wider buttons may move the marks below them (issue #8)."""
+        self.controls.set_languages(spoken, into)
+        self._settle_rows()
+        self.update()
+
+    def set_lighter(self, offered: bool, on: bool) -> None:
+        self.controls.set_lighter(offered, on)
+        self._settle_rows()
+        self.update()
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled; stopped, the last lines stay, dimmed (SE3)."""

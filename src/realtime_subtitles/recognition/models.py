@@ -2,6 +2,7 @@
 
 import tomllib
 from dataclasses import dataclass
+from functools import cache
 from importlib import resources
 from pathlib import Path
 from typing import Iterable
@@ -60,7 +61,9 @@ class ModelSpec:
         return folder / next(file.local_name for file in self.files if file.role == role)
 
 
+@cache
 def _model_list() -> dict:
+    """Read once: a file of the app itself, asked about at every click, and never changed by its readers."""
     return tomllib.loads(resources.files(__package__).joinpath("models.toml").read_text(encoding="utf-8"))
 
 

@@ -32,3 +32,4 @@
 "{provider} can't be used: {problem}." = "{provider} 无法使用：{problem}。"
 "Loading the speech model..." = "正在加载语音模型..."
 "{source}: the speech model is ready" = "{source}：语音模型已就绪"
+"{notice}. Click here to use one lighter model: it keeps up, with more mistakes." = "{notice}。点击此处改用一个轻量模型：能跟上，但错误较多。"

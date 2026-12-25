@@ -199,6 +199,13 @@ language a whole-sentence model covers.
   update. The big one's folder (615 MB) is then no longer used. The app never
   deletes it; the download window names the folder and its size.
 
+- **Where a phrase is cut** was tried again on Josh's films, 2026-12-26, and
+  left as it was. Reading the same sound in clean pieces of 5 to 11 s heard
+  about 3 points more words in French, 2 in Korean and none in Japanese: the
+  most any cutting can give. Reading 3 or 6 s from before the phrase with it cost
+  French 14 to 17 points; keeping more sound before the next word changed
+  nothing beyond chance.
+
 **F6. Changing the spoken language during a session**
 (`pipeline/stream_worker.py`, `pipeline/session.py`, `app/live.py`)
 
@@ -213,7 +220,8 @@ language a whole-sentence model covers.
   size and asks. The source keeps its earlier language until the download is
   done, then changes by itself. Not now puts the earlier choice back.
 
-**F7. The language button on the subtitle window** (`ui/language_menu.py`)
+**F7. The language button on the subtitle window** (`ui/language_menu.py`;
+built 2026-12-26, its pictures confirmed by Josh)
 
 - Beside Mic: **→ French**, the language lines go into. Its menu:
 
@@ -228,16 +236,13 @@ language a whole-sentence model covers.
 - While a source's model loads, its row in the subtitle area says "Loading
   the speech model...", where its words will appear.
 - Locked, the window has no buttons, as today; Settings has every choice.
-- **Japanese is marked "less accurate"** wherever a spoken language is
-  chosen, here and in Settings (Josh, 2026-12-20): it missed both targets of
-  the PC test. The mark is a fact in the model list, so a better model
-  removes it there. To settle after step 6a's measurements: Japanese now
-  has a better model (F5).
+- **Japanese has no "less accurate" mark** (planned 2026-12-20): it has a
+  better model since step 6a, and Josh found it good (2026-12-26).
 - **Detect automatically has a note,** here and in Settings: "Choosing the
   language is more accurate." (Josh, 2026-12-25). Detect always uses
   Nemotron, never the more accurate re-read models.
-- Josh sees pictures of the button and its menu in all four themes before
-  they are built (the direction rule).
+- The button names only the language lines go into: each source has a spoken
+  language of its own (Josh, 2026-12-26).
 
 **F8. The lookup popup** (`ui/lookup_popup.py`, `app/lookups.py`)
 
@@ -259,7 +264,7 @@ language a whole-sentence model covers.
   interface's language (#7); your language is the closer rule now that there
   is one.
 
-**F9. Settings → Languages** (a new page, `ui/settings_languages.py`)
+**F9. Settings → Languages** (`ui/settings_languages.py`; built 2026-12-26)
 
 - **Spoken language:** PC audio and Microphone, with F7's note beside
   Detect automatically.
@@ -444,7 +449,7 @@ said so since 2026-12-25.
 - Stub engines that load slowly, for changes during a session.
 
 **F16. Two languages at once** (confirmed by Josh 2026-12-25;
-`app/two_models.py`; the switching is built, its buttons come with step 7)
+`app/two_models.py`; its buttons built 2026-12-26, named **Lighter**)
 
 - A heavy mix is a language Parakeet hears beside a model other than the one
   for English and Chinese. With both models it took up to 1,917 MB, and some
@@ -453,9 +458,9 @@ said so since 2026-12-25.
 - **The choice** (Settings Contract row 26): Automatic, More accurate, or
   Lighter. Lighter gives both sources Nemotron: 13.3% errors in French
   against 9.0%, 16.3% in Japanese against 11.1%. It passes the usual targets, at 1,080 MB.
-- **One button on the subtitle window,** shown only while a heavy mix runs,
+- **One button on the subtitle window,** Lighter, shown only while a heavy mix runs,
   switches both ways; Settings and the tray menu have the choice too, since a
-  locked window takes no clicks. The falling-behind notice offers it. The app
+  locked window takes no clicks. The falling-behind notice offers it, once a session. The app
   never switches during a session by itself: only a click, or a change of
   language or source that begins or ends a heavy mix, does.
 - Switching closes the open line, then waits for the model. One that is not
@@ -487,8 +492,9 @@ said so since 2026-12-25.
    targets, FLEURS and the songs again; then **Josh plays videos and songs**.
 6b. The suggestion while detecting (F15): its details, for Josh to confirm.
 6c. (Built 2026-12-25.) Two languages at once (F16), without its buttons.
-7. Pictures for Josh, then the button, the popup's list, the Settings page,
-   fonts and right-to-left.
+7. (Built 2026-12-26: the pictures, the buttons, the tray switch and the
+   Settings page, F7, F9 and F16.) Then the popup's list, fonts and
+   right-to-left.
 8. Test my PC, words, docs, the full test suite, the built app.
 
 ### How it is checked by hand (Josh)

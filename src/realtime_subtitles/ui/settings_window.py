@@ -39,6 +39,7 @@ class SettingsWindow(QWidget):
         self._general.restart_asked.connect(self.restart_asked)
         sources = SourcesPage(settings, list_devices or list_wasapi_devices, meter)
         self.models_folder = (languages := LanguagesPage(settings, pick_folder)).folder
+        self._languages = languages
         self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
                                   TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
         space = theme.layout()
@@ -80,6 +81,11 @@ class SettingsWindow(QWidget):
     def set_running(self, running: bool) -> None:
         for page in self.pages:
             page.set_running(running)
+
+    def open_languages(self) -> None:
+        """All languages... on the subtitle window."""
+        self.page_list.setCurrentRow(self.pages.index(self._languages))
+        self.open()
 
     def open(self) -> None:
         self.show()

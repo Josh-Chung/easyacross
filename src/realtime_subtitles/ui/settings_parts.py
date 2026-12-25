@@ -10,10 +10,10 @@ words, starting with "Warning:", never by color alone (H5).
 import threading
 from html import escape
 
-from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QComboBox, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QStyle, QStyleOptionComboBox,
+    QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QStyle, QStyleOptionComboBox,
     QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -117,6 +117,23 @@ class _ComboArrow:
 
 class Choice(_ComboArrow, QComboBox):
     """A drop-down list in the settings look."""
+
+
+class SearchChoice(Choice):
+    """A long list: typing part of a name finds it. Words that match nothing go back to the choice that holds."""
+
+    def __init__(self):
+        super().__init__()
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+        self.completer().setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.completer().popup().setStyleSheet(style_sheet())
+        self.lineEdit().editingFinished.connect(lambda: self.setEditText(self.itemText(self.currentIndex())))
+
+    def sizeHint(self) -> QSize:
+        """Room for the line edit's own margins too, which Qt leaves out: the longest name began cut off."""
+        return super().sizeHint() + QSize(2 * theme.layout()["space_settings_row"], 0)
 
 
 class FontChoice(_ComboArrow, QFontComboBox):
