@@ -2,6 +2,7 @@
 
 import queue
 import time
+import weakref
 from concurrent.futures import Future
 
 import numpy as np
@@ -112,6 +113,21 @@ def test_another_engine_closes_the_open_sentence_and_hears_all_that_follows():
     assert first.finished and heard == sounded and tap.contiguous_from(0) and given >= sounded  # nothing lost between
     finals = [item for item in items if item.kind == FINAL]
     assert finals[1].start >= finals[0].end - 0.01  # both on the session's clock
+
+
+def test_an_engine_whose_place_was_taken_is_let_go_so_its_model_can_leave_the_memory():
+    started, out = time.monotonic(), queue.Queue()
+    first = Speaking("第一句话")
+    gone = weakref.ref(first)
+    worker = StreamWorker(PC_AUDIO, playing(PC_AUDIO, started), first, out)
+    del first
+    worker.start(started)
+    time.sleep(0.5)
+    assert gone() is not None
+    worker.change_engine(Speaking("last"))
+    time.sleep(0.5)
+    assert gone() is None
+    worker.stop()
 
 
 def test_until_the_new_model_is_loaded_nobody_hears_and_the_last_one_asked_for_wins():

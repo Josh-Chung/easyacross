@@ -154,8 +154,9 @@ language a whole-sentence model covers.
   mixed speech in the PC test (10.0% against 15.5% errors).
 - **How late words may show** (Josh, 2026-12-25): 90% within 1.5 s in
   Japanese and Korean, and within 2.0 s in the languages Parakeet hears;
-  1.2 s, as before, wherever the model streams. Not in force before Step 3's
-  own target changes.
+  1.2 s, as before, wherever the model streams. In force
+  since the numbers moved to [requirements.md](requirements.md),
+  "Performance targets", that day.
 - **Built 2026-12-25** (`recognition/rereading.py`): any sound louder than
   a floor keeps a phrase open, as voice does. On Josh's three songs, lyrics
   heard right rose from 55% to 60% (Japanese), 71% to 78% (Korean) and 70%
@@ -170,7 +171,7 @@ language a whole-sentence model covers.
   is never cut early, since its words may still change.
 - **Shown words a last reading takes back** (a cough, music) leave the
   window; nothing is translated or saved.
-- Not merged before the instruction files allow re-reading
+- The instruction files allow re-reading since 2026-12-25
   ([proposal](instruction-file-proposals-2026-12-20.md)).
 
 - The model list gains what the new model needs: its chunk length, its blank
@@ -178,8 +179,10 @@ language a whole-sentence model covers.
 - The small X-ASR comes from sherpa-onnx's own release page as an archive, so
   the download learns to take the four files out of one. The archive is
   checked against the publisher's SHA-256, and each file against its own.
-- Each model is loaded when a source first needs it, on a thread of its own,
-  then kept until the app quits. Loading one does not hold up the rest:
+- Each model is loaded when a source needs it, on a thread of its own, and
+  kept while either source's last choice needs it, also between sessions. One
+  that neither needs leaves the memory before the next loads, so at most two
+  are there (Josh, 2026-12-25). Loading one does not hold up the rest:
   another thread never waited more than 20 ms during a 139 s load from
   Josh's external drive (measured 2026-12-20).
 - The line-closing silence (1.2 s) and the thread setting hold for both.
@@ -385,8 +388,8 @@ But with the big one beside the new model, memory reached 1,497 MB without
 the app's window, so the app would pass Step 3's limit ("memory at most
 1.5 GB"). Both cannot hold. Claude's reading: the memory limit comes first,
 so the small one is the only candidate that fits. Josh agreed; the rule's new
-words are [proposed](instruction-file-proposals-2026-12-20.md), and this work
-is not merged before RE4 has changed.
+words were [proposed](instruction-file-proposals-2026-12-20.md), and RE4 has
+said so since 2026-12-25.
 
 ### Affected milestones, and the checks each gate gains
 

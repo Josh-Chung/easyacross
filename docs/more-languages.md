@@ -139,8 +139,10 @@ memory) or faster.
    Josh's decision after the full PC test (RE4).
 5. **The app chooses no model by itself.** Going from an English video to a
    Japanese one means choosing the spoken language.
-6. **A model loads when it is first needed and then stays loaded** until the
-   app quits, so changing back is instant.
+6. **A model stays loaded while a source's last choice needs it,** also when
+   you stop and start; one that neither source needs is unloaded, so changing
+   back to its language loads it again (Josh, 2026-12-25; until then every
+   model stayed until the app quit, which took too much memory).
 7. **The tray menu gets no language choice.** Settings, one click away from
    it, has them all, also while the subtitle window is locked.
 

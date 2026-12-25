@@ -297,6 +297,7 @@ class StreamWorker:
     def _recognize(self) -> None:
         place = round(self._joined_at * RECOGNIZER_RATE)  # the next sample's, counted from the session's start
         hearing, coming, behind = None, self._engine, False
+        self._engine = None  # only the engine at work is held, so one whose place is taken lets its model go
         announced = not coming.done()
         try:
             if announced:

@@ -1,4 +1,4 @@
-"""The app's speech models: each loaded when a source first needs it, then kept (issue #2, PRD F5)."""
+"""The app's speech models: each loaded when a source needs it, and kept while one does (issue #2, PRD F5)."""
 
 import threading
 import time
@@ -35,9 +35,13 @@ class Loads:
         return maker
 
 
+class Recognizer:
+    """What takes a model's memory; an engine at work holds it too."""
+
+
 class Maker:
     def __init__(self, key):
-        self.key = key
+        self.key, self.recognizer = key, Recognizer()
 
     def __call__(self, source, language=""):
         return (self.key, source, language)
@@ -60,9 +64,8 @@ def ready(threads=2, silence=1.2, **options) -> SpeechModels:
 def test_each_source_s_engine_comes_from_the_model_for_what_it_speaks(loads):
     speech = ready()
     assert loads.made == []  # nothing is loaded before it is needed
-    engines = [speech.engine(PC_AUDIO, "ja"), speech.engine(MICROPHONE, EN_ZH), speech.engine(MICROPHONE, DETECT),
-               speech.engine(MICROPHONE, "ko"), speech.engine(PC_AUDIO, "fr")]
-    assert [engine.result(2) for engine in engines] == [(SENSE, PC_AUDIO, "ja"), (SMALL, MICROPHONE, ""),
+    asked = [(PC_AUDIO, "ja"), (MICROPHONE, EN_ZH), (MICROPHONE, DETECT), (MICROPHONE, "ko"), (PC_AUDIO, "fr")]
+    assert [speech.engine(*one).result(2) for one in asked] == [(SENSE, PC_AUDIO, "ja"), (SMALL, MICROPHONE, ""),
                                                         (MANY, MICROPHONE, DETECT), (SENSE, MICROPHONE, "ko"),
                                                         (PARAKEET, PC_AUDIO, "fr")]
     assert sorted(key for key, *_ in loads.made) == sorted([SENSE, SMALL, MANY, PARAKEET])  # each loaded once, then shared
@@ -76,6 +79,44 @@ def test_asking_for_an_engine_never_waits_and_one_model_loads_at_a_time(loads):
     loads.go.set()
     first.result(2), second.result(2)
     assert loads.most_at_once == 1
+
+
+def test_a_model_no_source_uses_any_more_goes_before_the_next_one_loads(loads):
+    speech = ready()
+    for source, spoken in ((PC_AUDIO, "ja"), (MICROPHONE, EN_ZH), (PC_AUDIO, "fr"), (MICROPHONE, "de"), (PC_AUDIO, "ja")):
+        speech.engine(source, spoken).result(2)
+    # how many other models were there as each began: never more than the other source's one
+    assert [(key, alive) for key, _, _, alive in loads.made] == [(SENSE, 0), (SMALL, 1), (PARAKEET, 1), (SENSE, 1)]
+
+
+def test_the_next_model_waits_for_the_engine_that_still_holds_the_last_one(loads):
+    speech = ready()
+    speech.engine(PC_AUDIO, "ja").result(2)
+    at_work = speech._makers[SENSE].result().recognizer  # a stream is closing its last line with it
+    engine = speech.engine(PC_AUDIO, "fr")
+    time.sleep(0.3)
+    assert [key for key, *_ in loads.made] == [SENSE] and not engine.done()
+    del at_work
+    assert engine.result(2)[0] == PARAKEET
+
+
+def test_a_model_that_never_goes_holds_up_the_next_one_only_for_a_while(loads, monkeypatch):
+    monkeypatch.setattr(speech_models, "GONE_SECONDS", 0.2)
+    speech = ready()
+    speech.engine(PC_AUDIO, "ja").result(2)
+    stuck = speech._makers[SENSE].result().recognizer
+    assert speech.engine(PC_AUDIO, "fr").result(2)[0] == PARAKEET and stuck
+
+
+def test_a_model_nobody_wants_by_its_turn_is_not_loaded(loads):
+    loads.go.clear()
+    speech = ready()
+    first = speech.engine(PC_AUDIO, "ja")
+    speech.engine(MICROPHONE, DETECT)  # waits for its turn
+    last = speech.engine(MICROPHONE, EN_ZH)  # the user changed their mind
+    loads.go.set()
+    assert first.result(2)[0] == SENSE and last.result(2)[0] == SMALL
+    assert MANY not in [key for key, *_ in loads.made]
 
 
 def test_other_threads_or_line_closing_silence_load_the_models_again_the_old_ones_gone_first(loads):
