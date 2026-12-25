@@ -432,7 +432,7 @@ Errors, 40 FLEURS sentences a language:
 Lyrics heard right, readings at fixed times: Japanese 60.2% before, 59.8%
 after; Korean 76.4%, 78.3%; French 87.3%, 90.4%.
 
-**Speed: not passed.** Sentences 0.3 s apart, no window and no translation.
+**Speed: the real-time bar passes, the delay does not.** Sentences 0.3 s apart, no window and no translation.
 RTF is the real-time factor (limit 0.5 per stream); "in time" is the share of
 words shown within 1.2 s (target 90%).
 
@@ -443,16 +443,24 @@ words shown within 1.2 s (target 90%).
 | The same, repeated | 0.45 / 0.34 | 32% / 58% | 23% | 1,532 MB | 5 times |
 | French + English/Chinese, 10 min, after, PC slowed | 0.76 / 0.29 | 3% / 100% | 47% | 1,408 MB | over 40 times |
 | French + Japanese, 10 min, after, PC slowed | 0.78 / 0.67 | 2% / 13% | 41% | 1,542 MB | over 40 times |
+| **French + English/Chinese, 10 min, after, full speed** | 0.40 / 0.10 | 54% / 100% | 21% | 1,391 MB | never |
+| **French + Japanese, 10 min, after, full speed** | 0.42 / 0.32 | 51% / 72% | 22% | 1,524 MB | never |
+| Japanese + English/Chinese, 1 min, after, full speed | 0.37 / 0.11 | 68% / 100% | 19% | 768 MB | never |
+| Korean + English/Chinese, 1 min, after, full speed | 0.26 / 0.12 | 70% / 99% | 16% | 755 MB | never |
+
+At full speed 90% of words were shown within 1.8-1.9 s (French), 1.4-1.5 s
+(Japanese) and 1.5 s (Korean).
 
 - **The PC slowed down, not the app:** old and new settings in turn, a minute
   each, gave French 0.80, 0.77, 0.77, 0.78 (old, new, new, old). The
   processor ran at 47-111% of its base speed then, 127-178% during the
-  repeat, with Windows' performance limit at 89%. The cause is not known.
+  repeat, with Windows' performance limit at 89%. Josh found the screen had turned off;
+  with it kept on, the full-speed runs held a median of 172-178%.
 - **The delay misses its target at full speed too.** Before the fix, one
   minute each: Japanese 76%, Korean 77%, French 43% in time. Reading more
   often did not help: French every 0.5 s gave 24% and an RTF of 0.66.
-- **Still to do:** the 10-minute runs after the fix on a PC at full speed,
-  and memory with the window and translation.
+- **Still to do:** delays and memory with the window and translation on.
+  French with Japanese is 12 MB under the 1,536 MB limit without them.
 
 ## Earlier runs (superseded by the gate run)
 
