@@ -63,7 +63,7 @@ def test_an_open_sentence_that_started_later_does_not_hold_a_line_back():
 
 def test_a_new_partial_replaces_the_start_of_a_sentence_whose_final_never_came():
     order = SpokenOrder()
-    order.sentence_open(MICROPHONE, 1.0)  # its final was dropped, left empty by the cleanup
+    order.sentence_open(MICROPHONE, 1.0)  # its final never came
     order.sentence_open(MICROPHONE, 9.0)  # the next sentence
     pc = line(1, PC_AUDIO, 5.0)
     order.add(pc), order.finish(done(pc))

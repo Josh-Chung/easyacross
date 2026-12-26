@@ -146,9 +146,9 @@ so doubled two-character verbs (讨论讨论) stay. Path A: build.
      其实 如果
 3. **Where it runs:** in the stream worker (M3), on the text of every
    partial and final, before the event leaves the worker, while the setting
-   is on. A final left empty is dropped: it is not shown, translated or
-   saved. The engine (RE1) still produces the text as heard, and the PC test
-   keeps scoring that.
+   is on. A final left empty goes on with no text: its partial leaves the
+   window, and nothing is shown, translated or saved. The engine
+   (RE1) still produces the text as heard, and the PC test keeps scoring that.
 4. **The setting:** `config/defaults.toml` gets
    `[cleanup] repeats_and_fillers = true`, and the Settings Contract in
    `docs/requirements.md` gets row 16, "Clean up repeats and fillers: on,
@@ -159,7 +159,7 @@ so doubled two-character verbs (讨论讨论) stay. Path A: build.
 | Where | Change |
 |---|---|
 | Now, on `feature/repeated-word-cleanup` | The cleaner and its tests, the default, the contract row, the docs |
-| M3, live pipeline | The stream worker calls the cleaner while the setting is on. Gate addition: a scripted engine's final 我很很忙 reaches the coordinator as 我很忙 with the setting on and unchanged with it off, and an all-filler final never reaches it |
+| M3, live pipeline | The stream worker calls the cleaner while the setting is on. Gate addition: a scripted engine's final 我很很忙 reaches the coordinator as 我很忙 with the setting on and unchanged with it off, and an all-filler final reaches it with no text and makes no line |
 | M4, translation | Nothing new to build. TR1 still sends finals only, now cleaned; TR3's direction count runs on the cleaned text |
 | M5, window, settings and files | The checkbox. The transcript already gets cleaned text from M3's placement |
 | CA6, echo guard | Compares cleaned microphone finals with cleaned PC text: both sides go through the same rule |
