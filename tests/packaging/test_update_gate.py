@@ -1,0 +1,63 @@
+"""The update check: an earlier release, then the new installer over it (packaging/update_gate.py)."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
+import update_gate  # noqa: E402
+
+VERSION = "0.2.0"
+
+
+@pytest.fixture
+def build(tmp_path):
+    folder = tmp_path / "build"
+    (folder / "_internal").mkdir(parents=True)
+    (folder / "RealtimeSubtitles.exe").write_text("", encoding="utf-8")
+    (folder / "_internal" / "new.dll").write_text("", encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def results(tmp_path):
+    folder = tmp_path / "results"
+    folder.mkdir()
+    for step in update_gate.STEPS:
+        (folder / f"{step}_code.txt").write_text("0\n", encoding="utf-8")
+    (folder / "checks.txt").write_text("\n".join(update_gate.EXPECTED) + "\n", encoding="utf-8")
+    (folder / "app_folder.txt").write_text("C:\\App\n", encoding="utf-8")
+    (folder / "files.txt").write_text("C:\\App\\RealtimeSubtitles.exe\nC:\\App\\unins000.exe\nC:\\App\\_internal\\new.dll\n",
+                                      encoding="utf-8")
+    (folder / "version.txt").write_text(f"    DisplayVersion    REG_SZ    {VERSION}\n", encoding="utf-8")
+    (folder / "new_settings.json").write_text(json.dumps(update_gate.CHOICES), encoding="utf-8")
+    return folder
+
+
+def test_an_update_that_kept_everything_passes(results, build):
+    report, passed = update_gate.verdict(results, build, VERSION)
+    assert passed, report
+
+
+@pytest.mark.parametrize("name, text", [
+    ("install_code.txt", "1"),
+    ("checks.txt", "\n".join(update_gate.EXPECTED).replace("key: kept", "key: gone")),
+    ("checks.txt", "\n".join(update_gate.EXPECTED).replace("start: running", "start: not running")),
+    ("version.txt", "    DisplayVersion    REG_SZ    0.1.0"),
+    ("files.txt", "C:\\App\\_internal\\old.dll"),
+    ("new_settings.json", "{}"),
+])
+def test_an_update_that_lost_something_fails(results, build, name, text):
+    (results / name).write_text(text, encoding="utf-8")
+    assert not update_gate.verdict(results, build, VERSION)[1]
+
+
+def test_the_old_version_is_installed_first_and_the_new_one_over_it_before_any_uninstall():
+    script = update_gate.script("old.exe", "new.exe")
+    assert script.index("old.exe") < script.index("new.exe") < script.index("unins000.exe")
+
+
+def test_the_update_sandbox_has_no_network(tmp_path):
+    assert "<Networking>Disable</Networking>" in update_gate.config(tmp_path, tmp_path, tmp_path)

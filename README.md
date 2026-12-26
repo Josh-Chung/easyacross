@@ -382,6 +382,18 @@ Windows 10 22H2 or Windows 11, x64.
    inside that it has none, and shows where the installer registered itself:
    under the current user only.
 
+   Before a release, also test the update from an earlier version, with its
+   installer in a folder of its own:
+
+   ```sh
+   .venv/Scripts/python packaging/update_gate.py <folder with the earlier installer>
+   ```
+
+   It installs the earlier version in a clean Sandbox, gives it settings, a
+   made-up key and a stand-in for a speech model, then runs the new installer
+   while the old app is still open. It passes when the settings and the key
+   are kept, no file of the old program is left, and the new app starts.
+
 To add a package: record its license in `docs/third-party-licenses.md`
 first, add it to `requirements.in` (or `requirements-dev.in`), and recompile
 with the command at the top of that file.

@@ -1,0 +1,157 @@
+"""Update an earlier release in a clean Windows Sandbox, as a friend does: the new installer over the old version.
+
+    .venv/Scripts/python packaging/update_gate.py <folder with the earlier installer>
+
+The Sandbox has no network. The script installs the earlier release, gives it
+a user's settings, a key in Credential Manager (a made-up one) and a speech
+model's folder, and starts it. Then the new installer runs while the old app
+is still open: the guide says to quit it first, and not everyone will. The
+check passes when the new version is the one registered, no file of the old
+program is left, the settings and the key are still there, the new app starts
+and stays open, and uninstalling removes the program and the models but
+keeps the settings.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from sandbox_gate import SANDBOX_INSTALLER, SANDBOX_RESULTS, RUN_SCRIPT, UNINSTALL_KEY, _logon, _mapped, record_exit_code, \
+    wait_for, wait_for_sandbox_to_close
+
+ROOT = Path(__file__).resolve().parents[1]
+OLD_FOLDER = r"C:\OldInstaller"
+TIMEOUT_SECONDS = 900
+# as version 0.1.0 wrote it: only what the user changed, with no version in the file
+CHOICES = {"window": {"theme": "light_glass", "font_size": 28}, "hotkeys": {"start_stop_session": "Ctrl+Alt+Shift+S"},
+           "transcript": {"enabled": True}}
+KEY_ENTRY = "RealtimeSubtitles:microsoft"  # translation/keys.py's name for it
+STEPS = ("old_install", "install", "uninstall")
+EXPECTED = ("app after the start: running", "key: kept", "old model after the update: kept", "program: removed",
+            "models: removed", "settings: kept")
+
+
+def config(old: Path, new: Path, results: Path) -> str:
+    return ("<Configuration>\n  <Networking>Disable</Networking>\n  <AudioInput>Disable</AudioInput>\n  <MappedFolders>\n"
+            + _mapped(old, OLD_FOLDER, True) + _mapped(new, SANDBOX_INSTALLER, True) + _mapped(results, SANDBOX_RESULTS, False)
+            + "  </MappedFolders>\n" + _logon() + "</Configuration>\n")
+
+
+def _install(folder: str, installer: str, step: str) -> str:
+    return (f'"{folder}\\{installer}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="%R%\\{step}.log"\n'
+            + record_exit_code(rf"%R%\{step}_code.txt") + "\n")
+
+
+def _pause(seconds: int) -> str:
+    return f"ping -n {seconds + 1} 127.0.0.1 > nul\n"
+
+
+def _check(test: str, label: str, yes: str, no: str) -> str:
+    return f"{test} (>> %R%\\checks.txt echo {label}: {yes}) else (>> %R%\\checks.txt echo {label}: {no})\n"
+
+
+def _running(label: str) -> str:
+    find = 'tasklist /FI "IMAGENAME eq RealtimeSubtitles.exe" | find "RealtimeSubtitles" > nul\n'
+    return find + _check("if not errorlevel 1", label, "running", "not running")
+
+
+def script(old: str, new: str) -> str:
+    """What the Sandbox runs at logon."""
+    models = r"%LOCALAPPDATA%\RealtimeSubtitles\models"
+    return (
+        "@echo off\n"
+        "rem Written by packaging/update_gate.py; runs inside Windows Sandbox.\n"
+        f'set "R={SANDBOX_RESULTS}"\n'
+        'set "APP=%LOCALAPPDATA%\\Programs\\Realtime Subtitles"\n'
+        + _install(OLD_FOLDER, old, "old_install")
+        + 'mkdir "%APPDATA%\\RealtimeSubtitles"\n'
+        'copy /y "%R%\\old_settings.json" "%APPDATA%\\RealtimeSubtitles\\settings.json" > nul\n'
+        f"cmdkey /generic:{KEY_ENTRY} /user:microsoft /pass:made-up-for-this-check > nul\n"
+        f'mkdir "{models}\\x-asr-zh-en-480ms"\n'
+        f'> "{models}\\x-asr-zh-en-480ms\\encoder.onnx" echo a stand-in\n'
+        'start "" "%APP%\\RealtimeSubtitles.exe"\n'
+        + _pause(15) + _running("old app before the update")
+        + _install(SANDBOX_INSTALLER, new, "install")
+        + _running("app right after the update")
+        + f'reg query "{UNINSTALL_KEY}" /v DisplayVersion > %R%\\version.txt 2>&1\n'
+        'dir /s /b /a-d "%APP%" > %R%\\files.txt\n'
+        '> %R%\\app_folder.txt echo %APP%\n'
+        "taskkill /f /im RealtimeSubtitles.exe > nul 2>&1\n"
+        'start "" "%APP%\\RealtimeSubtitles.exe"\n'
+        + _pause(20) + _running("app after the start")
+        + "taskkill /f /im RealtimeSubtitles.exe > nul 2>&1\n"
+        'copy /y "%APPDATA%\\RealtimeSubtitles\\settings.json" "%R%\\new_settings.json" > nul\n'
+        f'cmdkey /list | find "{KEY_ENTRY}" > nul\n' + _check("if not errorlevel 1", "key", "kept", "gone")
+        + _check(f'if exist "{models}\\x-asr-zh-en-480ms\\encoder.onnx"', "old model after the update", "kept", "gone")
+        + _pause(3)
+        + '"%APP%\\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="%R%\\uninstall.log"\n'
+        + record_exit_code(r"%R%\uninstall_code.txt") + "\n"
+        + _pause(20)
+        + _check('if exist "%APP%"', "program", "still there", "removed")
+        + _check(f'if exist "{models}"', "models", "still there", "removed")
+        + _check('if exist "%APPDATA%\\RealtimeSubtitles\\settings.json"', "settings", "kept", "gone")
+        + "> %R%\\done.txt echo done\n"
+        "shutdown /s /t 0\n")
+
+
+def leftovers(installed: str, app_folder: str, build: Path) -> list[str]:
+    """Files of the installed program that the new build does not have: the old version's. The uninstaller's own aside."""
+    ours = {str(path.relative_to(build)).lower() for path in build.rglob("*") if path.is_file()}
+    there = [line.strip()[len(app_folder.strip()) + 1:] for line in installed.splitlines() if line.strip()]
+    return [name for name in there if name.lower() not in ours and not name.lower().startswith("unins000.")]
+
+
+def verdict(results: Path, build: Path, version: str) -> tuple[str, bool]:
+    from realtime_subtitles.infra.settings import load_settings
+
+    def read(name: str) -> str:
+        path = results / name
+        return path.read_text(encoding="utf-8", errors="replace").strip() if path.is_file() else "(none)"
+
+    codes = {step: read(f"{step}_code.txt") for step in STEPS}
+    checks = read("checks.txt").splitlines()
+    left = leftovers(read("files.txt"), read("app_folder.txt"), build)
+    settings = load_settings(results / "new_settings.json")
+    kept = all(settings[section][key] == value for section, values in CHOICES.items() for key, value in values.items())
+    languages = settings["languages"]
+    as_before = (languages["translate_into"], languages["second"], languages["pc_audio"]) == ("zh-Hans", "en", "en_zh")
+    registered = version in read("version.txt").split()
+    passed = (all(code == "0" for code in codes.values()) and set(EXPECTED) <= set(checks) and registered and not left
+              and (results / "new_settings.json").is_file() and kept and as_before)
+    return "\n".join([*(f"{step}: exit code {code}" for step, code in codes.items()), *checks,
+                      f"registered version is {version}: {'yes' if registered else 'no'}",
+                      f"files left from the old version: {len(left)} {left[:12]}",
+                      f"the user's choices in the settings: {'kept' if kept else 'changed'}",
+                      f"languages as before, Chinese and English: {'yes' if as_before else 'no'}"]), passed
+
+
+def main() -> int:
+    import make_installer
+
+    found = sorted(Path(sys.argv[1]).glob("RealtimeSubtitles-Setup-*.exe")) if len(sys.argv) == 2 else []
+    version = make_installer.version()
+    new = make_installer.installer_path(version)
+    if len(found) != 1 or found[0].name == new.name or not new.is_file():
+        print("Name a folder that holds one earlier installer, and build the new one first (packaging/make_installer.py)")
+        return 1
+    results = ROOT / ".tmp" / "sandbox-gate-update"
+    shutil.rmtree(results, ignore_errors=True)
+    results.mkdir(parents=True)
+    (results / "old_settings.json").write_text(json.dumps(CHOICES, indent=2), encoding="utf-8")
+    (results / RUN_SCRIPT).write_text(script(found[0].name, new.name), encoding="ascii", newline="\r\n")
+    wsb = results / "update.wsb"
+    wsb.write_text(config(found[0].parent, new.parent, results), encoding="utf-8")
+    subprocess.Popen(["WindowsSandbox.exe", str(wsb)])
+    print(f"Windows Sandbox started: {found[0].name}, then {new.name} over it ...", flush=True)
+    if not wait_for(results / "done.txt", TIMEOUT_SECONDS):
+        print(f"Timed out after {TIMEOUT_SECONDS} s; see {results}")
+        return 1
+    report, passed = verdict(results, make_installer.BUILD, version)
+    print(report + "\n" + wait_for_sandbox_to_close() + f"\nupdate check: {'passed' if passed else 'FAILED'}")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
