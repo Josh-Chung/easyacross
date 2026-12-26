@@ -213,3 +213,18 @@ zh_Hant = "剪貼簿"
 ["clipboard history"]
 zh_Hans = "剪贴板历史记录"
 zh_Hant = "剪貼簿歷程記錄"
+
+# --- languages (issue #2, docs/more-languages.md) ----------------------------------------------
+# Chosen by Josh, 2026-12-26: 源语言; and in Simplified Chinese 英语 only where the name stands alone in the
+# list of languages, 英文 together with other words (英文和中文, 中英文对话).
+["Spoken language"]
+zh_Hans = "源语言"
+zh_Hant = "來源語言"
+
+["Second language"]
+zh_Hans = "第二语言"
+zh_Hant = "第二語言"
+
+["Detect automatically"]
+zh_Hans = "自动检测"
+zh_Hant = "自動偵測"

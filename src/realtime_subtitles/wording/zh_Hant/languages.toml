@@ -16,7 +16,7 @@
 "The folder is not changed, because copying failed: {problem}" = "複製失敗，因此資料夾沒有變更：{problem}"
 "The speech models are in the new folder. Those in {folder} are no longer used: you can delete them." = "語音模型已在新資料夾中。{folder} 中的模型不再使用：你可以刪除它們。"
 "This folder is inside OneDrive, which uploads the speech models and may remove them from this PC. Choose a local folder." = "此資料夾位於 OneDrive 中，OneDrive 會上傳語音模型，還可能將它們從這台電腦上移除。請選擇本機資料夾。"
-"Spoken language" = "說話的語言"
+"Spoken language" = "來源語言"
 "Detect automatically finds the language by itself. {note}" = "「自動偵測」會自行判斷語言。{note}"
 "The two sources hear different languages. With loudspeakers, the microphone then writes nonsense from the PC audio: use headphones, or turn on Mute the microphone while PC audio plays, under Sources." = "兩路音源的語言不同。使用喇叭時，麥克風會把系統音訊辨識成無意義的文字：請戴耳機，或在「音源」中開啟「系統音訊播放時將麥克風靜音」。"
 "Translate into" = "翻譯成"
