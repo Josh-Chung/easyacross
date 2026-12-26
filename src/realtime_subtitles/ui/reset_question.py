@@ -1,7 +1,8 @@
-"""The question before settings go back to their defaults (issue #9, docs/reset-settings.md F3).
+"""The question before settings go back to their defaults (issue #9, docs/reset-settings.md F3), and before a preset
+is updated or deleted (issue #10).
 
 It shows what will change, each value now and after, and changes nothing by
-itself: only Restore says yes. Cancel is the default button, so Enter and
+itself: only Restore, or the word it is given, says yes. Cancel is the default button, so Enter and
 Esc both leave everything as it is. The rows scroll when there are many;
 the buttons always show.
 """
@@ -17,9 +18,10 @@ from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
 
 class ResetQuestion(QDialog):
-    """accepted: the user clicked Restore."""
+    """accepted: the user clicked Restore, or the button named instead of it."""
 
-    def __init__(self, question: str, rows: list[tuple[str, str]], notes: list[str], parent: QWidget | None = None):
+    def __init__(self, question: str, rows: list[tuple[str, str]], notes: list[str], parent: QWidget | None = None,
+                 yes: str = ""):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(APP_NAME)
@@ -35,7 +37,7 @@ class ResetQuestion(QDialog):
         scroller.setWidget(body)
         scroller.setWidgetResizable(True)
         scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.restore_button, self.cancel_button = QPushButton(t("Restore")), QPushButton(t("Cancel"))
+        self.restore_button, self.cancel_button = QPushButton(yes or t("Restore")), QPushButton(t("Cancel"))
         self.restore_button.setAutoDefault(False)  # Enter never says yes by itself
         self.cancel_button.setDefault(True)
         self.restore_button.clicked.connect(self.accept)

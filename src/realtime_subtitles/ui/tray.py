@@ -2,7 +2,7 @@
 
 The app lives in the tray: the subtitle window can be hidden, and the menu
 holds every control -- start or stop the session, each source, one sentence
-per line, show the subtitle window (#7), lock, reset position, the three saving switches (Save lookups: #7), the save folder, the
+per line, the presets (#10), show the subtitle window (#7), lock, reset position, the three saving switches (Save lookups: #7), the save folder, the
 lookup history (#7), settings, Test my PC and Quit. Each item only tells the app what the user asked; the app answers
 with set_state(), so the menu always shows what is true, and showing it
 never asks for anything. Clicking the icon brings the window back.
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import theme, tokens
+from realtime_subtitles.ui.presets_menu import PresetsMenu
 
 APP_NAME = "Realtime Subtitles"
 _ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
@@ -80,6 +81,8 @@ class Tray(QObject):
         self._one_sentence = self._switch(t("One sentence per line"), self.one_sentence_toggled.emit)
         self._lighter = self._switch(t("Lighter model for two languages"), self.lighter_toggled.emit)
         self._lighter.setVisible(False)
+        self.presets_menu = PresetsMenu(self.menu, plain=True)  # issue #10
+        self.menu.addMenu(self.presets_menu)
         self.menu.addSeparator()
         self._shown = self._switch(t("Show subtitle window"), self.window_shown_toggled.emit)
         self._lock = self._switch(t("Lock window"), self.lock_toggled.emit)

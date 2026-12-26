@@ -180,9 +180,12 @@ def run_app(argv: list[str] | None = None) -> int:
 
     from realtime_subtitles.app.controller import Controller
     from realtime_subtitles.app.lookups import Lookups
+    from realtime_subtitles.app.preset_actions import PresetActions
+    from realtime_subtitles.app.presets import Presets
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
-    from realtime_subtitles.infra.settings import forget_choices, load_settings, save_setting
+    from realtime_subtitles.infra.presets_file import presets_path
+    from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting
     from realtime_subtitles.lookup.history import LookupHistory
     from realtime_subtitles.ui import theme
     from realtime_subtitles.ui.hotkeys import HotkeyHost
@@ -213,7 +216,8 @@ def run_app(argv: list[str] | None = None) -> int:
     usage = Usage(usage_file())  # one for the whole app: sessions and lookups count into it (#7)
     speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
     controller = Controller(settings, session_maker(ui, speech, default_folder, usage), save_setting,
-                            window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices)
+                            window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices,
+                            save_many=save_choices)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
@@ -240,6 +244,18 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.hotkey_problem.connect(settings_window.show_hotkey_problem)
     tray.open_settings.connect(settings_window.open)
     window.all_languages_asked.connect(settings_window.open_languages)
+    presets = PresetActions(Presets(presets_path()), controller)
+    for menu in (window.controls.presets_menu, tray.presets_menu):
+        presets.shown.connect(menu.show_presets)
+        menu.picked.connect(presets.pick)
+        menu.back_asked.connect(presets.back)
+        menu.edit_asked.connect(settings_window.open_presets)
+    presets.shown.connect(settings_window.presets.show_presets)
+    settings_window.presets.save_asked.connect(presets.save)
+    settings_window.presets.rename_asked.connect(presets.rename)
+    settings_window.update_preset_asked.connect(presets.update)
+    settings_window.delete_preset_asked.connect(presets.delete)
+    presets.show()
     switch_window = SwitchTranslatorWindow(settings)
     controller.offer_switch.connect(switch_window.open)
     switch_window.chosen.connect(controller.switch_translator)  # B2: only the user's click switches

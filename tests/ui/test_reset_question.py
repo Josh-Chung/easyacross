@@ -51,6 +51,8 @@ def test_the_pages_cover_every_setting_once(opened):
 
 def test_every_control_of_a_page_changes_only_what_its_button_puts_back(opened):
     for page in opened.pages:
+        if page is opened.presets:  # it changes no setting (issue #10)
+            continue
         told = set()
         page.changed.connect(lambda section, key, value: told.add((section, key)))
         for box in page.findChildren(QCheckBox):
@@ -68,7 +70,7 @@ def test_every_control_of_a_page_changes_only_what_its_button_puts_back(opened):
 
 
 def test_a_button_is_gray_until_something_on_its_page_changes(opened):
-    buttons = {page.title: page.restore_button for page in opened.pages}
+    buttons = {page.title: page.restore_button for page in opened.pages if page is not opened.presets}
     assert not any(button.isEnabled() for button in buttons.values()) and not opened.reset_all_button.isEnabled()
     opened.change(("window", "line_pairs"), 5)
     assert [title for title, button in buttons.items() if button.isEnabled()] == ["Subtitles"]

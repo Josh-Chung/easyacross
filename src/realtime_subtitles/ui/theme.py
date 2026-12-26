@@ -66,6 +66,11 @@ def _color(value) -> str | None:
     return value if isinstance(value, str) and _COLOR.fullmatch(value) else None
 
 
+def is_color(value) -> bool:
+    """Whether a color chosen by hand can be used."""
+    return _color(value) is not None
+
+
 def load_look(theme: str, overrides: dict | None = None) -> Look:
     """The named theme (Dark glass if the name is unknown) with the user's settings applied."""
     theme = theme if theme in THEMES else DEFAULT_THEME

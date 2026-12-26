@@ -221,7 +221,7 @@ def test_a_source_switched_off_looks_off_without_color_and_still_answers_the_mou
 # --- the languages (issue #2, PRD F7 and F16) ---------------------------------------------------
 
 def texts(menu):
-    return [action.text() for action in menu.actions() if not action.isSeparator()]
+    return [action.text() for action in menu.actions() if action.isVisible() and not action.isSeparator()]
 
 
 def in_use(menu):

@@ -76,15 +76,16 @@ class Controller(QObject):
     def __init__(self, settings: dict, new_session: Callable, save: Callable, window, tray, hotkeys,
                  open_folder: Callable[[Path], None], default_folder: Path,
                  missing_model: Callable = lambda spoken, lighter: None, provider_for: Callable = settings_provider,
-                 forget: Callable = lambda gone: None):
+                 forget: Callable = lambda gone: None, save_many: Callable = lambda values: None):
         super().__init__()
         self.settings = settings
         self.window, self.tray, self.hotkeys = window, tray, hotkeys
         self._new_session, self._save_setting, self._open_folder = new_session, save, open_folder
         self._default_folder = default_folder
         self._forget = forget  # (section, key) -> whether to drop that choice from the user's file
-        self._resetting = False  # the file is written already: what applies now is not saved again
-        self._reset_waiting: set[tuple[str, str]] = set()  # reset, but waiting for a speech model's download
+        self._save_many = save_many  # {(section, key): value} -> kept in one write
+        self._changing_many = False  # the file is written already: what applies now is not saved again
+        self._many_waiting: set[tuple[str, str]] = set()  # of a reset or a preset, waiting for a speech model's download
         self.missing_model = missing_model  # (what a source speaks, the lighter way) -> a ModelNotReady, or None: at once
         self._waiting: list[tuple[str, str, object]] = []  # changes that wait for a speech model's download
         self._provider_for = provider_for  # (translator settings) -> (Provider or None, problem)
@@ -319,7 +320,7 @@ class Controller(QObject):
         """Whether a change waits for the speech model of something it needs heard. It takes the place of an
         earlier one that waits for the same setting."""
         self._waiting = [waiting for waiting in self._waiting if waiting[:2] != change[:2]]
-        if self._resetting:  # reset() has looked, with every change made
+        if self._changing_many:  # _change_many() has looked, with every change made
             return False
         needed = next((lacking for one in heard if (lacking := self.missing_model(*one))), None)
         if needed is None:
@@ -346,7 +347,7 @@ class Controller(QObject):
     def model_declined(self) -> None:
         """Not now: the changes that waited are dropped, and whatever shows them goes back to what holds."""
         waiting, self._waiting = self._waiting, []
-        self._reset_waiting.clear()
+        self._many_waiting.clear()
         for section, key, _ in waiting:
             self.setting_changed.emit(section, key, self.settings[section][key])
         self._show_state()
@@ -397,11 +398,11 @@ class Controller(QObject):
 
     def _remember(self, section: str, key: str, value) -> None:
         self.settings.setdefault(section, {})[key] = value
-        waited = (section, key) in self._reset_waiting
-        self._reset_waiting.discard((section, key))
+        waited = (section, key) in self._many_waiting
+        self._many_waiting.discard((section, key))
         if waited and (section, key) not in reset.changes(self.settings):  # its model is here, or it is chosen by hand
             self._save(lambda: self._forget(lambda *name: name == (section, key)))
-        elif not self._resetting:
+        elif not self._changing_many:
             self._save(lambda: self._save_setting(section, key, value))
         self.setting_changed.emit(section, key, value)
 
@@ -418,6 +419,25 @@ class Controller(QObject):
         not be written, and nothing has changed. labels: each setting's name, for the word on what waits."""
         names = None if names is None else set(names)
         changed = reset.changes(self.settings, names)
+        if not self._change_many(changed, names, lambda waits: self._forget(
+                lambda *name: name not in waits | reset.KEPT and (names is None or name in names)), everything=names is None):
+            return False
+        log_event("settings_reset", all=names is None)
+        later = [labels[name] for name in changed if name in reset.NEXT_SESSION and name in labels]
+        if self.running and later:
+            self.message.emit(t("From the next session: {settings}.", settings=t(", ", context="list").join(later)))
+        return True
+
+    def change_settings(self, changed: dict[tuple[str, str], object], asked: Iterable[tuple[str, str]]) -> bool:
+        """Several settings at once, as a preset does (issue #10): what changes, out of all that was asked for. False:
+        the file could not be written, and nothing has changed."""
+        return self._change_many(changed, set(asked), lambda waits: self._save_many(
+            {name: value for name, value in changed.items() if name not in waits}))
+
+    def _change_many(self, changed: dict[tuple[str, str], object], asked: set[tuple[str, str]] | None,
+                     write: Callable[[set], None], everything: bool = False) -> bool:
+        """One write, then each change as a click would make it; those that lack a speech model wait for it. An earlier
+        change that waits gives way to all that is asked now, None for every setting."""
         after, held, needed = reset.after(self.settings, changed), [], None
         for (section, key), value in changed.items():  # as a click would: a source waits for its speech model
             if key in self.settings["sources"] and (section == "languages" or (section == "sources" and value and self.running)):
@@ -426,27 +446,21 @@ class Controller(QObject):
                     held.append((section, key, value))
                     needed = needed or lacking
         waits = {change[:2] for change in held}
-        if not self._save(lambda: self._forget(lambda *name: name not in waits | reset.KEPT
-                                               and (names is None or name in names))):
+        if not self._save(lambda: write(waits)):
             return False
-        log_event("settings_reset", all=names is None)
-        for waiting in waits:
-            changed.pop(waiting)
-        self._waiting = [waiting for waiting in self._waiting if waiting[:2] not in waits | set(changed)] + held
-        self._reset_waiting = waits
-        self._resetting = True
+        self._waiting = [] if asked is None else [waiting for waiting in self._waiting if waiting[:2] not in asked]
+        self._waiting += held
+        self._many_waiting = waits if asked is None else self._many_waiting - asked | waits
+        self._changing_many = True
         try:
-            self._apply_reset(changed, everything=names is None)
+            self._apply_many({name: value for name, value in changed.items() if name not in waits}, everything)
         finally:
-            self._resetting = False
-        later = [labels[name] for name in changed if name in reset.NEXT_SESSION and name in labels]
-        if self.running and later:
-            self.message.emit(t("From the next session: {settings}.", settings=t(", ", context="list").join(later)))
+            self._changing_many = False
         if needed is not None:
             self.model_needed.emit(needed)
         return True
 
-    def _apply_reset(self, changed: dict[tuple[str, str], object], everything: bool) -> None:
+    def _apply_many(self, changed: dict[tuple[str, str], object], everything: bool) -> None:
         hotkeys = [(name, text) for (section, name), text in changed.items() if section == "hotkeys"]
         if hotkeys:  # all let go first: swapped, each would stand in another's way
             self.hotkeys.unregister_all()
