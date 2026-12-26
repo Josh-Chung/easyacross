@@ -5,9 +5,9 @@ your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
-> **Status: version 0.1.0 is released**
-> ([download](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.1.0),
-> 2026-12-13). The specification, the default settings, the project setup,
+> **Status: version 0.2.0 is released**
+> ([download](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.2.0),
+> 2026-12-27). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
 > milestone M3 (the live pipeline), milestone M4 (translation), milestone M5
@@ -16,8 +16,8 @@ sentence, and 14 more languages, and translates into any of 154.
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
 
-> **Built since, for the next version:** the app in Chinese, looking up
-> selected text, and more languages ([PRD](docs/more-languages-prd.md)).
+> **New in 0.2.0:** more languages ([PRD](docs/more-languages-prd.md)), the
+> app in Chinese, looking up selected text, presets, and resetting settings.
 
 **Installing it on your PC?** The [guide for friends](docs/friends-readme.md)
 ([中文版](docs/friends-readme.zh-CN.md)) covers the install (the installer is
@@ -108,7 +108,7 @@ tested rule during the build:
 | M6 | Release: installer, first-run model download, Test my PC | Done (2026-12-13): the third-party notices, the first-run model download, the installer (no admin rights) and Test my PC (its public test slice published as the release `test-slice-1`) pass the clean-Sandbox release test; the [guide for friends](docs/friends-readme.md) covers the unsigned installer. Released as [v0.1.0](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.1.0) (2026-12-13) |
 
 After version 1, more languages ([issue #2](https://github.com/Josh-Chung/realtime-subtitle-tool/issues/2)):
-built, not yet released.
+released in [v0.2.0](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.2.0) (2026-12-27).
 
 Left out of version 1 on purpose: karaoke word timing, auto-update, code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.
