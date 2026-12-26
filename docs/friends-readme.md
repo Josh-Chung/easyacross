@@ -158,7 +158,14 @@ opens" (**General**), the window's look (**Subtitles**).
 **Changed too much?** **Restore defaults** at the end of each Settings page
 puts that page back. **Reset all settings...**, on **General**, puts back
 every page and the subtitle window's place and size. Both show what will
-change and ask first. Your keys, saved files and speech models stay.
+change and ask first. Your keys, presets, saved files and speech models stay.
+
+**Presets:** set the app up for what you watch, such as a French film, then
+open **Settings...**, **Presets**, give it a name and click **Save as
+preset**. Later, **Presets** on the subtitle window or in the tray menu brings
+those languages, sources and that look back in one click. (In a narrow window,
+it is in the language button's menu.) Tried a few and miss what you had? Pick
+**Back to previous settings** in the same list, before you close the app.
 
 **The app's own language:** the app's menus, settings and notices follow Windows' display
 language -- English, Simplified Chinese or Traditional Chinese, and English

@@ -232,6 +232,29 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
         download.working.emit(False)
         folder.busy.emit(False)
         assert folder.browse_button.isEnabled() and download.action.isEnabled()
+        # issue #10: saved on the Settings page, a preset is in both lists, and either one brings it back
+        page = made["settings"].presets
+        lists = (controller.tray.presets_menu, controller.window.controls.presets_menu)
+        for language, name in (("fr", "French film"), ("ja", "Songs")):
+            controller.apply_setting("languages", PC_AUDIO, language)
+            page.name_field.setText(name)
+            page.save_button.click()
+        for menu, index, language in ((lists[0], 0, "fr"), (lists[1], 1, "ja")):
+            assert [action.text() for action in menu.actions()[:2]] == ["French film", "Songs"]
+            menu.actions()[index].trigger()
+            qapp.processEvents()
+            assert controller.settings["languages"][PC_AUDIO] == language
+            assert lists[0].actions()[index].isChecked() and not lists[1].actions()[index].icon().isNull()
+            assert not page.rows[index].update_button.isEnabled() and page.rows[1 - index].update_button.isEnabled()
+        lists[0].actions()[-1].trigger()
+        assert made["settings"].pages[made["settings"].page_list.currentRow()] is page
+        page.rows[0].rename_button.click()
+        page.rows[0].field.setText("Film")
+        page.rows[0].save_button.click()
+        page.rows[1].delete_button.click()
+        made["settings"].question.restore_button.click()
+        assert [preset.name for preset in page._shown.presets] == ["Film"]
+        assert (tmp_path / "settings" / "RealtimeSubtitles" / "presets.json").exists()
         controller.quit()
         controller.wait_idle()
         controller.tray.icon.hide()

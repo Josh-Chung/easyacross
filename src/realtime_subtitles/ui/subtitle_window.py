@@ -307,6 +307,7 @@ class SubtitleWindow(QWidget):
         self._text.setGeometry(self.rect())
         padding = self._space["space_panel_padding"]
         self.controls.move(padding, padding)
+        self.controls.fit(self.width() - 2 * padding)  # a narrow one has Presets in the language menu (issue #10)
         self._place_offer()
         self._settle_rows()  # a new width wraps the lines anew
         self._settle.start()

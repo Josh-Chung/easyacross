@@ -3,7 +3,8 @@
 The language button names the language lines go into, and opens the menu
 where every language is chosen (language_menu.py). Lighter shows only while
 two languages run on two large models, or could: on, one lighter model hears
-both (PRD F16).
+both (PRD F16). Presets opens the user's presets (issue #10); a window too
+narrow for that button has them at the top of the language menu.
 
 They show what the app tells them and ask for what is clicked; when they
 show at all is the window's decision (subtitle_window.py). A button that can
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.language_menu import LanguageMenu, language_name
+from realtime_subtitles.ui.presets_menu import PresetsMenu
 
 HAIRLINE = 1.0  # the smallest renderable line: tag borders and icon strokes (T1: not a decision)
 
@@ -57,13 +59,18 @@ class WindowControls(QWidget):
         self.menu.all_asked.connect(self.all_languages_asked)
         self.language_button = QPushButton(self)
         self.language_button.clicked.connect(lambda: self.menu.popup(self._below(self.language_button)))
+        self.presets_menu = PresetsMenu(self)
+        self.presets_button = QPushButton(f"{t('Presets')}  ▾", self)
+        self.presets_button.clicked.connect(lambda: self.presets_menu.popup(self._below(self.presets_button)))
+        self._presets_in_menu = self.menu.put_first(self.presets_menu)
+        self._room: int | None = None  # how wide the row may be; not known yet
         self.lighter_button = QPushButton(t("Lighter"), self)
         self.lighter_button.setCheckable(True)
         self.lighter_button.setProperty("switch", True)
         self.lighter_button.setToolTip(t("One lighter model hears both languages: more mistakes, but it needs less memory."))
         self.lighter_button.clicked.connect(lambda on: self.lighter_toggled.emit(on))
         self.lighter_button.hide()
-        for button in (self.language_button, self.lighter_button):
+        for button in (self.language_button, self.presets_button, self.lighter_button):
             button.setCursor(Qt.CursorShape.ArrowCursor)
             row.addWidget(button)
 
@@ -90,8 +97,22 @@ class WindowControls(QWidget):
             f" border-color: {look.mark}; }}"
             f' QPushButton[switch="true"]:!checked:hover {{ color: {look.original}; border-color: {look.original}; }}')
         for button in (self.start_button, self.stop_button, *self.source_buttons.values(), self.language_button,
-                       self.lighter_button):
+                       self.presets_button, self.lighter_button):
             button.setFont(font)
+        self._fit()
+
+    def fit(self, room: int) -> None:
+        """The window is this wide inside."""
+        self._room = room
+        self._fit()
+
+    def _fit(self) -> None:
+        """The Presets button shows where the whole row has room; elsewhere its list is in the language menu."""
+        self.presets_button.show()
+        fits = self._room is None or self.layout().sizeHint().width() <= self._room
+        self.presets_button.setVisible(fits)
+        for entry in self._presets_in_menu:
+            entry.setVisible(not fits)
         self.adjustSize()
 
     def set_sources(self, sources: dict) -> None:
@@ -103,13 +124,13 @@ class WindowControls(QWidget):
         """What each source speaks and the language lines go into, as the app has them."""
         self.menu.show_choices(spoken, into)
         self.language_button.setText(f"→ {language_name(into)}  ▾")
-        self.adjustSize()
+        self._fit()
 
     def set_lighter(self, offered: bool, on: bool) -> None:
         """Whether Lighter shows, and whether it is on."""
         self.lighter_button.setVisible(offered)
         self.lighter_button.setChecked(on)
-        self.adjustSize()
+        self._fit()
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled (SE3)."""

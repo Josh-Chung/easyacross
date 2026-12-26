@@ -237,3 +237,13 @@ zh_Hant = "還原預設值"
 ["Reset all settings"]
 zh_Hans = "重置所有设置"
 zh_Hant = "重設所有設定"
+
+# --- the user's presets (issue #10, docs/presets.md), approved by Josh, 2026-12-27. Traditional 預設 alone is
+# "default", as in 還原預設值, so a preset is 預設集 there ---
+[preset]
+zh_Hans = "预设"
+zh_Hant = "預設集"
+
+["Back to previous settings"]
+zh_Hans = "恢复之前的设置"
+zh_Hant = "還原先前的設定"

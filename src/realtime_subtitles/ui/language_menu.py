@@ -46,7 +46,7 @@ def detect_note() -> str:
     return t("Choosing the language is more accurate.")
 
 
-def _style() -> str:
+def menu_style() -> str:
     c, space, radius = theme.settings_colors(), theme.layout(), tokens.RADII["radius_small"]
     pad, gap, wide = space["space_icon_gap"], space["space_settings_row"], space["space_settings_section"]
     return (
@@ -60,7 +60,7 @@ def _style() -> str:
     )
 
 
-def _tick(ratio: float) -> QIcon:
+def tick(ratio: float) -> QIcon:
     """The mark of the choice in use; drawn, since the system's own is too faint on this ground."""
     colors, size = theme.settings_colors(), QFontMetrics(settings_font("body")).ascent()
     icon = QIcon()
@@ -85,7 +85,7 @@ class LanguageMenu(QMenu):
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
-        self.setStyleSheet(_style())
+        self.setStyleSheet(menu_style())
         self.setFont(settings_font("body"))
         self.lists = {key: self.addMenu("") for key in (PC_AUDIO, MICROPHONE)}
         self.addSeparator()
@@ -93,6 +93,11 @@ class LanguageMenu(QMenu):
         for menu in self.lists.values():
             menu.setFont(self.font())
         self._shown = None
+
+    def put_first(self, menu: QMenu) -> list:
+        """Another menu above the languages; answers with its entry and the line under it, to show or hide."""
+        first = self.actions()[0]
+        return [self.insertMenu(first, menu), self.insertSeparator(first)]
 
     def show_choices(self, spoken: dict[str, str], into: str) -> None:
         """What each source speaks, and the language lines go into, as they hold now."""
@@ -129,7 +134,7 @@ class LanguageMenu(QMenu):
         action = menu.addAction(text)
         action.setData(value)
         if now:
-            action.setIcon(_tick(self.devicePixelRatioF()))
+            action.setIcon(tick(self.devicePixelRatioF()))
             action.setIconVisibleInMenu(True)
         action.triggered.connect(partial(self._ask, key, value))
 

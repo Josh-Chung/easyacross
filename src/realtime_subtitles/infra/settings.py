@@ -74,6 +74,18 @@ def save_setting(section: str, key: str, value, path: Path | None = None) -> Non
     _write(choices, path)
 
 
+def save_choices(values: dict[tuple[str, str], object], path: Path | None = None) -> None:
+    """Keep several choices in one write (issue #10). One that is the default is no choice, and is dropped."""
+    path, defaults = path or user_settings_path(), load_defaults()
+    choices = _user_choices(path)
+    for (section, key), value in values.items():
+        if value == defaults.get(section, {}).get(key):
+            choices.get(section, {}).pop(key, None)
+        else:
+            choices.setdefault(section, {})[key] = value
+    _write({section: values for section, values in choices.items() if values}, path)
+
+
 def forget_choices(gone: Callable[[str, str], bool], path: Path | None = None) -> None:
     """Drop the choices gone(section, key) names, in one write: their defaults hold again, a later version's too.
     The file keeps its version; without one it would count as an old one, with the languages of that time."""

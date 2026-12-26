@@ -14,7 +14,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel, QScrollArea, QWidget
 
-from realtime_subtitles.app import reset
+from realtime_subtitles.app import presets, reset
 from realtime_subtitles.app.gui import start_interface_language
 from realtime_subtitles.app.model_download import plan_download
 from realtime_subtitles.lookup.history import Lookup
@@ -144,6 +144,57 @@ def test_the_subtitle_window_s_buttons_fit_their_words(qapp, language):
         window.deleteLater()
 
 
+@pytest.mark.parametrize("lighter", [False, True])
+def test_in_a_narrow_window_presets_moves_into_the_language_menu(qapp, language, lighter):
+    """Issue #10: 480 pixels is the usual width on a screen 800 wide; the button never stands cut off."""
+    window = SubtitleWindow(SubtitleModel(pairs=4), theme.load_look(theme.DEFAULT_THEME), True)
+    window.set_languages({"pc_audio": "fr", "microphone": "ja"}, "pt")
+    window.set_lighter(lighter, False)
+    controls = window.controls
+    try:
+        for width, stands in ((480, False), (878, True), (480, False)):
+            window.resize(width, 300)
+            shown(qapp, window)
+            assert controls.presets_button.isVisible() is stands
+            assert [entry.isVisible() for entry in controls._presets_in_menu] == [not stands] * 2
+            row = controls.mapTo(window, QPoint(0, 0)).x() + controls.width()
+            assert not stands or row <= width - controls.mapTo(window, QPoint(0, 0)).x()
+        window.resize(controls.sizeHint().width() + 2 * controls.x() + controls.presets_button.sizeHint().width() + 40, 300)
+        qapp.processEvents()
+        assert controls.presets_button.isVisible()
+        window.set_lighter(True, False)  # a button more: the row no longer fits
+        assert lighter or not controls.presets_button.isVisible()
+    finally:
+        window.close()
+        window.deleteLater()
+
+
+def test_the_presets_page_and_its_questions_fit_the_longest_names(qapp, language):
+    settings = copy.deepcopy(load_defaults())
+    window = SettingsWindow(settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys(), usage=lambda: Usage(None))
+    values = {name: another(name) for name in presets.SETTINGS}
+    kept = presets.Shown((presets.Preset("W" * presets.NAME_LENGTH, values), presets.Preset("French film", {})))
+    page = window.presets
+    try:
+        window.open_presets()
+        page.show_presets(kept)
+        page.name_field.setText("french FILM")
+        page.save_button.click()  # refused, in words
+        page.rows[1].rename_button.click()
+        page.rows[1].field.setText(" ")
+        page.rows[1].save_button.click()
+        qapp.processEvents()
+        assert not page.save_problem.isHidden() and not page.rename_problem.isHidden() and clipped(window) == []
+        for button in (page.rows[0].update_button, page.rows[0].delete_button):
+            button.click()
+            qapp.processEvents()
+            assert clipped(window.question) == []
+            window.question.reject()
+    finally:
+        window.close()
+        window.deleteLater()
+
+
 def test_the_switch_window_fits_its_words(qapp, language):
     settings = copy.deepcopy(load_defaults())
     settings["translator"].update(base_url="https://example.invalid/v1", models={"custom": "own-model"})
@@ -221,7 +272,7 @@ def test_the_questions_before_a_reset(language, qapp):
         settings[section][key] = another((section, key))
     window = SettingsWindow(settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys(), usage=lambda: Usage(None))
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    for button in (*(page.restore_button for page in window.pages), window.reset_all_button):
+    for button in (*(page.restore_button for page in window.pages if page is not window.presets), window.reset_all_button):
         button.click()
         qapp.processEvents()
         assert clipped(window.question) == []

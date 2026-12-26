@@ -20,7 +20,7 @@ KINDS = {
     "echo_dropped",
     "not_translated", "translation_warned", "translation_paused", "translation_resumed", "translation_switched", "key_rejected",
     "saving_moved", "saving_stopped",
-    "hotkey_refused", "session_failed", "settings_reset",
+    "hotkey_refused", "session_failed", "settings_reset", "preset_applied",
     "lookup_read", "lookup_translator_built", "lookup_answered", "lookup_copied", "lookup_warmed",  # #7: steps and
     # times, never the text
 }

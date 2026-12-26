@@ -58,6 +58,8 @@ translation keys, Test my PC and saved files, one screen per task.
   Simplified or Traditional Chinese. A setting picks one instead.
 - **Easy to undo.** Restore defaults on each settings page, or reset them all;
   both show what will change and ask first.
+- **One click for what you watch.** Save your languages, sources and look as a
+  preset, and bring them back from the subtitle window or the tray.
 - **Easy to share.** A per-user Windows installer that runs without Python.
   Each user enters their own key.
 

@@ -7,7 +7,8 @@ switch. Closing it hides it; the next open shows it as it was.
 
 Each page ends with Restore defaults, and General with Reset all settings...
 (issue #9): they ask first (reset_question.py), and are gray while there is
-nothing to put back.
+nothing to put back. The Presets page has no defaults (issue #10); its
+Update and Delete ask in the same window.
 """
 
 from typing import Callable
@@ -16,7 +17,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QListWidget, QPushButton, QScrollArea, QStackedWidget, QWidget
 
-from realtime_subtitles.app import reset
+from realtime_subtitles.app import presets, reset
 from realtime_subtitles.audio.devices import list_wasapi_devices
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import theme
@@ -25,6 +26,7 @@ from realtime_subtitles.ui.settings_general import GeneralPage
 from realtime_subtitles.ui.settings_languages import LanguagesPage
 from realtime_subtitles.ui.settings_look import LookPage
 from realtime_subtitles.ui.settings_parts import Page, settings_font, style_sheet
+from realtime_subtitles.ui.settings_presets import PresetsPage
 from realtime_subtitles.ui.settings_saving import SavingPage
 from realtime_subtitles.ui.settings_sources import SourcesPage
 from realtime_subtitles.ui.settings_translation import TranslationPage
@@ -35,6 +37,8 @@ class SettingsWindow(QWidget):
     changed = Signal(str, str, object)
     restart_asked = Signal()  # the General page's Restart now
     reset_asked = Signal(object, object)  # Restore clicked: the settings, None for every one, and each one's name
+    update_preset_asked = Signal(str)  # Update clicked, and again in its question
+    delete_preset_asked = Signal(str)
 
     def __init__(self, settings: dict, pick_color: Callable | None = None, pick_folder: Callable | None = None,
                  list_devices: Callable | None = None, meter=None, keys=None, usage: Callable | None = None):
@@ -48,11 +52,14 @@ class SettingsWindow(QWidget):
         self._settings = settings  # the app's own, so the buttons and the question see what holds now
         self.models_folder = (languages := LanguagesPage(settings, pick_folder)).folder
         self._languages = languages
+        self.presets = PresetsPage()
+        self.presets.update_asked.connect(self._ask_to_update)
+        self.presets.delete_asked.connect(self._ask_to_delete)
         self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
-                                  TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
+                                  self.presets, TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
         self.reset_all_button = QPushButton(t("Reset all settings..."))
         self.reset_all_button.clicked.connect(self._ask_to_reset_all)
-        for page in self.pages:
+        for page in self._resettable():
             if page is self._general:
                 page.end_with_defaults(t("Restore defaults puts back the settings on this page. Reset all settings puts back "
                                          "every page and the subtitle window's place and size. Both show what will change "
@@ -98,10 +105,13 @@ class SettingsWindow(QWidget):
 
     # --- back to the defaults (issue #9) --------------------------------------------------
 
+    def _resettable(self) -> list[Page]:
+        return [page for page in self.pages if page is not self.presets]
+
     def _show_resets(self) -> None:
         """Each button is gray while there is nothing for it to put back."""
         changed = reset.changes(self._settings)
-        for page in self.pages:
+        for page in self._resettable():
             page.restore_button.setEnabled(not changed.keys().isdisjoint(page.resets))
         self.reset_all_button.setEnabled(bool(changed or self._settings.get(reset.PLACES)))
 
@@ -131,14 +141,44 @@ class SettingsWindow(QWidget):
         if self._settings.get(reset.PLACES) or not changed.keys().isdisjoint({("window", "locked"), ("window", "shown")}):
             rows.append((t("Subtitle window"), t("Back to the bottom center, shown and unlocked")))
         self._ask(t("Reset all settings?"), rows, [*self._stops_saving(changed), t(
-            "These stay: your keys, this month's usage, saved files, the speech models and their folder, and Test my "
-            "PC's results.")], None)
+            "These stay: your keys, your presets, this month's usage, saved files, the speech models and their folder, "
+            "and Test my PC's results.")], None)
 
     def _ask(self, question: str, rows: list[tuple[str, str]], notes: list[str], names: list[reset.Name] | None) -> None:
         labels = {name: label for page in self.pages for name, (label, _) in page.resets.items()}
         self.question = ResetQuestion(question, rows, notes, self)
         self.question.accepted.connect(lambda: self.reset_asked.emit(names, labels))
         self.question.open()
+
+    # --- presets (issue #10) ---------------------------------------------------------------
+
+    def _ask_to_update(self, preset: presets.Preset) -> None:
+        now = presets.values_now(self._settings)
+        names = presets.changes(self._settings, preset.values)
+        names = [name for name in presets.SETTINGS if name in names or name not in preset.values]
+        old, new = presets.in_effect({**now, **preset.values}), presets.in_effect(now)
+        rows = []
+        for name in names:
+            page = next(page for page in self.pages if name in page.resets)
+            before = page.words(name, old[name]) if name in preset.values else t("not in the preset")
+            rows.append((page.resets[name][0], f"{before}  →  {page.words(name, new[name])}"))
+        self._ask_about(t("Update the preset {name}?", name=preset.name), rows, [t("Your settings stay as they are.")],
+                        t("Update"), lambda: self.update_preset_asked.emit(preset.name))
+
+    def _ask_to_delete(self, preset: presets.Preset) -> None:
+        self._ask_about(t("Delete the preset {name}?", name=preset.name), [],
+                        [t("This can't be undone. Your settings stay as they are.")],
+                        t("Delete"), lambda: self.delete_preset_asked.emit(preset.name))
+
+    def _ask_about(self, question: str, rows: list, notes: list[str], yes: str, asked: Callable) -> None:
+        self.question = ResetQuestion(question, rows, notes, self, yes)
+        self.question.accepted.connect(asked)
+        self.question.open()
+
+    def open_presets(self) -> None:
+        """Save or edit presets... in the lists of presets."""
+        self.page_list.setCurrentRow(self.pages.index(self.presets))
+        self.open()
 
     def show_hotkey_problem(self, name: str, text: str) -> None:
         self._general.show_hotkey_problem(name, text)
