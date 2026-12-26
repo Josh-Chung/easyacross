@@ -79,6 +79,12 @@ class GeneralPage(Page):
         self.full_row(self.start_at_launch_box)
         self.full_row(HelpText(t("Otherwise the app opens stopped, holding no microphone or speakers, until you press Start.")))
 
+        self.resets = {
+            ("interface", "language"): (t("Interface language"), self.language_box),
+            **{("hotkeys", name): (label, str) for name, label in hotkeys.items()},
+            ("lookups", "copy_to_read"): (t("Read it by copying when a program cannot share its selection"), self.copy_box),
+            ("lookups", "tell_pushed_out"): (self.tell_pushed_out_box.text(), self.tell_pushed_out_box),
+            ("session", "start_at_launch"): (self.start_at_launch_box.text(), self.start_at_launch_box)}
         self._show()
         self.language_box.currentIndexChanged.connect(self._language_chosen)
         self.restart_button.clicked.connect(self.restart_asked)

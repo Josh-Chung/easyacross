@@ -9,12 +9,13 @@ words, starting with "Warning:", never by color alone (H5).
 
 import threading
 from html import escape
+from typing import Callable
 
 from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QStyle, QStyleOptionComboBox,
-    QStyleOptionSpinBox, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle,
+    QStyleOptionComboBox, QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
 from realtime_subtitles.infra import wording
@@ -61,6 +62,8 @@ def style_sheet() -> str:
         f" QSpinBox::down-button {{ subcontrol-position: bottom right; }}"
         f" QPushButton {{ {control} padding: {pad}px {gap}px; }}"
         f" QPushButton:hover {{ background: {c['accent_control']}; color: {c['text_on_accent']}; }}"
+        f" QPushButton:default {{ background: {c['accent_control']}; color: {c['text_on_accent']}; }}"  # a question's safe answer
+        f" QPushButton:default:hover {{ background: {c['accent_control_hover']}; }}"
         f" QPushButton:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {c['text_help']}; }}"
         f" QCheckBox:disabled, QLabel:disabled {{ color: {c['text_help']}; }}"
         f" QCheckBox {{ spacing: {gap}px; }}"
@@ -160,6 +163,18 @@ class Number(QSpinBox):
             paint_arrow(self, area, up, self.isEnabled() and room)
 
 
+def centered(*buttons: QPushButton) -> QHBoxLayout:
+    """Buttons that end a page or a question, in the middle: they belong to all of it, not to one row (Josh, #9)."""
+    line = QHBoxLayout()
+    line.setSpacing(theme.layout()["space_settings_row"])
+    line.addStretch(1)
+    for button in buttons:
+        button.setFont(settings_font("body"))
+        line.addWidget(button)
+    line.addStretch(1)
+    return line
+
+
 def _rich(text: str, bold_lead: str = "") -> str:
     height = round(tokens.LINE_HEIGHTS["line_settings"] * 100)
     lead = f"<b>{escape(bold_lead)}</b> " if bold_lead else ""
@@ -215,6 +230,8 @@ class Page(QWidget):
 
     def __init__(self):
         super().__init__()
+        # what Restore defaults puts back (#9): each setting's name here, and its control or a function giving its words
+        self.resets: dict[tuple[str, str], tuple[str, QWidget | Callable[[object], str]]] = {}
         space = theme.layout()
         self._space = space
         column = QVBoxLayout(self)
@@ -268,6 +285,22 @@ class Page(QWidget):
     def _fonts(widget: QWidget) -> None:
         if not isinstance(widget, (HelpText, WarningText)):
             widget.setFont(settings_font("body"))
+
+    def end_with_defaults(self, help_text: str, *others: QPushButton) -> None:
+        """The page's last group: Restore defaults, and any button beside it."""
+        self.group(t("Defaults"))
+        self.full_row(HelpText(help_text))
+        self.restore_button = QPushButton(t("Restore defaults"))
+        self.layout().addLayout(centered(self.restore_button, *others))
+
+    def words(self, name: tuple[str, str], value) -> str:
+        """A setting's value as this page shows it."""
+        shown = self.resets[name][1]
+        if isinstance(shown, QCheckBox):
+            return t("On") if value else t("Off")
+        if isinstance(shown, QComboBox):
+            return shown.itemText(shown.findData(value)) if shown.findData(value) >= 0 else str(value)
+        return shown(value)
 
     def reflect(self, section: str, key: str, value) -> None:
         """A change made elsewhere (the tray): show it without saying it back."""

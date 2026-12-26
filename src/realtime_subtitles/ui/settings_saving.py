@@ -81,6 +81,15 @@ class SavingPage(Page):
         self.onedrive_warning = WarningText()
         self.full_row(self.onedrive_warning)
 
+        default_folder = load_defaults()["save_folder"]["path"]
+        self.resets = {
+            ("transcript", "enabled"): (self.transcript_box.text(), self.transcript_box),
+            ("transcript", "plain_text"): (self.plain_text_box.text(), self.plain_text_box),
+            ("transcript", "srt"): (self.srt_box.text(), self.srt_box),
+            ("audio_file", "enabled"): (self.audio_box.text(), self.audio_box),
+            ("lookups", "save"): (self.lookups_box.text(), self.lookups_box),
+            ("save_folder", "path"): (t("Save folder"), lambda path: t("Default folder") if path == default_folder
+                                      else str(resolve(path)))}
         self._show()
         self.transcript_box.toggled.connect(lambda on: self._set("transcript", "enabled", on))
         self.plain_text_box.toggled.connect(lambda on: self._set("transcript", "plain_text", on))
@@ -108,6 +117,10 @@ class SavingPage(Page):
     def reflect(self, section: str, key: str, value) -> None:
         if section in self._values:
             self._take(section, key, value)
+
+    def being_saved(self) -> set[str]:
+        """The sections whose file the running session is writing."""
+        return set(self._open_files)
 
     def set_running(self, running: bool) -> None:
         self._running = running

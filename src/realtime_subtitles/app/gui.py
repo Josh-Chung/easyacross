@@ -233,6 +233,7 @@ def run_app(argv: list[str] | None = None) -> int:
     pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
     settings_window = SettingsWindow(settings)
     settings_window.changed.connect(controller.apply_setting)
+    settings_window.reset_asked.connect(controller.reset)
     settings_window.restart_asked.connect(controller.restart)
     controller.setting_changed.connect(settings_window.reflect)  # the tray's changes show in an open window
     controller.running_changed.connect(settings_window.set_running)

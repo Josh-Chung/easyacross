@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QLabel
 from realtime_subtitles.app.model_download import megabytes
 from realtime_subtitles.app.model_folder import size_of
 from realtime_subtitles.app.two_models import ACCURATE, AUTOMATIC, LIGHTER, wants_lighter
+from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import DETECT, EN_ZH, MICROPHONE, PC_AUDIO
@@ -74,6 +75,11 @@ class LanguagesPage(Page):
                                  "other is not English and Chinese. More accurate then loads two large models, up to "
                                  "2 GB of memory. Lighter loads one for both, with more mistakes. Automatic is Lighter "
                                  "on a PC with 8 GB of memory or less.")))
+        labels = {PC_AUDIO: t("PC audio"), MICROPHONE: t("Microphone"), TRANSLATE_INTO: t("Translate into"),
+                  SECOND: t("Second language")}
+        self.resets = {("languages", key): (label, lambda value, key=key: self._language_words(key, value))
+                       for key, label in labels.items()}
+        self.resets["speech_models", "two_at_once"] = (t("Speech models used"), self.two_at_once)
         self._show_choices()
         for key, box in self.choices.items():
             box.activated.connect(lambda index, key=key, box=box: self._chose("languages", key, box.itemData(index)))
@@ -94,6 +100,18 @@ class LanguagesPage(Page):
     def _chose(self, section: str, key: str, value: str) -> None:
         if value != self._settings[section][key]:
             self.changed.emit(section, key, value)  # what then holds comes back through reflect()
+
+    def _language_words(self, key: str, value: str) -> str:
+        """A choice in words; one Windows makes, as it will be once every language is at its default (#9)."""
+        reset = {**self._settings, "languages": load_defaults()["languages"]}
+        if value == FOLLOW_WINDOWS:
+            return t("Follow Windows ({language})", language=language_name(targets_now(reset).yours))
+        if value == AUTOMATIC:
+            second = targets_now(reset).second
+            chosen = spoken_name(spoken_now(reset, key)) if key != SECOND else language_name(second) if second else t("Off")
+            return t("Automatic ({choice})", choice=chosen)
+        box = self.choices[key]
+        return box.itemText(box.findData(value)) if box.findData(value) >= 0 else value
 
     def _show_choices(self) -> None:
         """Every list at what holds, and what each automatic choice comes to."""
