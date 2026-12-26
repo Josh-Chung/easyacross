@@ -14,6 +14,7 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QAbstractButton, QComboBox, QLabel, QScrollArea, QWidget
 
+from realtime_subtitles.app import reset
 from realtime_subtitles.app.gui import start_interface_language
 from realtime_subtitles.app.model_download import plan_download
 from realtime_subtitles.lookup.history import Lookup
@@ -30,6 +31,7 @@ from realtime_subtitles.ui.settings_window import SettingsWindow
 from realtime_subtitles.ui.subtitle_model import SubtitleModel
 from realtime_subtitles.ui.subtitle_window import SubtitleWindow
 from realtime_subtitles.ui.switch_translator import SwitchTranslatorWindow
+from tests.app.test_reset import another
 from tests.app.test_model_download import FakeServer, tiny_spec
 from tests.ui.test_interface_language import NoKeys, QuietMeter, popup_states
 from tests.ui.test_test_my_pc_window import FakeCheck, record
@@ -210,3 +212,18 @@ def test_the_lookup_history_window_fits_its_words(qapp, language):
         assert found + clipped(window) == []
     finally:
         window.close()
+
+
+def test_the_questions_before_a_reset(language, qapp):
+    """Every setting changed: the longest list each page can ask about, and the full one (issue #9)."""
+    settings = copy.deepcopy(load_defaults())
+    for section, key in reset.every_setting():
+        settings[section][key] = another((section, key))
+    window = SettingsWindow(settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys(), usage=lambda: Usage(None))
+    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    for button in (*(page.restore_button for page in window.pages), window.reset_all_button):
+        button.click()
+        qapp.processEvents()
+        assert clipped(window.question) == []
+        window.question.reject()
+    window.close()

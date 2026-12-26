@@ -56,6 +56,8 @@ translation keys, Test my PC and saved files, one screen per task.
 - **In English or Chinese.** The app's own words -- menus, settings,
   notices, the installer -- follow Windows' display language: English,
   Simplified or Traditional Chinese. A setting picks one instead.
+- **Easy to undo.** Restore defaults on each settings page, or reset them all;
+  both show what will change and ask first.
 - **Easy to share.** A per-user Windows installer that runs without Python.
   Each user enters their own key.
 

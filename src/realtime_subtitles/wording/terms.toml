@@ -228,3 +228,12 @@ zh_Hant = "第二語言"
 ["Detect automatically"]
 zh_Hans = "自动检测"
 zh_Hant = "自動偵測"
+
+# --- back to the defaults (issue #9, docs/reset-settings.md), approved by Josh, 2026-12-26 ----------------
+["Restore defaults"]
+zh_Hans = "恢复默认设置"
+zh_Hant = "還原預設值"
+
+["Reset all settings"]
+zh_Hans = "重置所有设置"
+zh_Hant = "重設所有設定"

@@ -182,7 +182,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.app.lookups import Lookups
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
-    from realtime_subtitles.infra.settings import load_settings, save_setting
+    from realtime_subtitles.infra.settings import forget_choices, load_settings, save_setting
     from realtime_subtitles.lookup.history import LookupHistory
     from realtime_subtitles.ui import theme
     from realtime_subtitles.ui.hotkeys import HotkeyHost
@@ -213,7 +213,7 @@ def run_app(argv: list[str] | None = None) -> int:
     usage = Usage(usage_file())  # one for the whole app: sessions and lookups count into it (#7)
     speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
     controller = Controller(settings, session_maker(ui, speech, default_folder, usage), save_setting,
-                            window, tray, hotkeys, os.startfile, default_folder, speech.missing)
+                            window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
@@ -233,6 +233,7 @@ def run_app(argv: list[str] | None = None) -> int:
     pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
     settings_window = SettingsWindow(settings)
     settings_window.changed.connect(controller.apply_setting)
+    settings_window.reset_asked.connect(controller.reset)
     settings_window.restart_asked.connect(controller.restart)
     controller.setting_changed.connect(settings_window.reflect)  # the tray's changes show in an open window
     controller.running_changed.connect(settings_window.set_running)

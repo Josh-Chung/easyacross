@@ -45,10 +45,11 @@ the switch window; nothing switches provider but the user's click there
 import copy
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable, Mapping
 
 from PySide6.QtCore import QObject, Signal
 
+from realtime_subtitles.app import reset
 from realtime_subtitles.app.language_offer import LanguageOffers, Offer
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, short_of_memory, wants_lighter
@@ -85,12 +86,16 @@ class Controller(QObject):
 
     def __init__(self, settings: dict, new_session: Callable, save: Callable, window, tray, hotkeys,
                  open_folder: Callable[[Path], None], default_folder: Path,
-                 missing_model: Callable = lambda spoken, lighter: None, provider_for: Callable = settings_provider):
+                 missing_model: Callable = lambda spoken, lighter: None, provider_for: Callable = settings_provider,
+                 forget: Callable = lambda gone: None):
         super().__init__()
         self.settings = settings
         self.window, self.tray, self.hotkeys = window, tray, hotkeys
         self._new_session, self._save_setting, self._open_folder = new_session, save, open_folder
         self._default_folder = default_folder
+        self._forget = forget  # (section, key) -> whether to drop that choice from the user's file
+        self._resetting = False  # the file is written already: what applies now is not saved again
+        self._reset_waiting: set[tuple[str, str]] = set()  # reset, but waiting for a speech model's download
         self.missing_model = missing_model  # (what a source speaks, the lighter way) -> a ModelNotReady, or None: at once
         self._waiting: list[tuple[str, str, object]] = []  # changes that wait for a speech model's download
         self._provider_for = provider_for  # (translator settings) -> (Provider or None, problem)
@@ -327,7 +332,10 @@ class Controller(QObject):
         """What a change needs a speech model for: how its source will be heard, on or not, and both sources in
         a heavy mix that is heard the lighter way. With no source, every one that is on."""
         section, key, value = change
-        after = {**self.settings, section: {**self.settings[section], key: value}}
+        return self._needs({**self.settings, section: {**self.settings[section], key: value}}, source)
+
+    @staticmethod
+    def _needs(after: dict, source: str = "") -> list[Heard]:
         heard = hearing(after)
         if not source:
             return list(heard.values())
@@ -338,6 +346,8 @@ class Controller(QObject):
         """Whether a change waits for the speech model of something it needs heard. It takes the place of an
         earlier one that waits for the same setting."""
         self._waiting = [waiting for waiting in self._waiting if waiting[:2] != change[:2]]
+        if self._resetting:  # reset() has looked, with every change made
+            return False
         needed = next((lacking for one in heard if (lacking := self.missing_model(*one))), None)
         if needed is None:
             return False
@@ -363,6 +373,7 @@ class Controller(QObject):
     def model_declined(self) -> None:
         """Not now: the changes that waited are dropped, and whatever shows them goes back to what holds."""
         waiting, self._waiting = self._waiting, []
+        self._reset_waiting.clear()
         for section, key, _ in waiting:
             self.setting_changed.emit(section, key, self.settings[section][key])
         self._show_state()
@@ -405,15 +416,79 @@ class Controller(QObject):
         self._show_state()
 
     def _placed(self, setup: str, rect: list) -> None:
-        self._remember("window_positions", setup, rect)
+        if rect != self.window.default_place():
+            self._remember(reset.PLACES, setup, rect)
+        elif self.settings.setdefault(reset.PLACES, {}).pop(setup, None) is not None:  # no choice of the user's
+            self._save(lambda: self._forget(lambda section, key: (section, key) == (reset.PLACES, setup)))
+            self.setting_changed.emit(reset.PLACES, setup, None)
 
     def _remember(self, section: str, key: str, value) -> None:
         self.settings.setdefault(section, {})[key] = value
+        waited = (section, key) in self._reset_waiting
+        self._reset_waiting.discard((section, key))
+        if waited and (section, key) not in reset.changes(self.settings):  # its model is here, or it is chosen by hand
+            self._save(lambda: self._forget(lambda *name: name == (section, key)))
+        elif not self._resetting:
+            self._save(lambda: self._save_setting(section, key, value))
+        self.setting_changed.emit(section, key, value)
+
+    def _save(self, write: Callable[[], None]) -> bool:
         try:
-            self._save_setting(section, key, value)
+            write()
         except OSError as error:
             self.message.emit(t("Settings could not be saved: {error}", error=error.strerror or error))
-        self.setting_changed.emit(section, key, value)
+            return False
+        return True
+
+    def reset(self, names: Iterable[tuple[str, str]] | None = None, labels: Mapping[tuple[str, str], str] = {}) -> bool:
+        """Those settings back to their defaults, or every one and the window's place (issue #9). False: the file could
+        not be written, and nothing has changed. labels: each setting's name, for the word on what waits."""
+        names = None if names is None else set(names)
+        changed = reset.changes(self.settings, names)
+        after, held, needed = reset.after(self.settings, changed), [], None
+        for (section, key), value in changed.items():  # as a click would: a source waits for its speech model
+            if key in self.settings["sources"] and (section == "languages" or (section == "sources" and value and self.running)):
+                lacking = next((lack for one in self._needs(after, key) if (lack := self.missing_model(*one))), None)
+                if lacking is not None:
+                    held.append((section, key, value))
+                    needed = needed or lacking
+        waits = {change[:2] for change in held}
+        if not self._save(lambda: self._forget(lambda *name: name not in waits | reset.KEPT
+                                               and (names is None or name in names))):
+            return False
+        log_event("settings_reset", all=names is None)
+        for waiting in waits:
+            changed.pop(waiting)
+        self._waiting = [waiting for waiting in self._waiting if waiting[:2] not in waits | set(changed)] + held
+        self._reset_waiting = waits
+        self._resetting = True
+        try:
+            self._apply_reset(changed, everything=names is None)
+        finally:
+            self._resetting = False
+        later = [labels[name] for name in changed if name in reset.NEXT_SESSION and name in labels]
+        if self.running and later:
+            self.message.emit(t("From the next session: {settings}.", settings=t(", ", context="list").join(later)))
+        if needed is not None:
+            self.model_needed.emit(needed)
+        return True
+
+    def _apply_reset(self, changed: dict[tuple[str, str], object], everything: bool) -> None:
+        hotkeys = [(name, text) for (section, name), text in changed.items() if section == "hotkeys"]
+        if hotkeys:  # all let go first: swapped, each would stand in another's way
+            self.hotkeys.unregister_all()
+            for name, text in hotkeys:
+                self._remember("hotkeys", name, text)
+            self.apply_hotkeys()
+        for (section, key), value in changed.items():
+            if (section, key) == ("window", "shown"):
+                self.set_window_shown(value)
+            elif section != "hotkeys":
+                self.apply_setting(section, key, value)
+        if everything:
+            self.settings[reset.PLACES] = {}
+            self.window.reset_position()
+            self.setting_changed.emit(reset.PLACES, "", None)
 
     # --- the window, the folder, notices --------------------------------------------------
 

@@ -274,9 +274,15 @@ class SubtitleWindow(QWidget):
 
     def place(self, saved: dict) -> None:
         """The remembered place for this monitor setup, or bottom center of the main screen (DI1)."""
-        main = QGuiApplication.primaryScreen().availableGeometry()
-        width = round(main.width() * tokens.WINDOW_WIDTH_SHARE)
-        self.setGeometry(*placement.place(saved, screens_now(), width, self.natural_height(), self._space["space_window_margin"]))
+        self.setGeometry(*self._place_for(saved))
+
+    def default_place(self) -> list[int]:
+        """Where the window goes with no remembered place."""
+        return list(self._place_for({}))
+
+    def _place_for(self, saved: dict) -> placement.Rect:
+        width = round(QGuiApplication.primaryScreen().availableGeometry().width() * tokens.WINDOW_WIDTH_SHARE)
+        return placement.place(saved, screens_now(), width, self.natural_height(), self._space["space_window_margin"])
 
     def fit_height(self) -> None:
         """The line pairs or the type size changed: tall enough for them, the bottom edge and width kept."""

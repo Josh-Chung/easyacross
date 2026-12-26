@@ -2,7 +2,9 @@
 
 import json
 
-from realtime_subtitles.infra.settings import VERSION, load_defaults, load_settings, save_setting
+import pytest
+
+from realtime_subtitles.infra.settings import VERSION, forget_choices, load_defaults, load_settings, save_setting
 
 
 def test_without_a_settings_file_every_value_is_its_default(tmp_path):
@@ -71,3 +73,28 @@ def test_the_default_place_is_the_users_own_settings_folder(tmp_path, monkeypatc
     save_setting("window", "locked", True)
     assert (tmp_path / "RealtimeSubtitles" / "settings.json").is_file()
     assert load_settings()["window"]["locked"] is True
+
+
+def test_forgetting_choices_brings_their_defaults_back_and_keeps_the_others(tmp_path):
+    path = tmp_path / "settings.json"
+    for choice in (("window", "theme", "outline_only"), ("window", "font_size", 28), ("transcript", "srt", True)):
+        save_setting(*choice, path)
+    forget_choices(lambda section, key: (section, key) != ("window", "font_size"), path)
+    assert json.loads(path.read_text(encoding="utf-8")) == {"window": {"font_size": 28}, "settings_file": {"version": VERSION}}
+
+
+def test_forgetting_everything_in_a_file_from_before_issue_2_gives_a_new_users_languages(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}}), encoding="utf-8")
+    forget_choices(lambda section, key: True, path)
+    assert load_settings(path)["languages"] == load_defaults()["languages"]
+
+
+def test_a_forgetting_that_cannot_be_written_leaves_the_file_as_it_was(tmp_path, monkeypatch):
+    path = tmp_path / "settings.json"
+    save_setting("window", "font_size", 28, path)
+    before = path.read_bytes()
+    monkeypatch.setattr("os.replace", lambda *paths: (_ for _ in ()).throw(PermissionError("in use")))
+    with pytest.raises(PermissionError):
+        forget_choices(lambda section, key: True, path)
+    assert path.read_bytes() == before

@@ -141,6 +141,14 @@ class TranslationPage(Page):
         self.cost_note = HelpText(cost_note())
         self.full_row(self.cost_note)
 
+        listed = t(", ", context="list")
+        self.resets = {("translator", key): what for key, what in {
+            "provider": (t("Provider"), self.provider_box),
+            "models": (t("Model"), lambda models: listed.join(models.values()) or t("Each provider's preset")),
+            "prices": (t("Price"), lambda prices: t("Your own: {models}", models=listed.join(prices)) if prices
+                       else t("The listed prices")),
+            "base_url": (t("Base URL"), lambda value: value or t("Empty")),
+            "region": (t("Region"), lambda value: value or t("Empty"))}.items()}
         self._show()
         self.provider_box.currentIndexChanged.connect(lambda index: self._set("provider", self.provider_box.itemData(index)))
         self.keep_button.clicked.connect(self._keep)

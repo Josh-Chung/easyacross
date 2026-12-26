@@ -4,17 +4,23 @@ It saves nothing itself. Every change leaves as one signal, (section, key,
 value), for the controller to save and apply; a change made elsewhere (the
 tray) comes back through reflect(), so an open window never shows a stale
 switch. Closing it hides it; the next open shows it as it was.
+
+Each page ends with Restore defaults, and General with Reset all settings...
+(issue #9): they ask first (reset_question.py), and are gray while there is
+nothing to put back.
 """
 
 from typing import Callable
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QHBoxLayout, QListWidget, QScrollArea, QStackedWidget, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QListWidget, QPushButton, QScrollArea, QStackedWidget, QWidget
 
+from realtime_subtitles.app import reset
 from realtime_subtitles.audio.devices import list_wasapi_devices
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import theme
+from realtime_subtitles.ui.reset_question import ResetQuestion
 from realtime_subtitles.ui.settings_general import GeneralPage
 from realtime_subtitles.ui.settings_languages import LanguagesPage
 from realtime_subtitles.ui.settings_look import LookPage
@@ -28,6 +34,7 @@ from realtime_subtitles.ui.tray import APP_NAME, app_icon
 class SettingsWindow(QWidget):
     changed = Signal(str, str, object)
     restart_asked = Signal()  # the General page's Restart now
+    reset_asked = Signal(object, object)  # Restore clicked: the settings, None for every one, and each one's name
 
     def __init__(self, settings: dict, pick_color: Callable | None = None, pick_folder: Callable | None = None,
                  list_devices: Callable | None = None, meter=None, keys=None, usage: Callable | None = None):
@@ -38,10 +45,23 @@ class SettingsWindow(QWidget):
         self._general = GeneralPage(settings)
         self._general.restart_asked.connect(self.restart_asked)
         sources = SourcesPage(settings, list_devices or list_wasapi_devices, meter)
+        self._settings = settings  # the app's own, so the buttons and the question see what holds now
         self.models_folder = (languages := LanguagesPage(settings, pick_folder)).folder
         self._languages = languages
         self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
                                   TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
+        self.reset_all_button = QPushButton(t("Reset all settings..."))
+        self.reset_all_button.clicked.connect(self._ask_to_reset_all)
+        for page in self.pages:
+            if page is self._general:
+                page.end_with_defaults(t("Restore defaults puts back the settings on this page. Reset all settings puts back "
+                                         "every page and the subtitle window's place and size. Both show what will change "
+                                         "and ask first."), self.reset_all_button)
+            else:
+                page.end_with_defaults(t("Puts back the settings on this page. It shows what will change and asks first."))
+            page.restore_button.clicked.connect(lambda checked=False, page=page: self._ask_to_restore(page))
+        self.question: ResetQuestion | None = None  # the one last asked
+        self._show_resets()
         space = theme.layout()
         self.page_list, self._stack = QListWidget(), QStackedWidget()
         self.page_list.setFont(settings_font("body"))
@@ -74,6 +94,51 @@ class SettingsWindow(QWidget):
     def reflect(self, section: str, key: str, value) -> None:
         for page in self.pages:
             page.reflect(section, key, value)
+        self._show_resets()
+
+    # --- back to the defaults (issue #9) --------------------------------------------------
+
+    def _show_resets(self) -> None:
+        """Each button is gray while there is nothing for it to put back."""
+        changed = reset.changes(self._settings)
+        for page in self.pages:
+            page.restore_button.setEnabled(not changed.keys().isdisjoint(page.resets))
+        self.reset_all_button.setEnabled(bool(changed or self._settings.get(reset.PLACES)))
+
+    def _change(self, page: Page, name: reset.Name, default) -> tuple[str, str]:
+        now = page.words(name, self._settings[name[0]].get(name[1]))
+        return page.resets[name][0], f"{now}  →  {page.words(name, default)}"
+
+    def _stops_saving(self, changed: dict) -> list[str]:
+        saving = next(page for page in self.pages if isinstance(page, SavingPage)).being_saved()
+        stops = any((section, "enabled") in changed for section in saving)
+        return [t("This session's saving stops now; its files are kept.")] if stops else []
+
+    def _ask_to_restore(self, page: Page) -> None:
+        changed = reset.changes(self._settings, page.resets)
+        self._ask(t("Restore the defaults on the {page} page?", page=page.title),
+                  [self._change(page, name, changed[name]) for name in page.resets if name in changed],
+                  [*self._stops_saving(changed), t("The other pages stay as they are.")], list(page.resets))
+
+    def _ask_to_reset_all(self) -> None:
+        changed, rows = reset.changes(self._settings), []
+        pages = [page.title for page in self.pages if not changed.keys().isdisjoint(page.resets)]
+        if pages:
+            rows.append((t("Pages with changes"), t(", ", context="list").join(pages)))
+        into = ("languages", "translate_into")
+        if into in changed:
+            rows.append(self._change(self._languages, into, changed[into]))
+        if self._settings.get(reset.PLACES) or not changed.keys().isdisjoint({("window", "locked"), ("window", "shown")}):
+            rows.append((t("Subtitle window"), t("Back to the bottom center, shown and unlocked")))
+        self._ask(t("Reset all settings?"), rows, [*self._stops_saving(changed), t(
+            "These stay: your keys, this month's usage, saved files, the speech models and their folder, and Test my "
+            "PC's results.")], None)
+
+    def _ask(self, question: str, rows: list[tuple[str, str]], notes: list[str], names: list[reset.Name] | None) -> None:
+        labels = {name: label for page in self.pages for name, (label, _) in page.resets.items()}
+        self.question = ResetQuestion(question, rows, notes, self)
+        self.question.accepted.connect(lambda: self.reset_asked.emit(names, labels))
+        self.question.open()
 
     def show_hotkey_problem(self, name: str, text: str) -> None:
         self._general.show_hotkey_problem(name, text)

@@ -80,6 +80,16 @@ class LookPage(Page):
         self.marks_box = QCheckBox(t("Show the source mark (PC or Mic) before each line"))
         self.full_row(self.marks_box)
 
+        plain = theme.load_look(theme.DEFAULT_THEME, {})
+        self.resets = {("window", key): what for key, what in {
+            "theme": (t("Theme"), self.theme_box),
+            "font_family": (t("Font"), lambda value: value or t("Bundled font")),
+            "font_size": (t("Size"), lambda value: f"{value or plain.size_original}{t(' pt')}"),
+            "original_color": (t("Original line"), lambda value: value.upper() if value else t("Theme color")),
+            "translation_color": (t("Translation line"), lambda value: value.upper() if value else t("Theme color")),
+            "background_opacity": (t("Background"), lambda value: f"{round((value or plain.background_opacity) * PERCENT)}%"),
+            "line_pairs": (t("Line pairs"), str),
+            "show_source_mark": (self.marks_box.text(), self.marks_box)}.items()}
         self._show()
         self.theme_box.currentIndexChanged.connect(lambda index: self._set("theme", self.theme_box.itemData(index)))
         self.font_box.currentFontChanged.connect(lambda font: self._set("font_family", font.family()))

@@ -98,6 +98,15 @@ class SourcesPage(Page):
         self.options_note = HelpText()
         self.full_row(self.options_note)
 
+        self.resets = {
+            ("sources", PC_AUDIO): (t("PC audio"), self.source_boxes[PC_AUDIO]),
+            ("sources", MICROPHONE): (t("Microphone"), self.source_boxes[MICROPHONE]),
+            ("microphone", "device"): (t("Device"), lambda device: device or t("Windows default")),
+            ("microphone", "input_channel"): (t("Input"), self.channel_box),
+            ("lines", "one_sentence_per_line"): (self.one_sentence_box.text(), self.one_sentence_box),
+            ("echo_guard", "mute_microphone_while_pc_plays"): (self.mute_box.text(), self.mute_box),
+            ("cleanup", "repeats_and_fillers"): (self.cleanup_box.text(), self.cleanup_box),
+            ("recognition", "threads"): (t("Threads"), self.threads_box)}
         self._show()
         for source, box in self.source_boxes.items():
             box.toggled.connect(lambda on, source=source: self._set("sources", source, on))

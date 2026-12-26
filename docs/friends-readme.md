@@ -155,6 +155,11 @@ A change made while subtitles run applies from the next session.
 More in **Settings...**: the hotkeys and "Start a session when the app
 opens" (**General**), the window's look (**Subtitles**).
 
+**Changed too much?** **Restore defaults** at the end of each Settings page
+puts that page back. **Reset all settings...**, on **General**, puts back
+every page and the subtitle window's place and size. Both show what will
+change and ask first. Your keys, saved files and speech models stay.
+
 **The app's own language:** the app's menus, settings and notices follow Windows' display
 language -- English, Simplified Chinese or Traditional Chinese, and English
 for any other. To pick one yourself: **Settings...**, **General**,
