@@ -116,7 +116,7 @@ changed: none.
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's confirmation.**
+**Status: confirmed by Josh, 2026-12-27.**
 
 Path A (build), on `feature/presets`: milestone M5 (settings, window, tray).
 Each test is seen failing before its code.
