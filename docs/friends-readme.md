@@ -357,6 +357,11 @@ quit the app (tray menu, **Quit**), download the new installer and run it,
 with the same **More info**, **Run anyway** steps. It replaces the old
 version; your settings, your keys and your save folder stay.
 
+**From version 0.1.0:** the speech model for English and Chinese is a new,
+smaller one, so the app asks to download it once (about 134 MB). The old one
+(about 615 MB) is no longer used; the download window shows where it is, and
+you can delete that folder.
+
 **Uninstalling:** Windows Settings, **Apps**, then **Realtime Subtitles**,
 then **Uninstall**. It removes the program, the speech models and the test
 slice. It keeps your save folder, your settings and Test my PC's results:

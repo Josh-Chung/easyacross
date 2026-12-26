@@ -5,6 +5,7 @@ FLEURS test sentences are not in the data folder.
 """
 
 import threading
+from itertools import count
 
 import numpy as np
 import pytest
@@ -18,6 +19,7 @@ from realtime_subtitles.recognition.rereading import PIECE_SECONDS
 from realtime_subtitles.recognition.sherpa_engine import EngineMaker
 
 RATE = 16000
+READING_SECONDS = 0.4
 PIECE = round(PIECE_SECONDS * RATE)
 GAP = np.zeros(int(1.5 * RATE), np.float32)  # a pause between two sentences
 
@@ -33,6 +35,10 @@ def clips_or_skip(code: str, count: int):
 
 
 def heard(engine, sound: np.ndarray) -> list:
+    """The engine re-reads less often the longer a reading takes. Each takes 0.4 s by this clock, about what it takes
+    on Josh's PC, so a busy PC hears the same words (French: 17% errors quiet, 13-23% busy, 2026-12-27)."""
+    ticks = count()
+    engine._clock = lambda: next(ticks) * READING_SECONDS
     events = []
     for i in range(0, sound.size, PIECE):
         events += engine.accept(sound[i : i + PIECE])

@@ -1,6 +1,10 @@
 """--capture-test: both sources at once, each counted on its own (CA1)."""
 
+import time
+from types import SimpleNamespace
+
 import numpy as np
+import pytest
 
 from realtime_subtitles.app import capture_test
 from realtime_subtitles.audio.devices import INPUT, LOOPBACK, AudioDevice
@@ -12,8 +16,11 @@ INTERFACE = AudioDevice("Analogue 1 + 2 (Interface)", INPUT, 2, 48000, True, 2)
 class ReadyStream:
     """Hands over 4800 stereo frames (0.1 s at 48 kHz) once, then nothing."""
 
+    opened: list = []
+
     def __init__(self):
         self.available = 4800
+        self.opened.append(self)
 
     def get_read_available(self):
         return self.available
@@ -37,6 +44,15 @@ class FakeAudio:
         if kwargs["input_device_index"] == self.refuse_index:
             raise OSError("Device unavailable")
         return ReadyStream()
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """The time runs out once every open stream has been read, however long a busy PC takes over it."""
+    monkeypatch.setattr(ReadyStream, "opened", [])
+    monkeypatch.setattr(capture_test, "time", SimpleNamespace(
+        monotonic=lambda: float(bool(ReadyStream.opened) and not any(stream.available for stream in ReadyStream.opened)),
+        sleep=time.sleep))
 
 
 def test_frames_are_counted_and_converted_to_16_khz():
