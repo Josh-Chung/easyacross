@@ -53,20 +53,25 @@ class FakeStream:
 
 
 class PlayingLoopback:
-    """WASAPI loopback on the real clock: nothing while nothing plays, then
-    the sound in 10 ms packets, each readable a little after it played."""
+    """WASAPI loopback: nothing while nothing plays, then the sound in 10 ms packets, each readable a little after
+    it played. It is its own clock, moved on by each read, so a busy PC changes nothing; the read at stall_at takes
+    STALL more."""
 
     PACKET = RATE // 100
+    READ, STALL = 0.003, 0.2  # seconds; several reads a packet, so most find nothing
 
-    def __init__(self, quiet_seconds: float, playing_seconds: float, late_seconds: float = 0.03):
+    def __init__(self, quiet_seconds: float, playing_seconds: float, late_seconds: float = 0.03,
+                 stall_at: float = float("inf")):
         self.device, self.closed = device(LOOPBACK, channels=1), False
+        self.now, self._stall_at = 0.0, stall_at
         self._quiet, self._late, self._sound = quiet_seconds, late_seconds, int(playing_seconds * RATE)
-        self._opened, self._given = None, 0
+        self._given = 0
 
     def read_ready(self) -> np.ndarray:
-        now = time.monotonic()
-        self._opened = now if self._opened is None else self._opened
-        played = int((now - self._opened - self._quiet - self._late) * RATE)
+        self.now += self.READ
+        if self.now >= self._stall_at:
+            self.now, self._stall_at = self.now + self.STALL, float("inf")
+        played = int((self.now - self._quiet - self._late) * RATE)
         ready = min(self._sound, max(0, played)) // self.PACKET * self.PACKET
         frames, self._given = np.full(ready - self._given, LEVEL, np.float32), ready
         return frames
@@ -513,10 +518,19 @@ def test_the_audio_file_gets_what_the_recognizer_hears_each_piece_at_its_place_o
     assert np.array_equal(tap.heard(), heard[-tap.heard().size:]) and not heard[:-tap.heard().size].any()
 
 
-def test_pc_audio_that_starts_after_a_quiet_spell_reaches_the_audio_file_whole_with_no_gap_cut_in():
+@pytest.mark.parametrize("stall_at", [float("inf"), 0.6, 0.9])
+def test_pc_audio_that_starts_after_a_quiet_spell_reaches_the_audio_file_whole_with_no_gap_cut_in(monkeypatch, stall_at):
+    """Also when a busy PC holds up one read while the sound plays: that is no quiet to fill with silence."""
     tap, quiet_seconds = Tap(), 0.4
-    stream = PlayingLoopback(quiet_seconds, playing_seconds=1.0)
-    run(StreamWorker(PC_AUDIO, Opener(stream), RecordingEngine(), queue.Queue(), tap=tap), 1.8)
+    stream = PlayingLoopback(quiet_seconds, playing_seconds=1.0, stall_at=stall_at)
+    monkeypatch.setattr(stream_worker, "time", SimpleNamespace(monotonic=lambda: stream.now))
+    monkeypatch.setattr(stream_worker, "POLL_SECONDS", 0.0)  # the reads move the clock: no need to wait between them
+    worker = StreamWorker(PC_AUDIO, Opener(stream), RecordingEngine(), queue.Queue(), tap=tap)
+    worker.start(session_start=0.0)
+    deadline = time.monotonic() + 30.0
+    while stream.now < 1.8 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    worker.stop()
     sound = np.flatnonzero(tap.heard())
     assert sound.size == RATE  # all of it
     assert sound[-1] - sound[0] + 1 == sound.size, "silence was cut into the sound while it played"
