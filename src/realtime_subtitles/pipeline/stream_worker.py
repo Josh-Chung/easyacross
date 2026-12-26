@@ -275,7 +275,7 @@ class StreamWorker:
                     retry_at = time.monotonic() + self._retry_seconds
                     continue
                 if frames.size:
-                    heard_at = elapsed
+                    heard_at = time.monotonic() - self._session_start  # now, not elapsed: a busy PC can hold a read up
                     choice = ALL_CHANNELS if stream.device.kind == LOOPBACK else self._input_channel
                     written += self._put(resampler.process(to_mono(frames, stream.device.channels, choice)), written)
                     continue

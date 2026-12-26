@@ -2,7 +2,7 @@
 and the wrapper that turns an engine's running text into one-sentence lines."""
 
 import re
-import time
+import timeit
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -145,10 +145,9 @@ def test_a_partial_that_only_ends_a_sentence_closes_it_with_nothing_left_open():
 
 
 def test_cutting_a_20_second_line_takes_under_a_millisecond():
-    started = time.perf_counter()
-    for _ in range(20):
-        cut_points("四" * 300)  # no comma: the widest a line gets before the recognizer's 20 s limit
-    assert (time.perf_counter() - started) / 20 < 0.001
+    line = "四" * 300  # no comma: the widest a line gets before the recognizer's 20 s limit
+    # the fastest of 20: Windows can give the processor to another program in the middle of any one
+    assert min(timeit.repeat(lambda: cut_points(line), number=1, repeat=20)) < 0.001
 
 
 def test_sentences_closing_at_once_share_their_time_by_width():
