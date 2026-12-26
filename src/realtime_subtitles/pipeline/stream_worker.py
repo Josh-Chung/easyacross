@@ -17,8 +17,8 @@ audio's: two sources on one large model then never work at the same moment,
 whenever each one starts. Lines are one sentence each while that setting is
 on, and a switch applies at the end of the line in progress
 (docs/one-sentence-per-line.md). Each line in English or Chinese is cleaned
-of stumble repeats and fillers while that setting is on, and a final left
-empty is dropped
+of stumble repeats and fillers while that setting is on; a final left empty
+goes on with no text, so its sentence closes without a line
 (docs/repeated-word-cleanup.md). Past 3 seconds of backlog the stream shows a
 falling-behind mark and drops partials until it catches up (RE7). A failing
 recognizer stops its own stream only (CA1).
@@ -336,5 +336,5 @@ class StreamWorker:
             if event.kind == PARTIAL and not keep_partials:
                 continue
             text = remove_stumbles(event.text) if self._clean_up and event.spoken in CLEANED else event.text
-            if text or (event.kind != PARTIAL and not event.text):  # an engine's empty final: its line had no words
+            if text or event.kind != PARTIAL:  # a final with no words still closes the line the window shows
                 self._out.put(event if text == event.text else replace(event, text=text))

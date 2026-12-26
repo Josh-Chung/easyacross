@@ -3,6 +3,7 @@
 import queue
 import time
 from collections import deque
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,10 +13,12 @@ from realtime_subtitles.audio.devices import INPUT, LOOPBACK, AudioDevice, Devic
 from realtime_subtitles.audio.host import DevicesChanged
 from realtime_subtitles.infra import log
 from realtime_subtitles.pipeline import stream_worker
+from realtime_subtitles.pipeline.coordinator import Coordinator, Translation
 from realtime_subtitles.pipeline.stream_worker import (
     BUSY, CAUGHT_UP, DISCONNECTED, FALLING_BEHIND, LISTENING, STOPPED, StreamNotice, StreamWorker,
 )
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.ui.subtitle_model import SubtitleModel
 
 RATE = 16000
 LEVEL = 0.5
@@ -206,13 +209,35 @@ def test_lines_are_cleaned_before_they_leave_the_stream_while_the_setting_is_on(
     assert texts == (["我很", "我很忙"] if clean_up else ["我很很", "我很很忙"])
 
 
-def test_an_all_filler_final_never_leaves_the_stream():
+def test_an_all_filler_final_leaves_the_stream_with_no_text():
     events = [RecognitionEvent(FINAL, "呃", MICROPHONE, 0.0, 0.4, "zh"),
               RecognitionEvent(FINAL, "我觉得可以", MICROPHONE, 0.5, 1.2, "zh")]
     out = queue.Queue()
     stream = FakeStream(device(INPUT, 1), [np.full(RATE, 0.1, np.float32)])
     run(StreamWorker(MICROPHONE, Opener(stream), RecordingEngine(events), out), 0.3)
-    assert [item.text for item in drain(out) if isinstance(item, RecognitionEvent)] == ["我觉得可以"]
+    assert [item.text for item in drain(out) if isinstance(item, RecognitionEvent)] == ["", "我觉得可以"]
+
+
+def test_a_line_the_cleanup_empties_leaves_the_window_and_holds_no_saving_back():
+    """The start of an "um" shows as "u"; the final "um" is a filler, and nothing else may come from that source."""
+    events = [RecognitionEvent(PARTIAL, "u", MICROPHONE, 1.0, 1.2, "en"),
+              RecognitionEvent(FINAL, "um", MICROPHONE, 1.0, 1.6, "en")]
+    out, ui, sent, saved = queue.Queue(), queue.Queue(), [], []
+    stream = FakeStream(device(INPUT, 1), [np.full(RATE, 0.1, np.float32)])
+    run(StreamWorker(MICROPHONE, Opener(stream), RecordingEngine(events), out), 0.3)
+    from_microphone = [item for item in drain(out) if isinstance(item, RecognitionEvent)]
+    coordinator, window = Coordinator(ui, sent.append), SubtitleModel()
+    coordinator.add_sink("transcript", SimpleNamespace(write=saved.append))
+    coordinator.handle(from_microphone[0])
+    coordinator.handle(RecognitionEvent(FINAL, "The build is ready.", PC_AUDIO, 1.5, 3.0, "en"))
+    coordinator.handle(Translation(1, "构建好了。"))
+    assert saved == []  # the microphone's open sentence started earlier: its line would come first
+    for item in from_microphone[1:]:
+        coordinator.handle(item)
+    for item in drain(ui):
+        window.handle(item)
+    assert [row.original for row in window.rows()] == ["The build is ready."]
+    assert [line.final.text for line in saved] == ["The build is ready."] and [line.number for line in sent] == [1]
 
 
 def test_a_busy_device_is_reported_and_retried_not_a_crash():

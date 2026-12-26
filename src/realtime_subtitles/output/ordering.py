@@ -7,9 +7,9 @@ waiting for its translation, and no sentence still open on either source that
 started earlier (its final will come later, with the earlier start).
 
 An open sentence is known from its partials. A source's newest partial gives
-its open sentence's start, so a sentence whose final never came -- left empty
-by the cleanup -- stops holding lines back as soon as that source speaks
-again. At Stop every line left is handed out, whatever is still open.
+its open sentence's start, so a sentence whose final never came stops holding
+lines back as soon as that source speaks again. At Stop every line left is
+handed out, whatever is still open.
 """
 
 from __future__ import annotations
