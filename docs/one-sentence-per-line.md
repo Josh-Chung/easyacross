@@ -2,6 +2,8 @@
 
 A PHASE 1 feature iteration
 (`.workflow-references/phase-1-discovery.md`), started 2026-12-11 during M5.
+It describes English and Chinese; what other languages add (since 2026-12-21)
+is F10 in [more-languages-prd.md](more-languages-prd.md).
 
 ## User requirements (URD)
 

@@ -74,3 +74,11 @@ def test_drained_only_once_closed_and_empty():
     assert not backlog.drained  # closed, but audio still waits
     backlog.take(RATE, timeout=0)
     assert backlog.drained
+
+
+def test_everything_that_waits_can_be_taken_at_once():
+    backlog = AudioBacklog(RATE)
+    assert backlog.take_waiting().size == 0
+    backlog.put(np.ones(300, np.float32))
+    backlog.put(np.ones(200, np.float32))
+    assert backlog.take_waiting().size == 500 and backlog.seconds() == 0

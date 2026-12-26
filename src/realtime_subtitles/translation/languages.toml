@@ -1,0 +1,161 @@
+# The languages Microsoft Translator offers: https://api.cognitive.microsofttranslator.com/languages?api-version=3.0&scope=translation,
+# read 2026-12-20. Written by tools/make_language_list.py: run it again, do not edit.
+# No zh_Hans or zh_Hant: Microsoft gives no Chinese name; the app shows the language's own.
+# Left out:
+# - mn-Mong: Mongolian in its traditional script is written from top to bottom, which the window cannot show.
+# - tlh-Piqd: Windows has no font for Klingon's own letters.
+
+af = { own = "Afrikaans", en = "Afrikaans", zh_Hans = "南非荷兰语", zh_Hant = "南非荷蘭文" }
+sq = { own = "Shqip", en = "Albanian", zh_Hans = "阿尔巴尼亚语", zh_Hant = "阿爾巴尼亞文" }
+am = { own = "አማርኛ", en = "Amharic", zh_Hans = "阿姆哈拉语", zh_Hant = "阿姆哈拉文" }
+ar = { own = "العربية", en = "Arabic", zh_Hans = "阿拉伯语", zh_Hant = "阿拉伯文", right_to_left = true }
+hy = { own = "Հայերեն", en = "Armenian", zh_Hans = "亚美尼亚语", zh_Hant = "亞美尼亞文" }
+as = { own = "অসমীয়া", en = "Assamese", zh_Hans = "阿萨姆语", zh_Hant = "阿薩姆文" }
+awa = { own = "अवधी", en = "Awadhi" }
+az = { own = "Azərbaycan", en = "Azerbaijani", zh_Hans = "阿塞拜疆语", zh_Hant = "亞塞拜然文" }
+bn = { own = "বাংলা", en = "Bangla", zh_Hans = "孟加拉语", zh_Hant = "孟加拉文" }
+ba = { own = "Bashkir", en = "Bashkir", zh_Hans = "巴什基尔语", zh_Hant = "巴什喀爾文" }
+eu = { own = "Euskara", en = "Basque", zh_Hans = "巴斯克语", zh_Hant = "巴斯克文" }
+be = { own = "беларуская", en = "Belarusian", zh_Hans = "白俄罗斯语", zh_Hant = "白俄羅斯文" }
+bho = { own = "भोजपुरी", en = "Bhojpuri" }
+brx = { own = "बड़ो", en = "Bodo" }
+bs = { own = "Bosanski", en = "Bosnian", zh_Hans = "波斯尼亚语", zh_Hant = "波士尼亞文" }
+bg = { own = "Български", en = "Bulgarian", zh_Hans = "保加利亚语", zh_Hant = "保加利亞文" }
+yue = { own = "粵語 (繁體)", en = "Cantonese (Traditional)", zh_Hans = "粤语 (繁体)", zh_Hant = "粵語 (繁體)" }
+ca = { own = "Català", en = "Catalan", zh_Hans = "加泰罗尼亚语", zh_Hant = "加泰蘭文" }
+ceb = { own = "Cebuano", en = "Cebuano", zh_Hans = "宿务语", zh_Hant = "宿霧文" }
+ce = { own = "Нохчийн мотт", en = "Chechen" }
+hne = { own = "छत्तीसगढ़ी", en = "Chhattisgarhi" }
+lzh = { own = "中文 (文言文)", en = "Chinese (Literary)" }
+zh-Hans = { own = "中文 (简体)", en = "Chinese Simplified", zh_Hans = "中文 (简体)", zh_Hant = "中文 (簡體)" }
+zh-Hant = { own = "中文 (繁體)", en = "Chinese Traditional", zh_Hans = "中文 (繁体)", zh_Hant = "中文 (繁體)" }
+cv = { own = "Chuvash", en = "Chuvash" }
+hr = { own = "Hrvatski", en = "Croatian", zh_Hans = "克罗地亚语", zh_Hant = "克羅埃西亞文" }
+cs = { own = "Čeština", en = "Czech", zh_Hans = "捷克语", zh_Hant = "捷克文" }
+da = { own = "Dansk", en = "Danish", zh_Hans = "丹麦语", zh_Hant = "丹麥文" }
+prs = { own = "دری", en = "Dari", zh_Hans = "达里语", zh_Hant = "达里语", right_to_left = true }
+luo = { own = "Dholuo", en = "Dholuo", zh_Hans = "卢奥语", zh_Hant = "盧奧文" }
+dv = { own = "ދިވެހިބަސް", en = "Divehi", zh_Hans = "迪维希语", zh_Hant = "迪維西文", right_to_left = true }
+doi = { own = "डोगरी", en = "Dogri" }
+nl = { own = "Nederlands", en = "Dutch", zh_Hans = "荷兰语", zh_Hant = "荷蘭文" }
+dz = { own = "རྫོང་ཁ་", en = "Dzongkha" }
+en = { own = "English", en = "English", zh_Hans = "英语", zh_Hant = "英文" }
+et = { own = "Eesti", en = "Estonian", zh_Hans = "爱沙尼亚语", zh_Hant = "愛沙尼亞文" }
+fo = { own = "Føroyskt", en = "Faroese", zh_Hans = "法罗语", zh_Hant = "法羅文" }
+fj = { own = "Na Vosa Vakaviti", en = "Fijian", zh_Hans = "斐济语", zh_Hant = "斐濟文" }
+fil = { own = "Filipino", en = "Filipino", zh_Hans = "菲律宾语", zh_Hant = "菲律賓文" }
+fi = { own = "Suomi", en = "Finnish", zh_Hans = "芬兰语", zh_Hant = "芬蘭文" }
+fr = { own = "Français", en = "French", zh_Hans = "法语", zh_Hant = "法文" }
+fr-CA = { own = "Français (Canada)", en = "French (Canada)", zh_Hans = "法语 (加拿大)", zh_Hant = "法文 (加拿大)" }
+gl = { own = "Galego", en = "Galician", zh_Hans = "加利西亚语", zh_Hant = "加利西亞文" }
+lug = { own = "Ganda", en = "Ganda" }
+ka = { own = "ქართული", en = "Georgian", zh_Hans = "格鲁吉亚语", zh_Hant = "喬治亞文" }
+de = { own = "Deutsch", en = "German", zh_Hans = "德语", zh_Hant = "德文" }
+el = { own = "Ελληνικά", en = "Greek", zh_Hans = "希腊语", zh_Hant = "希臘文" }
+gu = { own = "ગુજરાતી", en = "Gujarati", zh_Hans = "古吉拉特语", zh_Hant = "古吉拉特文" }
+ht = { own = "Haitian Creole", en = "Haitian Creole", zh_Hans = "海地克里奥尔语", zh_Hant = "海地文" }
+ha = { own = "Hausa", en = "Hausa", zh_Hans = "豪萨语", zh_Hant = "豪撒文" }
+haw = { own = "ʻŌlelo Hawaiʻi", en = "Hawaiian" }
+he = { own = "עברית", en = "Hebrew", zh_Hans = "希伯来语", zh_Hant = "希伯來文", right_to_left = true }
+hi = { own = "हिन्दी", en = "Hindi", zh_Hans = "印地语", zh_Hant = "印地文" }
+mww = { own = "Hmong Daw", en = "Hmong Daw", zh_Hans = "苗语", zh_Hant = "孟文" }
+hu = { own = "Magyar", en = "Hungarian", zh_Hans = "匈牙利语", zh_Hant = "匈牙利文" }
+is = { own = "Íslenska", en = "Icelandic", zh_Hans = "冰岛语", zh_Hant = "冰島文" }
+ig = { own = "Ásụ̀sụ́ Ìgbò", en = "Igbo", zh_Hans = "伊博语", zh_Hant = "伊布文" }
+id = { own = "Indonesia", en = "Indonesian", zh_Hans = "印度尼西亚语", zh_Hant = "印尼文" }
+ikt = { own = "Inuinnaqtun", en = "Inuinnaqtun" }
+iu = { own = "ᐃᓄᒃᑎᑐᑦ", en = "Inuktitut", zh_Hans = "因纽特语", zh_Hant = "因紐特文" }
+iu-Latn = { own = "Inuktitut (Latin)", en = "Inuktitut (Latin)" }
+ga = { own = "Gaeilge", en = "Irish", zh_Hans = "爱尔兰语", zh_Hant = "愛爾蘭文" }
+it = { own = "Italiano", en = "Italian", zh_Hans = "意大利语", zh_Hant = "義大利文" }
+ja = { own = "日本語", en = "Japanese", zh_Hans = "日语", zh_Hant = "日文" }
+kn = { own = "ಕನ್ನಡ", en = "Kannada", zh_Hans = "卡纳达语", zh_Hant = "坎那達文" }
+ks = { own = "کٲشُر", en = "Kashmiri", right_to_left = true }
+kk = { own = "Қазақ Тілі", en = "Kazakh", zh_Hans = "哈萨克语", zh_Hant = "哈薩克文" }
+kha = { own = "Ka Ktien Khasi", en = "Khasi" }
+km = { own = "ខ្មែរ", en = "Khmer", zh_Hans = "高棉语", zh_Hant = "高棉文" }
+rw = { own = "Kinyarwanda", en = "Kinyarwanda", zh_Hans = "卢旺达语", zh_Hant = "盧安達文" }
+tlh-Latn = { own = "Klingon (Latin)", en = "Klingon (Latin)", zh_Hans = "克林贡语 (拉丁文)", zh_Hant = "克林貢文 (拉丁文)" }
+gom = { own = "कोंकणी", en = "Konkani" }
+ko = { own = "한국어", en = "Korean", zh_Hans = "韩语", zh_Hant = "韓文" }
+ku = { own = "Kurdî (Navîn)", en = "Kurdish (Central)", zh_Hans = "库尔德语 (中)", zh_Hant = "庫德文 (中)", right_to_left = true }
+kmr = { own = "Kurdî (Bakur)", en = "Kurdish (Northern)", zh_Hans = "库尔德语 (北)", zh_Hant = "庫德文 (北)" }
+ky = { own = "Кыргызча", en = "Kyrgyz", zh_Hans = "柯尔克孜语", zh_Hant = "吉爾吉斯文" }
+lo = { own = "ລາວ", en = "Lao", zh_Hans = "老挝语", zh_Hant = "寮文" }
+la = { own = "lingua Latina", en = "Latin" }
+lv = { own = "Latviešu", en = "Latvian", zh_Hans = "拉脱维亚语", zh_Hant = "拉脫維亞文" }
+ln = { own = "Lingála", en = "Lingala", zh_Hans = "林加拉语", zh_Hant = "林加拉文" }
+lt = { own = "Lietuvių", en = "Lithuanian", zh_Hans = "立陶宛语", zh_Hant = "立陶宛文" }
+dsb = { own = "Dolnoserbšćina", en = "Lower Sorbian", zh_Hans = "下索布语", zh_Hant = "下索布文" }
+lb = { own = "Lëtzebuergesch", en = "Luxembourgish", zh_Hans = "卢森堡语", zh_Hant = "盧森堡文" }
+mk = { own = "Македонски", en = "Macedonian", zh_Hans = "马其顿语", zh_Hant = "馬其頓文" }
+mag = { own = "मगही", en = "Magahi" }
+mai = { own = "मैथिली", en = "Maithili", zh_Hans = "迈蒂利语", zh_Hant = "邁蒂利文" }
+mg = { own = "Malagasy", en = "Malagasy", zh_Hans = "马拉加斯语", zh_Hant = "馬達加斯加文" }
+ms = { own = "Melayu", en = "Malay", zh_Hans = "马来语", zh_Hant = "馬來文" }
+ml = { own = "മലയാളം", en = "Malayalam", zh_Hans = "马拉雅拉姆语", zh_Hant = "馬來亞拉姆文" }
+mt = { own = "Malti", en = "Maltese", zh_Hans = "马耳他语", zh_Hant = "馬爾他文" }
+mni = { own = "ꯃꯩꯇꯩꯂꯣꯟ", en = "Manipuri" }
+mr = { own = "मराठी", en = "Marathi", zh_Hans = "马拉地语", zh_Hant = "馬拉地文" }
+lus = { own = "Mizo ṭawng", en = "Mizo" }
+mn-Cyrl = { own = "Монгол", en = "Mongolian (Cyrillic)" }
+my = { own = "မြန်မာ", en = "Myanmar (Burmese)", zh_Hans = "缅甸语", zh_Hant = "緬甸文" }
+mi = { own = "Te Reo Māori", en = "Māori", zh_Hans = "毛利语", zh_Hant = "毛利文" }
+ne = { own = "नेपाली", en = "Nepali", zh_Hans = "尼泊尔语", zh_Hant = "尼泊爾文" }
+nb = { own = "Norsk Bokmål", en = "Norwegian", zh_Hans = "书面挪威语", zh_Hant = "巴克摩挪威文" }
+nya = { own = "Nyanja", en = "Nyanja" }
+oc = { own = "occitan", en = "Occitan", zh_Hans = "奥克语", zh_Hant = "奧克西坦文" }
+or = { own = "ଓଡ଼ିଆ", en = "Odia", zh_Hans = "奥里亚语", zh_Hant = "歐迪亞文" }
+ps = { own = "پښتو", en = "Pashto", zh_Hans = "普什图语", zh_Hant = "普什圖文", right_to_left = true }
+fa = { own = "فارسی", en = "Persian", zh_Hans = "波斯语", zh_Hant = "波斯文", right_to_left = true }
+pl = { own = "Polski", en = "Polish", zh_Hans = "波兰语", zh_Hant = "波蘭文" }
+pt = { own = "Português (Brasil)", en = "Portuguese (Brazil)", zh_Hans = "葡萄牙语 (巴西)", zh_Hant = "葡萄牙文 (巴西)" }
+pt-PT = { own = "Português (Portugal)", en = "Portuguese (Portugal)", zh_Hans = "葡萄牙语 (葡萄牙)", zh_Hant = "葡萄牙文 (葡萄牙)" }
+pa = { own = "ਪੰਜਾਬੀ", en = "Punjabi", zh_Hans = "旁遮普语", zh_Hant = "旁遮普文" }
+otq = { own = "Hñähñu", en = "Querétaro Otomi", zh_Hans = "克雷塔罗奥托米语", zh_Hant = "克雷塔羅歐多米文" }
+ro = { own = "Română", en = "Romanian", zh_Hans = "罗马尼亚语", zh_Hant = "羅馬尼亞文" }
+run = { own = "Rundi", en = "Rundi" }
+ru = { own = "Русский", en = "Russian", zh_Hans = "俄语", zh_Hant = "俄文" }
+sm = { own = "Gagana Sāmoa", en = "Samoan", zh_Hans = "萨摩亚语", zh_Hant = "薩摩亞文" }
+sa = { own = "संस्कृत", en = "Sanskrit" }
+sat = { own = "ᱥᱚᱸᱴᱚᱞᱤ", en = "Santali" }
+sr-Cyrl = { own = "Српски (ћирилица)", en = "Serbian (Cyrillic)", zh_Hans = "塞尔维亚语 (西里尔文)", zh_Hant = "塞爾維亞文 (斯拉夫文)" }
+sr-Latn = { own = "Srpski (latinica)", en = "Serbian (Latin)", zh_Hans = "塞尔维亚语 (拉丁文)", zh_Hant = "塞爾維亞文 (拉丁文)" }
+st = { own = "Sesotho", en = "Sesotho" }
+nso = { own = "Sesotho sa Leboa", en = "Sesotho sa Leboa" }
+tn = { own = "Setswana", en = "Setswana" }
+sn = { own = "chiShona", en = "Shona", zh_Hans = "绍纳语", zh_Hant = "紹納文" }
+sd = { own = "سنڌي", en = "Sindhi", zh_Hans = "信德语", zh_Hant = "信德文", right_to_left = true }
+si = { own = "සිංහල", en = "Sinhala", zh_Hans = "僧伽罗语", zh_Hant = "僧伽羅文" }
+sk = { own = "Slovenčina", en = "Slovak", zh_Hans = "斯洛伐克语", zh_Hant = "斯洛伐克文" }
+sl = { own = "Slovenščina", en = "Slovenian", zh_Hans = "斯洛文尼亚语", zh_Hant = "斯洛維尼亞文" }
+so = { own = "Soomaali", en = "Somali", zh_Hans = "索马里语", zh_Hant = "索馬利文" }
+es = { own = "Español", en = "Spanish", zh_Hans = "西班牙语", zh_Hant = "西班牙文" }
+es-MX = { own = "Español (México)", en = "Spanish (Mexico)" }
+su = { own = "Basa Sunda", en = "Sundanese", zh_Hans = "巽他语", zh_Hant = "巽他文" }
+sw = { own = "Kiswahili", en = "Swahili", zh_Hans = "斯瓦希里语", zh_Hant = "史瓦希里文" }
+sv = { own = "Svenska", en = "Swedish", zh_Hans = "瑞典语", zh_Hant = "瑞典文" }
+ty = { own = "Reo Tahiti", en = "Tahitian", zh_Hans = "塔希提语", zh_Hant = "大溪地文" }
+tg = { own = "Тоҷикӣ", en = "Tajik", zh_Hans = "塔吉克语", zh_Hant = "塔吉克文" }
+ta = { own = "தமிழ்", en = "Tamil", zh_Hans = "泰米尔语", zh_Hant = "坦米爾文" }
+tt = { own = "Татар", en = "Tatar", zh_Hans = "鞑靼语", zh_Hant = "韃靼文" }
+te = { own = "తెలుగు", en = "Telugu", zh_Hans = "泰卢固语", zh_Hant = "泰盧固文" }
+tet = { own = "Tetum", en = "Tetum" }
+th = { own = "ไทย", en = "Thai", zh_Hans = "泰语", zh_Hant = "泰文" }
+bo = { own = "བོད་སྐད་", en = "Tibetan", zh_Hans = "藏语", zh_Hant = "藏文" }
+ti = { own = "ትግር", en = "Tigrinya", zh_Hans = "提格利尼亚语", zh_Hant = "提格利尼亞文" }
+to = { own = "Lea Fakatonga", en = "Tongan", zh_Hans = "汤加语", zh_Hant = "東加文" }
+tr = { own = "Türkçe", en = "Turkish", zh_Hans = "土耳其语", zh_Hant = "土耳其文" }
+tk = { own = "Türkmen Dili", en = "Turkmen", zh_Hans = "土库曼语", zh_Hant = "土庫曼文" }
+uk = { own = "Українська", en = "Ukrainian", zh_Hans = "乌克兰语", zh_Hant = "烏克蘭文" }
+hsb = { own = "Hornjoserbšćina", en = "Upper Sorbian", zh_Hans = "上索布语", zh_Hant = "上索布文" }
+ur = { own = "اردو", en = "Urdu", zh_Hans = "乌尔都语", zh_Hant = "烏都文", right_to_left = true }
+ug = { own = "ئۇيغۇرچە", en = "Uyghur", zh_Hans = "维吾尔语", zh_Hant = "維吾爾文", right_to_left = true }
+uz = { own = "O‘Zbek", en = "Uzbek (Latin)", zh_Hans = "乌兹别克语", zh_Hant = "烏茲別克文" }
+vi = { own = "Tiếng Việt", en = "Vietnamese", zh_Hans = "越南语", zh_Hant = "越南文" }
+cy = { own = "Cymraeg", en = "Welsh", zh_Hans = "威尔士语", zh_Hant = "威爾斯文" }
+xh = { own = "isiXhosa", en = "Xhosa", zh_Hans = "科萨语", zh_Hant = "科薩文" }
+yo = { own = "Èdè Yorùbá", en = "Yoruba", zh_Hans = "约鲁巴语", zh_Hant = "約魯巴文" }
+yua = { own = "Yucatec Maya", en = "Yucatec Maya", zh_Hans = "尤卡特克玛雅语", zh_Hant = "猶加敦馬雅文" }
+zu = { own = "Isi-Zulu", en = "Zulu", zh_Hans = "祖鲁语", zh_Hant = "祖魯文" }
+jv = { own = "Basa Jawa", en = "basa Djawa", zh_Hans = "爪哇语", zh_Hant = "爪哇文" }

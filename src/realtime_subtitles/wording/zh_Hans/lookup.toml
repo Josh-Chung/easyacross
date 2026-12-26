@@ -16,6 +16,7 @@
 "Estimated cost: about ${cost:.4f}." = "估计费用：约 ${cost:.4f}。"
 "Translation is paused: the free limit is reached for this month." = "翻译已暂停：本月免费额度已用完。"
 "Could not translate it. Try again in a moment." = "无法翻译。请稍后再试。"
+"This text is already in {language}." = "这段文字已经是{language}。"
 "Not placed in the translation: {parts}" = "未放进译文：{parts}"
 "Read it by copying" = "通过复制读取"
 "Always read it by copying" = "总是通过复制读取"
@@ -36,3 +37,4 @@
 "The lookups of this run, newest first. Quitting the app clears this list, but Save lookups is on: each lookup is also in the day's file in the save folder." = "本次运行的划词记录，最新的在前。退出应用后此列表会被清除，但“保存划词记录”已开启：每次划词也会保存在保存文件夹中当天的文件里。"
 "No lookups yet." = "还没有划词记录。"
 "Clear" = "清除"
+"Choose a second language" = "选择第二语言"

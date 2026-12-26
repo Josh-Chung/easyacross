@@ -6,9 +6,27 @@
 # Keys are NEVER stored here, or in any file: they live in Windows Credential
 # Manager (translation.md TR9).
 
-[language]
-# The two languages each final is translated between (TR2)
-pair = ["en", "zh"]
+[languages]
+# issue #2 (docs/more-languages-prd.md F2). A line goes into your language, or into the second one when it is
+# already in yours. Codes are Microsoft Translator's (translation/languages.toml).
+# translate_into: follow_windows (Windows' display language), or a code. second: automatic (English; off when
+# yours is English), off, or a code; the same language as yours counts as off.
+translate_into = "follow_windows"
+second = "automatic"
+# What each source speaks: automatic (en_zh on an English or Chinese Windows, detect on any other), en_zh
+# (English and Chinese, also mixed), detect, or one language's code
+pc_audio = "automatic"
+microphone = "automatic"
+
+[speech_models]
+# Where the speech models are kept (docs/more-languages-prd.md F14): empty is models\ in the data folder, which is
+# %LOCALAPPDATA%\RealtimeSubtitles, or the folder RTS_DATA_DIR names. Only the models: a slow or full drive is the
+# reason to choose another. The app copies the models it has there before it uses the new folder
+folder = ""
+# Two languages at once (row 26, F16), when one is a language Parakeet hears and the other is not English and
+# Chinese: accurate (each language's best model, up to 2 GB), lighter (one model for both, with more mistakes), or
+# automatic: lighter on a PC with 8 GB of memory or less, accurate on any other
+two_at_once = "automatic"
 
 [translator]
 # Microsoft Translator, free tier F0 (TR4). Paid translation stays off until
@@ -78,7 +96,7 @@ threads = 2
 line_closing_silence = 1.2
 
 [interface]
-# The interface's own language (issue #5, docs/interface-language.md); not the language pair above.
+# The interface's own language (issue #5, docs/interface-language.md); not the languages above.
 # follow_windows: Chinese when Windows' display language is Chinese -- Simplified or Traditional --
 # English otherwise. Or en, zh_Hans, zh_Hant. A change applies at the next start.
 language = "follow_windows"

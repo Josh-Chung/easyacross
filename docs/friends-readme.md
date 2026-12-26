@@ -3,12 +3,12 @@
 中文版: [friends-readme.zh-CN.md](friends-readme.zh-CN.md)
 
 Realtime Subtitles shows live subtitles for everything your PC plays and
-everything your microphone hears: each line in the language it was spoken
-(English or Chinese, or both in one sentence), with its translation beneath
-it. It also translates text you select in any program (section 9).
+everything your microphone hears: each line in the language it was spoken,
+with its translation beneath it. It hears English and Chinese, also mixed in
+one sentence, and 14 more languages (section 4). It also translates text you select in any program (section 9).
 
 You need Windows 10 (22H2) or Windows 11, 64-bit, and an internet connection
-for translation and for one download on the first start. The app is free;
+for translation and for downloading speech models. The app is free;
 translation uses your own key (section 5).
 
 Each task below fits on one screen:
@@ -60,7 +60,15 @@ off.
 ## 2. First start: the speech model
 
 Speech is recognized on your PC, so what you hear and say never leaves it.
-That needs a speech model, downloaded once (about 615 MB).
+That needs a speech model, downloaded once: about 134 MB for English and
+Chinese. Choosing another language later asks before it downloads that
+language's model, once:
+
+| Spoken language | Download |
+|---|---|
+| Japanese, Korean | 240 MB |
+| French, German, Spanish, Italian, Portuguese, Dutch, Russian, Ukrainian | 488 MB |
+| English alone, Arabic, Hindi, Turkish, Vietnamese, Detect automatically | 682 MB |
 
 1. On the first start, a window names the model, its size, where it comes
    from and where it goes. Nothing is downloaded until you click
@@ -70,8 +78,11 @@ That needs a speech model, downloaded once (about 615 MB).
 3. Every file is checked against its checksum. A file that does not match
    is deleted and named; click **Retry**.
 
-The model goes to `%LOCALAPPDATA%\RealtimeSubtitles\models`. Uninstalling
-removes it.
+The model goes to `%LOCALAPPDATA%\RealtimeSubtitles\models`. To keep it on
+another drive, click **Browse...** in that window, or later in
+**Settings...**, **Languages**; the app copies the model there for you. Pick
+a drive inside the PC: from a slow USB drive the model can take minutes to
+load. Uninstalling removes the models, wherever you keep it.
 
 **Where the app lives:** its icon sits in the taskbar's notification area,
 near the clock (it may hide behind the **^** arrow). Right-click the icon
@@ -122,10 +133,29 @@ A change made while subtitles run applies from the next session.
   keeps running. A source that is off shows "PC audio off" or "Mic off" at
   the window's top right.
 
+**Languages:** the button with an arrow on the window, such as
+**→ English**, chooses them, also during a session. **Settings...**,
+**Languages** has the same choices, and a second language.
+
+- **PC audio** and **Microphone:** the language each one speaks. **English and
+  Chinese** hears both together. **Detect automatically** finds the language
+  by itself, but choosing it is more accurate; when the app is sure, it asks
+  whether to switch.
+- **Translate into:** your language, one of 154. At first it is Windows'
+  own. A line already in it goes into the **Second language**, or gets no
+  translation when that is **Off**.
+- **Two languages at once:** a pair such as French and Japanese can load two
+  large models, up to 2 GB of memory. A **Lighter** button then shows: one
+  model hears both, with less memory and more mistakes. On a PC with 8 GB of
+  memory or less it is on by itself. It does not help a slow processor;
+  turning one source off does.
+- Do the two sources speak different languages? Use headphones, or the
+  microphone writes nonsense from the loudspeakers.
+
 More in **Settings...**: the hotkeys and "Start a session when the app
 opens" (**General**), the window's look (**Subtitles**).
 
-**Language:** the app's menus, settings and notices follow Windows' display
+**The app's own language:** the app's menus, settings and notices follow Windows' display
 language -- English, Simplified Chinese or Traditional Chinese, and English
 for any other. To pick one yourself: **Settings...**, **General**,
 **Interface language**, then **Restart now**.
@@ -209,17 +239,21 @@ the providers' own pages said on 2026-12-12:
 Test my PC checks whether your PC keeps up with live subtitles.
 
 1. Stop any session, then right-click the tray icon and choose
-   **Test my PC**. Click **Start**.
+   **Test my PC**. Under **Languages to test**, pick **English and Chinese**,
+   or **My languages**, the ones you chose. Click **Start**.
 2. It plays a public test slice (six minutes of people talking in English
    and Chinese; 12 MB, downloaded the first time) through the speech model
    on both sources at once, for 10 minutes. If that is too slow, it tries
-   1 thread, then one source, up to 30 minutes in all. No microphone or
+   1 thread, then one source, up to 30 minutes in all. With your own
+   languages, a PC short of memory gets one more run, with one lighter model.
+   No microphone or
    speaker is opened. Use the PC as you usually do, plugged in.
 3. It ends with a recommendation and a button that applies it, for example
    **Use 1 thread**, or **Turn off PC audio**. **Cancel** stops the test and
    changes nothing.
 
-The results are numbers only (speed, lag, processor, memory and accuracy),
+The results are numbers only (speed, lag, processor, memory and, for
+English and Chinese, accuracy),
 kept in `%LOCALAPPDATA%\RealtimeSubtitles\pc-test`. They are about your PC
 alone.
 
@@ -256,7 +290,8 @@ turned off stops saving at once.
 Select text in any program -- a web page, a chat, a document or a PDF --
 and press **Ctrl+Alt+T**. A popup by the mouse pointer shows the text and,
 under it, its translation ("..." until it arrives). **Copy** copies the
-translation; **Esc** or a click anywhere else closes the popup.
+translation; the list beside it translates the same text into another
+language, and keeps that choice for next time; **Esc** or a click anywhere else closes the popup.
 
 - It works with or without a session, and while the subtitle window is
   hidden or locked. To change the hotkey: **Settings...**, **General**.
@@ -311,7 +346,7 @@ with the same **More info**, **Run anyway** steps. It replaces the old
 version; your settings, your keys and your save folder stay.
 
 **Uninstalling:** Windows Settings, **Apps**, then **Realtime Subtitles**,
-then **Uninstall**. It removes the program, the speech model and the test
+then **Uninstall**. It removes the program, the speech models and the test
 slice. It keeps your save folder, your settings and Test my PC's results:
 they are yours to delete. Your keys also stay in Windows Credential Manager;
 to remove one, click **Forget key** in **Settings...**, **Translation**

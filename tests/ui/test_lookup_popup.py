@@ -5,14 +5,15 @@ from ctypes import wintypes
 
 import pytest
 import shiboken6
-from PySide6.QtCore import QByteArray, QPoint, Qt
+from PySide6.QtCore import QByteArray, QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
-from realtime_subtitles.app.lookups import (ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING, HIDE, NO_TRANSLATOR,
-                                            NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
-                                            TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
-                                            CopyNotes, LookupState)
+from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
+                                            HIDE, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE,
+                                            READING, SEND, TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING,
+                                            UNREADABLE, CopyNotes, LookupState)
 from realtime_subtitles.lookup.clipboard_history import DELETED, FAILED, HISTORY_OFF, NOT_FOUND, REFUSED
 from realtime_subtitles.lookup.privacy import find_private
 from realtime_subtitles.ui import lookup_popup, theme
@@ -60,6 +61,13 @@ def test_a_translation_is_shown_with_copy_which_copies_it(popup):
     assert popup.translation.text() == "查一下" and buttons_shown(popup) == ["Copy"]
     click(popup, "Copy")
     assert popup.copied == ["查一下"]
+
+
+def test_a_text_already_in_your_language_says_which(popup):
+    """Issue #2, PRD F8."""
+    popup.show_state(LookupState(1, ALREADY_YOURS, "bonjour", into="fr"))
+    assert "This text is already in French." in popup.message.text() and not popup.message.isHidden()
+    assert popup.translation.isHidden() and buttons_shown(popup) == []
 
 
 def test_a_hidden_part_the_translation_lost_is_shown_after_it(popup):
@@ -321,3 +329,66 @@ def test_a_copy_s_notes_read_as_a_warning_a_section_apart_from_the_translation(p
     ground = QPoint(popup.width() // 2, theme.layout()["space_settings_padding"] // 2)  # the popup's own ground
     assert color_at(inside) == theme.settings_colors()["surface_control"].lower()
     assert color_at(ground) == theme.settings_colors()["surface_settings"].lower()
+
+
+# --- the language list (issue #2, PRD F8) ---------------------------------------------------------
+
+def picks(popup):
+    made = []
+    popup.language_chosen.connect(lambda number, code: made.append((number, code)))
+    return made
+
+
+def test_the_list_shows_the_language_and_another_choice_is_sent(popup):
+    made = picks(popup)
+    popup.show_state(LookupState(7, TRANSLATED, "look this up", "查一下", into="zh-Hans", chooses="translate_into"))
+    assert not popup.language.isHidden() and popup.language.currentText() == "Chinese Simplified"
+    popup.language.activated.emit(popup.language.findData("zh-Hans"))  # the same: nothing to do
+    popup.language.activated.emit(popup.language.findData("ja"))
+    assert made == [(7, "ja")]
+    popup.show_state(LookupState(7, TRANSLATING, "look this up", into="ja", chooses="translate_into"))
+    assert popup.language.currentText() == "Japanese" and popup.translation.text() == "..."
+
+
+@pytest.mark.parametrize("kind", [READING, ASK_COPY, COPYING, PRIVATE, TOO_LONG, PAUSED, NO_TRANSLATOR])
+def test_the_list_is_hidden_until_there_is_a_text_to_translate_again(popup, kind):
+    popup.show_state(LookupState(1, kind, "text"))
+    assert popup.language.isHidden()
+
+
+def test_a_text_already_yours_offers_a_second_language_other_than_yours(popup):
+    made = picks(popup)
+    popup.show_state(LookupState(3, ALREADY_YOURS, "bonjour", into="fr", chooses="second"))
+    assert popup.language.currentText() == "" and "second language" in popup.language.lineEdit().placeholderText()
+    line = popup.language.lineEdit()
+    popup.adjustSize()
+    popup.layout().activate()
+    assert popup.language.width() >= popup.language.sizeHint().width()
+    assert line.fontMetrics().horizontalAdvance(line.placeholderText()) < popup.language.sizeHint().width() - 40  # its arrow
+    popup.language.activated.emit(popup.language.findData("fr-CA"))  # French too
+    assert made == [] and popup.language.currentText() == ""
+    popup.language.activated.emit(popup.language.findData("en"))
+    assert made == [(3, "en")]
+
+
+def test_opening_the_list_does_not_close_the_popup_but_a_click_elsewhere_does(popup, qapp, monkeypatch):
+    popup.show_state(LookupState(1, TRANSLATED, "text", "译文", into="zh-Hans", chooses="translate_into"))
+    popup.show()
+    popup._was_active = True
+    monkeypatch.setattr(popup, "isActiveWindow", lambda: False)
+    monkeypatch.setattr(popup, "_own_list_open", lambda: True)
+    popup.changeEvent(QEvent(QEvent.Type.ActivationChange))
+    assert popup.isVisible()
+    monkeypatch.setattr(popup, "_own_list_open", lambda: False)
+    popup.changeEvent(QEvent(QEvent.Type.ActivationChange))
+    assert not popup.isVisible()
+
+
+def test_the_mouse_wheel_never_changes_the_language(popup):
+    made = picks(popup)
+    popup.show_state(LookupState(1, TRANSLATED, "text", "译文", into="zh-Hans", chooses="translate_into"))
+    at = QPointF(5, 5)
+    wheel = QWheelEvent(at, at, QPoint(), QPoint(0, -120), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+                        Qt.ScrollPhase.NoScrollPhase, False)
+    popup.language.wheelEvent(wheel)
+    assert popup.language.currentText() == "Chinese Simplified" and made == [] and not wheel.isAccepted()

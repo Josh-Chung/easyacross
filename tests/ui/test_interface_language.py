@@ -11,7 +11,6 @@ import json
 import re
 import tomllib
 from datetime import date
-from functools import partial
 
 import pytest
 from PySide6.QtCore import QObject, Signal
@@ -32,17 +31,19 @@ from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, Line
 from realtime_subtitles.pipeline.session import SessionStarted
 from realtime_subtitles.pipeline.stream_worker import (BUSY, CAUGHT_UP, DISCONNECTED, FALLING_BEHIND, LISTENING,
                                                        STOPPED, stream_message)
+from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.translation.presets import PRESETS, PRICES, build_provider
 from realtime_subtitles.translation.provider import KeyRejected, ProviderReply
 from realtime_subtitles.translation.quota import FREE_CHARACTERS, Usage
 from realtime_subtitles.translation.translator import KEY_REJECTED, PAUSED, TranslationNotice, Translator
-from realtime_subtitles.ui import settings_saving, theme
+from realtime_subtitles.ui import model_folder, settings_saving, theme
 from realtime_subtitles.ui import test_my_pc_window as pc_window
 from realtime_subtitles.ui.hotkeys import HotkeyHost
 from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
 from realtime_subtitles.ui.settings_general import GeneralPage
+from realtime_subtitles.ui.settings_languages import LanguagesPage
 from realtime_subtitles.ui.settings_look import LookPage
 from realtime_subtitles.ui.settings_sources import SourcesPage
 from realtime_subtitles.ui.settings_translation import TranslationPage
@@ -236,6 +237,27 @@ def test_the_saving_page_shows_no_english(qapp, chinese, monkeypatch):
     assert english_left(shown_texts(page, names_shown=[page.folder_path])) == []  # a path is a name
 
 
+def test_the_languages_page_shows_no_english(qapp, chinese, monkeypatch, tmp_path):
+    monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))  # no model there: never this PC's own
+    monkeypatch.setattr(model_folder, "in_onedrive", lambda folder: True)
+    page = LanguagesPage(copy.deepcopy(load_defaults()), pick_folder=lambda current: str(tmp_path / "new"))
+    page.folder.browse_button.click()
+    page.reflect("languages", PC_AUDIO, "ja")  # beside the microphone's own: the echo note shows
+    # Microsoft gives some languages no Chinese name: they show their own, so the long lists are names
+    long_lists = [page.choices["translate_into"], page.choices["second"]]
+    texts = [page.title] + shown_texts(page, names_shown=[page.folder_path, *long_lists])
+    texts += [box.itemText(i) for box in long_lists for i in range(2 if box is long_lists[1] else 1)]
+    assert page.echo_note.text()
+    assert not page.folder.warning.isHidden()
+    for left in (["tokens.txt"], None):  # a copy that failed, one that was stopped, and one on its way
+        page.folder._show_result("", str(tmp_path), left)
+        texts += [page.folder.warning.text(), page.folder.note.text()]
+    page.folder._show_progress(1, 2)
+    page.folder._take("", tmp_path, moved=True)
+    texts += [page.folder.note.text().replace(str(tmp_path), "")]
+    assert english_left(texts, names=["tokens.txt", "OneDrive", "USB", "GB"]) == []
+
+
 class NearTheLimit:
     """This month's counts: Microsoft's free characters nearly used, and some paid tokens."""
 
@@ -301,7 +323,8 @@ def popup_states(no_translator: str = "") -> list:
             state(1, flow.NOTHING_SELECTED), state(1, flow.UNREADABLE, copy=notes), state(1, flow.PRIVATE, private, private=parts),
             state(1, flow.TOO_LONG, "x" * 3000), state(1, flow.TOO_LONG, "x" * 3000, paid=True, cost=0.0123),
             state(1, flow.TOO_LONG, "x" * 3000, paid=True), state(1, flow.TRANSLATING, "text"),
-            state(1, flow.TRANSLATED, "text", "译文", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
+            state(1, flow.TRANSLATED, "text", "译文", "fr", "second", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
+            state(1, flow.ALREADY_YOURS, "text", into="fr", chooses="second"),
             state(1, flow.PAUSED, "text"), state(1, flow.NO_TRANSLATOR, "text", message=no_translator)]
 
 
@@ -313,7 +336,7 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
     try:
         for state in popup_states(no_key):
             popup.show_state(state)
-            texts += shown_texts(popup, [popup.selected, popup.translation])  # the selection and its translation
+            texts += shown_texts(popup, [popup.selected, popup.translation, popup.language])  # the selection and its translation
         assert english_left(texts, ["--set-key microsoft", "Win+V"]) == []  # a command and a key, as typed
     finally:
         popup.close()
@@ -321,10 +344,11 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
 
 
 def test_the_model_download_window_shows_no_english(qapp, chinese, tmp_path):
-    def window(free=lambda folder: 10**9, server=None):
-        made = ModelDownloadWindow(planner=partial(plan_download, tiny_spec(), tmp_path, free=free),
+    def window(free=lambda folder: 10**9, server=None, running=False):
+        made = ModelDownloadWindow(planner=lambda spec, failing=(): plan_download(tiny_spec(), tmp_path, failing, free),
                                    opener=server or FakeServer(), runner=lambda work: work(), pause=lambda seconds: None)
-        made.open()
+        made.set_running(running)
+        made.ask(ModelNotReady(models.for_spoken("ja")[0], tmp_path, []))  # it says what this model is for
         return made
     names = lambda made: [made.model, made.source, made.folder]  # the model's own name, its address, a path
     texts, opened = [], []
@@ -352,7 +376,7 @@ def test_the_model_download_window_shows_no_english(qapp, chinese, tmp_path):
 def test_the_app_s_notices_show_no_english(qapp, chinese, app, tmp_path):
     host = HotkeyHost()
     texts = [Translator._paused_notice(date(2027, 1, 1)).message,
-             str(ModelNotReady(tmp_path, ["joiner.bin: missing"])),
+             str(ModelNotReady(models.load_model_spec(), tmp_path, ["joiner.bin: missing"])),
              host.register("start_stop_session", "Nonsense+Q"),  # not a combination: refused before Windows is asked
              build_provider("custom", "made-up-key", "own-model", "https://example.invalid/v1").label]
     host.deleteLater()
@@ -379,13 +403,13 @@ def test_clicking_the_paused_notice_in_chinese_offers_the_switch(qapp, chinese, 
 
 # --- Test my PC: its console program speaks the window's language; the window reads fields, never words ---
 
-def worst_factors(*factors):
+def worst_factors(*factors, short=False):
     """Stands in for measuring: each run's real-time factor in turn (above the speed bar is too slow)."""
     runs = iter(factors)
 
     def measure(setup):
         factor = next(runs)
-        return check.Measurement(setup, {source: factor for source in setup.sources}, 0.4, 31.0, 950, 0.102)
+        return check.Measurement(setup, {source: factor for source in setup.sources}, 0.4, 31.0, 950, 0.102, short)
 
     return measure
 
@@ -398,7 +422,7 @@ def pc_test_window(threads, fake):
     return window
 
 
-PC_TEST_NAMES = ["X-ASR-zh-en, streaming, 480 ms chunks", "Test CPU"]  # the model's and the processor's own names
+PC_TEST_NAMES = [models.load_model_spec().name, "Test CPU"]  # the model's and the processor's own names
 
 
 @pytest.mark.parametrize("threads, factors, choice", [(1, (0.2,), "apply"), (2, (0.9, 0.2), "apply"),
@@ -427,6 +451,31 @@ def test_test_my_pc_s_progress_report_and_advice_show_no_english(qapp, chinese, 
     window.close()
     saved = [str(path) for path in (tmp_path / "pc-test").glob("*.json")]  # file names stay as they are
     assert english_left(printed + texts, PC_TEST_NAMES + saved) == []
+
+
+@pytest.mark.parametrize("factors", [(0.2,), (0.9, 0.2), (0.9, 0.9, 0.2), (0.9,) * 4])
+def test_testing_my_languages_shows_no_english(qapp, chinese, ready, tmp_path, monkeypatch, factors):
+    settings = copy.deepcopy(load_defaults())
+    settings["languages"].update(pc_audio="fr", microphone="ja")
+    settings["speech_models"]["two_at_once"] = "accurate"
+    monkeypatch.setattr(pc_command, "load_settings", lambda: settings)
+    out, report = Lines(), tmp_path / "report.json"
+    assert pc_command.command(out, report=report, mine=True, opener=Server(), measure_one=worst_factors(*factors, short=True)) == 0
+    result = json.loads(report.read_text(encoding="utf-8"))
+    window = pc_test_window(2, FakeCheck(report=result))
+    window.what.setCurrentIndex(1)
+    texts = shown_texts(window) + [window.what.itemText(1)]
+    window.action.click()
+    for line in out.getvalue().splitlines():
+        window._line.emit(line)
+        texts.append(window.status.text())
+    window._runner.finish()
+    texts += shown_texts(window)
+    if not window.apply.isHidden():
+        window.apply.click()
+        texts.append(window.status.text())
+    window.close()
+    assert english_left(texts, PC_TEST_NAMES + [spec.name for spec in models.recognizers()]) == []
 
 
 def test_test_my_pc_s_problems_show_no_english(qapp, chinese, ready, tmp_path, monkeypatch):

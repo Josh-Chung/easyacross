@@ -2,7 +2,7 @@
 
 import queue
 
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Coordinator, Line, SentenceClosed, Translation
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, TRANSLATED, Coordinator, Line, SentenceClosed, Translation
 from realtime_subtitles.pipeline.stream_worker import BUSY, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 
@@ -114,6 +114,15 @@ def test_a_failed_translation_keeps_the_line_marked_not_translated():
     coordinator.handle(final)
     coordinator.handle(Translation(1, None))
     assert sink.lines == [Line(1, final, "", NOT_TRANSLATED)]
+
+
+def test_a_line_already_in_the_user_s_language_is_saved_as_needing_no_translation():
+    """Issue #2, PRD F3: not a failure, so no mark; "" is the translator's word for it, None for giving up."""
+    coordinator, ui, sent, sink = setup()
+    final = event(FINAL, PC_AUDIO, PC_LINE)
+    coordinator.handle(final)
+    coordinator.handle(Translation(1, ""))
+    assert shown(ui)[-1] == Line(1, final, "", NOT_NEEDED) and sink.lines == [Line(1, final, "", NOT_NEEDED)]
 
 
 def test_giving_up_marks_every_pending_line_not_translated_and_saves_it():
@@ -291,3 +300,14 @@ def test_a_muted_microphone_line_still_closes_its_sentence():
     coordinator.handle(pc)
     coordinator.handle(Translation(1, "Today we discuss"))
     assert [line.final for line in sink.lines] == [pc]  # nothing waits on the muted sentence
+
+
+def test_an_empty_final_closes_its_sentence_with_no_line_and_its_partial_leaves_the_window():
+    coordinator, ui, sent, sink = setup()
+    coordinator.handle(event(PARTIAL, MICROPHONE, "我觉得", end=9.0))
+    coordinator.handle(event(FINAL, PC_AUDIO, PC_LINE, end=10.0))
+    coordinator.handle(Translation(1, "Today we discuss the progress"))
+    shown(ui)
+    coordinator.handle(event(FINAL, MICROPHONE, "", end=11.0))  # a re-reading took its words back
+    assert shown(ui) == [SentenceClosed(MICROPHONE)] and sent == [Line(1, event(FINAL, PC_AUDIO, PC_LINE, end=10.0))]
+    assert [line.number for line in sink.lines] == [1]  # it no longer holds the PC line back

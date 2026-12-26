@@ -6,6 +6,8 @@ translation, "..." while the translation is out, or the "not translated"
 mark (TR8). Each source's sentence still being spoken shows as a partial row
 at the bottom, until its final takes its place, or until the sentence closes
 without a line -- an echo the guard dropped (CA6), a stream that stopped.
+While a source's speech model loads, its partial row says so, where its words
+will appear (issue #2).
 Rows count toward the visible pairs (three by default), oldest first; each
 final row knows its age, so older pairs can fade (G3).
 
@@ -22,9 +24,9 @@ from dataclasses import dataclass
 
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.save_folder import SAVING_STOPPED, SavingNotice
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, PENDING, Line, SentenceClosed
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, Line, SentenceClosed
 from realtime_subtitles.pipeline.session import SavingEnded, SessionStarted, SessionStopped, SourceSwitched
-from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, LISTENING, STOPPED, StreamNotice
+from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, LISTENING, LOADING, READY, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.translation.translator import KEY_REJECTED, PAUSED, RESUMED, TranslationNotice
 
@@ -66,6 +68,8 @@ def _final_row(line: Line, age: int) -> Row:
         beneath, state = PENDING_TEXT, PENDING_STATE
     elif line.status == NOT_TRANSLATED:
         beneath, state = t("(not translated)"), NOT_TRANSLATED  # the saved files keep theirs in English (TF3)
+    elif line.status == NOT_NEEDED:
+        beneath, state = "", NONE_STATE
     else:
         beneath, state = line.translation, TRANSLATED_STATE
     return Row(line.final.source, line.final.text, beneath, FINAL_ROW, state, age, (FINAL_ROW, line.number))
@@ -78,6 +82,7 @@ class SubtitleModel:
         self.pairs = pairs
         self._finals: dict[int, Line] = {}  # by line number, in the order they appeared
         self._partials: dict[str, RecognitionEvent] = {}  # by source, in the order they appeared
+        self._loading: dict[str, str] = {}  # by source, the words shown while its speech model loads
         self._streams: dict[str, StreamNotice] = {}  # a stream's latest notice, while it is not simply listening
         self._translation: TranslationNotice | None = None
         self._recording = self._saving = False
@@ -114,6 +119,8 @@ class SubtitleModel:
             self._listening = set(item.sources)
         elif isinstance(item, SourceSwitched) and self._listening is not None:
             (self._listening.add if item.on else self._listening.discard)(item.source)
+            if not item.on:
+                self._loading.pop(item.source, None)
         elif isinstance(item, SavingEnded):  # switched off mid-session: that file is closed
             if item.name == "audio":
                 self._recording = False
@@ -122,10 +129,19 @@ class SubtitleModel:
         elif isinstance(item, SessionStopped):  # the lines stay; the session's marks go
             self.set_saving(transcript=False, audio=False)
             self._streams.clear()
+            self._loading.clear()
             self._translation = None
             self._listening = None
 
     def _stream_notice(self, notice: StreamNotice) -> None:
+        if notice.kind == LOADING:
+            self._partials.pop(notice.source, None)
+            self._loading[notice.source] = notice.message
+            return
+        if notice.kind in (READY, STOPPED):
+            self._loading.pop(notice.source, None)
+        if notice.kind == READY:  # its device's own mark, if any, stays
+            return
         if notice.kind in (LISTENING, CAUGHT_UP):
             self._streams.pop(notice.source, None)
             return
@@ -139,6 +155,8 @@ class SubtitleModel:
         rows = [_final_row(line, len(finals) - 1 - index) for index, line in enumerate(finals)]
         rows += [Row(event.source, event.text, "", PARTIAL_ROW, NONE_STATE, 0, (PARTIAL_ROW, event.source))
                  for event in self._partials.values()]
+        rows += [Row(source, words, "", PARTIAL_ROW, NONE_STATE, 0, (PARTIAL_ROW, source))
+                 for source, words in self._loading.items()]
         return rows[-self.pairs:] if self.pairs > 0 else []
 
     def marks(self) -> list[Mark]:
@@ -168,6 +186,7 @@ class SubtitleModel:
         """A new session: an empty window, no stream, translation or "off" marks."""
         self._finals.clear()
         self._partials.clear()
+        self._loading.clear()
         self._streams.clear()
         self._translation = None
         self._listening = None

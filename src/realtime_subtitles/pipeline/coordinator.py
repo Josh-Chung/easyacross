@@ -17,12 +17,13 @@ from dataclasses import dataclass, replace
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.output.ordering import SpokenOrder
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings, is_echo
-from realtime_subtitles.pipeline.stream_worker import STOPPED, StreamNotice
+from realtime_subtitles.pipeline.stream_worker import LOADING, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 
 PENDING = "pending"  # shown; its translation line shows "..." (TR8)
 TRANSLATED = "translated"
 NOT_TRANSLATED = "not_translated"  # failed, paused or given up: kept with a dim mark (TR8)
+NOT_NEEDED = "not_needed"  # already in the user's language, with no second one: kept alone, no mark (issue #2)
 
 # PC finals kept for the echo guard: far more than its 5 s window, so a
 # microphone stream running a little behind is still compared fairly
@@ -50,7 +51,7 @@ class SentenceClosed:
 
 @dataclass(frozen=True)
 class Translation:
-    """The translator's answer for a line: its text, or None when it gave up (TR8)."""
+    """The translator's answer for a line: its text, "" when it needs none, or None when it gave up (TR8)."""
 
     number: int
     text: str | None
@@ -86,7 +87,7 @@ class Coordinator:
         """One item from the streams or the translator."""
         if isinstance(item, StreamNotice):
             self._ui.put(item)
-            if item.kind == STOPPED:  # its open sentence will never close
+            if item.kind in (STOPPED, LOADING):  # its open sentence, if it still had one, will never close
                 self._order.sentence_closed(item.source)
                 if item.source == PC_AUDIO:
                     self._pc_open = ""
@@ -100,7 +101,8 @@ class Coordinator:
         elif isinstance(item, Translation):
             line = self._pending.pop(item.number, None)
             if line is not None:  # None: already given up at Stop
-                self._finish(replace(line, translation=item.text or "", status=TRANSLATED if item.text else NOT_TRANSLATED))
+                status = NOT_TRANSLATED if item.text is None else TRANSLATED if item.text else NOT_NEEDED
+                self._finish(replace(line, translation=item.text or "", status=status))
         elif item.kind == PARTIAL:
             if item.source == PC_AUDIO:
                 self._pc_open = item.text
@@ -130,6 +132,11 @@ class Coordinator:
 
     def _final(self, final: RecognitionEvent) -> None:
         self._order.sentence_closed(final.source)
+        if not final.text:  # the open sentence ended with no words (a re-reading took them back)
+            if final.source == PC_AUDIO:
+                self._pc_open = ""
+            self._close_without_line(final.source)
+            return
         if final.source == PC_AUDIO:
             self._pc_open = ""
             self._pc_finals.append(final)

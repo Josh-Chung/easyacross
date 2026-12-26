@@ -14,9 +14,19 @@ the "not translated" mark. During a network outage each line shows "..." for
 at most 10 seconds, and nothing piles up. A rate limit (429) holds every
 worker until the time the provider named.
 
-The direction rule (TR3) and the context, the last three finals (TR5), are
-settled at hand-off, on the coordinator thread, in spoken order. Decided
-2026-12-10 with a blind second opinion (MEMORY Decision Memory).
+The direction rule (TR3, direction.py) and the context, the last three finals
+(TR5), are settled at hand-off, on the coordinator thread, in spoken order.
+Decided 2026-12-10 with a blind second opinion (MEMORY Decision Memory). A
+line already in the user's language, with no second one, is answered "" at
+once: it needs no translation, so nothing is sent.
+
+A source that may speak any language (DETECT; issue #2, PRD F4) is settled by
+the provider's answer. Microsoft translates into the language asked for and
+names the one it found; when that was the wrong way, the text is sent once
+more, the right way, within the same 10 seconds and three attempts. The way
+tried first follows the source's previous line, so a second request comes only
+when the speaker changes language. An unsure answer (a score under SURE)
+changes nothing. An AI model is given the rule and follows it by itself.
 
 Usage is counted from every answered request (TR7). When the free limit is
 reached, translation pauses with a notice: each new line is marked "not
@@ -25,7 +35,7 @@ itself (B2). Each start with a pause in place sends one short check, which
 lifts the pause once the provider answers again.
 
 A lookup (#7) comes through translate_request: a request its caller built,
-with no direction rule or context added here, and the same attempts, time
+always detected, with no context added here, and the same attempts, time
 limit, counting and pause as a line. It is logged as source "lookup",
 never with its text (B1).
 """
@@ -34,14 +44,17 @@ import queue
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.coordinator import Line, Translation
-from realtime_subtitles.translation.direction import direction
-from realtime_subtitles.translation.provider import KeyRejected, ProviderError, QuotaExceeded, RateLimited, TranslationRequest
+from realtime_subtitles.recognition.engine import DETECT
+from realtime_subtitles.translation.direction import Targets, counted_language
+from realtime_subtitles.translation.languages import CHINESE, ENGLISH
+from realtime_subtitles.translation.provider import (KeyRejected, ProviderError, ProviderReply, QuotaExceeded, RateLimited,
+                                                     TranslationRequest)
 
 WORKERS = 3  # one per source, plus one spare for a stuck request
 LINE_SECONDS = 10.0  # a line's whole time, from hand-off to its answer
@@ -50,7 +63,10 @@ ATTEMPT_SECONDS = 5.0  # TR8: about 5 seconds per request
 BACKOFF_SECONDS = (0.5, 1.5)  # the waits before the second and the third attempt
 MIN_ATTEMPT_SECONDS = 1.0  # an attempt with less time left is not started
 CONTEXT_FINALS = 3  # TR5
-CHECK_TEXT = "Hello"  # the session-start check while paused: a fixed word, never speech
+CHECK = TranslationRequest("Hello", ENGLISH, CHINESE)  # at session start while paused: a fixed word, never speech
+# The score from which a detected language counts: of 36 words and short lines (2026-12-20), the 33 named correctly
+# scored 0.89 and up, the 3 misses 0.64 to 0.70
+SURE = 0.8
 
 # notice kinds (shown in the window like the streams' notices)
 PAUSED, RESUMED, WARNED, KEY_REJECTED = "paused", "resumed", "warned", "key_rejected"
@@ -63,11 +79,20 @@ class TranslationNotice:
 
 
 @dataclass(frozen=True)
+class Answer:
+    text: str  # "": it needed no translation
+    into: str  # the language it went into; "": none
+
+
+NOTHING_NEEDED = Answer("", "")
+
+
+@dataclass(frozen=True)
 class _Job:
-    source: str  # for the log: the audio source, or LOOKUP
-    request: TranslationRequest
+    source: str  # the audio source, or LOOKUP
+    request: TranslationRequest  # target "": the way the source's previous line says
     deadline: float  # time.monotonic()
-    reply: Callable[[str | None], None]  # the translation, or None: not translated
+    reply: Callable[[Answer | None], None]  # None: not translated
 
 
 LOOKUP = "lookup"
@@ -80,11 +105,11 @@ _CHECK = object()
 class Translator:
     """translate() is called on the coordinator thread; every other method from any thread."""
 
-    def __init__(self, provider, pair, workers: int = WORKERS, line_seconds: float = LINE_SECONDS,
+    def __init__(self, provider, targets: Targets | None = None, workers: int = WORKERS, line_seconds: float = LINE_SECONDS,
                  attempt_seconds: float = ATTEMPT_SECONDS, backoff: tuple[float, float] = BACKOFF_SECONDS,
                  min_attempt_seconds: float = MIN_ATTEMPT_SECONDS, usage=None, notify=None):
         self._provider = provider
-        self._pair = tuple(pair)
+        self._targets = targets  # for translate(); None: only lookups come, and each brings its own
         self._worker_count = workers
         self._line_seconds = line_seconds
         self._attempt_seconds = attempt_seconds
@@ -92,14 +117,15 @@ class Translator:
         self._min_attempt_seconds = min_attempt_seconds
         self._jobs: queue.Queue = queue.Queue()
         self._stopping = threading.Event()
-        self._lock = threading.Lock()  # guards _provider and _not_before
+        self._lock = threading.Lock()  # guards _provider, _not_before, _rejected and _detected
         self._not_before = 0.0  # no attempt starts before this time (a 429's wait)
         self._threads: list[threading.Thread] = []
         self._usage = usage  # a quota.Usage, or None: nothing counted, no pause
         self._notify = notify or (lambda notice: None)  # (TranslationNotice) -> None, from any thread
         self._rejected: set[str] = set()  # providers whose key was refused since their last answer
         self._context: deque[str] = deque(maxlen=CONTEXT_FINALS)  # coordinator thread only
-        self._last_language: dict[str, str] = {}  # per audio source; coordinator thread only
+        self._last_language: dict[str, str] = {}  # per audio source, as counted; coordinator thread only
+        self._detected: dict[str, str] = {}  # per audio source: the language of its last line, as the provider found it
 
     def start(self) -> None:
         for number in range(self._worker_count):
@@ -122,21 +148,33 @@ class Translator:
         with self._lock:
             self._provider = provider
 
+    def set_targets(self, targets: Targets) -> None:
+        """The languages lines go into, from the next line on (issue #2, PRD F7)."""
+        self._targets = targets
+
     def translate(self, line: Line, reply: Callable[[Translation], None]) -> None:
         """Queue a line; reply(Translation) comes later, from a worker thread."""
-        final = line.final
-        source, target = direction(final.text, self._pair, final.language, self._last_language.get(final.source, ""))
-        self._last_language[final.source] = source
-        request = TranslationRequest(final.text, source, target, tuple(self._context))
+        final, source, target, targets = line.final, "", "", self._targets
+        if final.spoken != DETECT:
+            source = final.spoken
+            if not source:
+                source = counted_language(final.text, final.language, self._last_language.get(final.source, ""))
+                self._last_language[final.source] = source
+            target = targets.for_language(source)
+        request = TranslationRequest(final.text, source, target, tuple(self._context),
+                                     targets=None if source else targets)
         self._context.append(final.text)
+        if source and not target:
+            reply(Translation(line.number, ""))  # already in the user's language, with no second one
+            return
         if self._usage is not None and self._usage.paused_until(self._current().name):
             reply(Translation(line.number, None))  # paused: no request, the mark at once (TR7)
             return
         self._jobs.put(_Job(final.source, request, time.monotonic() + self._line_seconds,
-                            lambda answer: reply(Translation(line.number, answer))))
+                            lambda answer: reply(Translation(line.number, answer and answer.text))))
 
-    def translate_request(self, request: TranslationRequest, reply: Callable[[str | None], None]) -> None:
-        """Queue a lookup's request; reply(translation or None) comes later, from a worker thread."""
+    def translate_request(self, request: TranslationRequest, reply: Callable[[Answer | None], None]) -> None:
+        """Queue a lookup's request; reply(Answer or None) comes later, from a worker thread."""
         if self._usage is not None and self._usage.paused_until(self._current().name):
             reply(None)  # paused: no request (TR7, B2)
             return
@@ -160,12 +198,33 @@ class Translator:
                     log_event("not_translated", job.source, error=type(failed).__name__, attempts=0)
                     job.reply(None)
 
-    def _answer(self, job: _Job) -> str | None:
+    def _first_way(self, job: _Job) -> TranslationRequest:
+        """The request with a language to try first: the one the source's previous line went into."""
+        if job.request.target:
+            return job.request
+        with self._lock:
+            previous = self._detected.get(job.source, "")
+        targets = job.request.targets
+        return replace(job.request, target=targets.for_language(previous) or targets.yours)
+
+    def _right_way(self, job: _Job, request: TranslationRequest, answer: ProviderReply) -> str:
+        """The language the text belongs in, now that the provider has seen it; "": it needs no translation."""
+        if answer.into is not None:
+            return answer.into
+        if request.source or not answer.detected or answer.score < SURE:
+            return request.target
+        with self._lock:
+            self._detected[job.source] = answer.detected
+        return request.targets.for_language(answer.detected)
+
+    def _answer(self, job: _Job) -> Answer | None:
         provider = self._current()  # one provider for all of a line's attempts
         error, made = "out_of_time", 0
+        request, turned = self._first_way(job), False
         for attempt in range(ATTEMPTS):
-            if attempt:
+            if attempt and not turned:
                 self._stopping.wait(self._backoff[attempt - 1])
+            turned = False
             with self._lock:
                 wait = self._not_before - time.monotonic()
             if wait > 0:
@@ -175,9 +234,14 @@ class Translator:
                 break
             made += 1
             try:
-                answer = provider.translate(job.request, min(self._attempt_seconds, left))
+                answer = provider.translate(request, min(self._attempt_seconds, left))
                 self._answered(provider, answer)
-                return answer.text or None
+                into = self._right_way(job, request, answer)
+                if not into:
+                    return NOTHING_NEEDED
+                if into == request.target or answer.into is not None:
+                    return Answer(answer.text, into) if answer.text else None
+                request, turned, error = replace(request, source=answer.detected, target=into), True, "wrong_way"
             except QuotaExceeded as refused:
                 error = type(refused).__name__
                 self._pause(provider)
@@ -232,9 +296,8 @@ class Translator:
     def _check(self) -> None:
         """The session-start check while paused: one fixed word; an answer lifts the pause."""
         provider = self._current()
-        source, target = direction(CHECK_TEXT, self._pair)
         try:
-            answer = provider.translate(TranslationRequest(CHECK_TEXT, source, target), self._attempt_seconds)
+            answer = provider.translate(CHECK, self._attempt_seconds)
         except Exception:
             until = self._usage.paused_until(provider.name)
             if until is not None:

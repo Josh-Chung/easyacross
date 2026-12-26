@@ -16,6 +16,7 @@
 "Estimated cost: about ${cost:.4f}." = "估計費用：約 ${cost:.4f}。"
 "Translation is paused: the free limit is reached for this month." = "翻譯已暫停：本月免費額度已用完。"
 "Could not translate it. Try again in a moment." = "無法翻譯。請稍後再試。"
+"This text is already in {language}." = "這段文字已經是{language}。"
 "Not placed in the translation: {parts}" = "未放進譯文：{parts}"
 "Read it by copying" = "透過複製讀取"
 "Always read it by copying" = "總是透過複製讀取"
@@ -36,3 +37,4 @@
 "The lookups of this run, newest first. Quitting the app clears this list, but Save lookups is on: each lookup is also in the day's file in the save folder." = "本次執行的劃詞紀錄，最新的在前。結束應用程式後此清單會被清除，但「儲存劃詞紀錄」已開啟：每次劃詞也會儲存在儲存資料夾中當天的檔案裡。"
 "No lookups yet." = "還沒有劃詞紀錄。"
 "Clear" = "清除"
+"Choose a second language" = "選擇第二語言"

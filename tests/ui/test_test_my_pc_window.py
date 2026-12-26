@@ -15,8 +15,9 @@ from realtime_subtitles.ui import test_my_pc_window as module
 BOTH = check.BOTH
 
 
-def record(threads=2, one_source=False, passed=True, advice="This PC keeps up with the default settings: 2 threads, both sources."):
-    return {"recommendation": {"passed": passed, "threads": threads, "one_source": one_source}, "advice": advice,
+def record(threads=2, one_source=False, passed=True, lighter=False, advice="This PC keeps up with the default settings: 2 threads, both sources."):
+    return {"recommendation": {"passed": passed, "threads": threads, "one_source": one_source, "lighter": lighter},
+            "advice": advice,
             "details": ["Model: X-ASR", "", "Run 1, 2 threads, both sources: real-time factor 0.21 PC audio -- keeps up",
                         "Accuracy on the public test slice: 10.2% mixed error rate"]}
 
@@ -32,7 +33,8 @@ class FakeCheck:
         self.lines, self.code, self.report = list(lines), code, report
         self.terminated, self.started = False, []
 
-    def __call__(self, report_path: Path):
+    def __call__(self, report_path: Path, mine=False):
+        self.mine = mine
         self.started.append(report_path)
         if self.report is not None and self.code == 0:
             report_path.write_text(json.dumps(self.report), encoding="utf-8")
@@ -67,8 +69,9 @@ def make(qapp, monkeypatch, tmp_path):
     monkeypatch.setattr(module.tempfile, "tempdir", str(tmp_path))  # a test left running never litters the real temp
     made = []
 
-    def make(fake=None, runner=lambda work: work(), threads=2):
+    def make(fake=None, runner=lambda work: work(), threads=2, spoken=("en_zh", "en_zh")):
         settings = copy.deepcopy(load_defaults())
+        settings["languages"].update(zip(BOTH, spoken))
         settings["recognition"]["threads"] = threads
         fake = fake or FakeCheck(report=record())
         window = module.TestMyPcWindow(settings, spawn=fake, runner=runner)
@@ -206,3 +209,40 @@ def test_the_hidden_program_is_the_console_program_in_the_build_and_the_module_f
     assert module.check_command(report) == [str(tmp_path / "RealtimeSubtitles-cli.exe"), *asked]
     spec = (Path(__file__).resolve().parents[2] / "packaging" / "realtime_subtitles.spec").read_text(encoding="utf-8")
     assert f'name="{module.CLI_PROGRAM.removesuffix(".exe")}",\n    console=True' in spec
+    assert module.check_command(report, mine=True)[-1] == "--my-languages"
+
+
+# --- which languages (issue #2, PRD F12) ------------------------------------------------------------
+
+def test_the_user_s_own_languages_are_offered_and_ready_where_they_are_not_the_default(make):
+    window = make(spoken=("ja", "ko"))
+    assert [window.what.itemText(i) for i in (0, 1)] == ["English and Chinese", "My languages: Japanese, Korean"]
+    assert window.what.currentIndex() == 1 and "languages you chose" in window.intro.text()
+    window.action.click()
+    assert window.fake.mine is True
+    window.what.setCurrentIndex(0)
+    assert "languages you chose" not in window.intro.text()
+    window.action.click()
+    assert window.fake.mine is False and make().what.currentIndex() == 0
+
+
+def test_the_choice_follows_the_settings_and_waits_while_a_test_runs(make):
+    runner = Later()
+    window = make(runner=runner)
+    window._settings["languages"][check.PC_AUDIO] = "fr"
+    window.reflect("languages", check.PC_AUDIO, "fr")
+    assert window.what.itemText(1) == "My languages: French, English and Chinese"
+    window.action.click()
+    assert not window.what.isEnabled()
+    runner.finish()
+    assert window.what.isEnabled()
+
+
+@pytest.mark.parametrize("threads, words", [(2, "Use the lighter model"), (1, "Use the lighter model and 1 thread")])
+def test_the_lighter_model_is_one_click_away(make, threads, words):
+    window = make(fake=FakeCheck(report=record(threads=threads, lighter=True)), spoken=("fr", "ja"))
+    window.action.click()
+    assert window.apply.text() == words and not window.apply.isHidden()
+    window.apply.click()
+    assert ("speech_models", "two_at_once", "lighter") in window.changes and len(window.changes) == 3 - threads
+    assert "one lighter model hears both languages" in window.status.text()

@@ -484,7 +484,8 @@ def test_the_audio_file_gets_what_the_recognizer_hears_each_piece_at_its_place_o
     stream = FakeStream(device(), [voice_on_channel_1(0.1), voice_on_channel_1(0.2)])
     run(StreamWorker(MICROPHONE, Opener(stream), engine, out, tap=tap), 0.3)
     assert {source for source, _, _ in tap.pieces} == {MICROPHONE} and tap.contiguous_from(0)
-    assert np.array_equal(tap.heard(), engine.heard())
+    heard = engine.heard()  # with silence in front, up to its first piece's place on the clock
+    assert np.array_equal(tap.heard(), heard[-tap.heard().size:]) and not heard[:-tap.heard().size].any()
 
 
 def test_pc_audio_that_starts_after_a_quiet_spell_reaches_the_audio_file_whole_with_no_gap_cut_in():
@@ -513,3 +514,13 @@ def test_a_stream_that_joins_mid_session_gives_the_audio_file_its_audio_from_the
     time.sleep(0.3)
     worker.stop()
     assert tap.contiguous_from(30 * RATE)
+
+
+def test_an_engine_s_empty_final_leaves_the_stream_so_its_shown_line_goes():
+    events = [RecognitionEvent(PARTIAL, "euh", PC_AUDIO, 0.0, 0.4, "", "fr"),
+              RecognitionEvent(FINAL, "", PC_AUDIO, 0.0, 0.9, "", "fr")]
+    out = queue.Queue()
+    stream = FakeStream(device(INPUT, 1), [np.full(RATE, 0.1, np.float32)])
+    run(StreamWorker(PC_AUDIO, Opener(stream), RecordingEngine(events), out), 0.3)
+    assert [(item.kind, item.text) for item in drain(out) if isinstance(item, RecognitionEvent)] == [
+        (PARTIAL, "euh"), (FINAL, "")]

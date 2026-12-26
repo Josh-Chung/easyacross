@@ -8,7 +8,8 @@
 ; a Start menu entry for the app (the windowed RealtimeSubtitles.exe), and
 ; ships an uninstaller. Uninstalling removes the program, its downloaded
 ; models and the test slice Test my PC downloaded; the save folder, the
-; user's settings and PC-test recordings stay: they are the user's.
+; user's settings and PC-test recordings stay: they are the user's. In a
+; folder the user chose for the models, the app removes its own files by name.
 ; The installer is unsigned (PK6): the friends' README shows the SmartScreen
 ; steps.
 
@@ -54,6 +55,10 @@ Name: "{autoprograms}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.ex
 
 [Run]
 Filename: "{app}\RealtimeSubtitles.exe"; Description: "{cm:LaunchProgram,Realtime Subtitles}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; while the program is still there: only it knows the folder chosen in the settings, and which files are its own
+Filename: "{app}\RealtimeSubtitles-cli.exe"; Parameters: "--remove-models"; Flags: runhidden; RunOnceId: "RemoveModels"
 
 [Code]
 // The data folder, found as src/realtime_subtitles/infra/paths.py finds it:

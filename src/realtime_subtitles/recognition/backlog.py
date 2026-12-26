@@ -54,6 +54,11 @@ class AudioBacklog:
                 self.falling_behind = False
             return taken
 
+    def take_waiting(self) -> np.ndarray:
+        """Recognizer thread: everything that waits now, possibly nothing."""
+        with self._changed:
+            return self._take_locked(self._count) if self._count else np.zeros(0, np.float32)
+
     def seconds(self) -> float:
         """How much audio is waiting."""
         with self._changed:

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from realtime_subtitles.recognition import models
-from realtime_subtitles.recognition.engine import CHUNK_SECONDS, FINAL, PARTIAL, PC_AUDIO, RecognitionEvent
+from realtime_subtitles.recognition.engine import CHUNK_SECONDS, FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 from spoken_times import (COMMA_PAST_30, FALLBACK_40, LENGTH_LIMIT, SENTENCE_END, SILENCE, UNMATCHED, SpokenTimes,
                           TimedEngine, TokenTap, count_words, streamed_kind, word_times)
 
@@ -144,6 +144,15 @@ def test_times_that_the_model_counts_from_the_line_s_start_move_onto_the_stream_
     spoken = SpokenTimes()
     TimedEngine(script, PC_AUDIO, script, spoken, one_sentence=True, length_limit=20.0).accept(None)
     assert spoken.shown(PC_AUDIO, 31.0) == [30.5, 31.0]
+
+
+def test_the_microphone_s_times_are_on_the_session_s_clock_though_its_engine_hears_silence_first():
+    """Its pieces end half a piece after PC audio's (0.24 s here), so its engine's clock runs that much ahead."""
+    script = Scripted([step(FINAL, "你好。", 1.5, [" 你", " 好", " 。"], [0.5, 1.0, 1.5])])
+    spoken = SpokenTimes()
+    TimedEngine(script, MICROPHONE, script, spoken, one_sentence=True, length_limit=20.0).accept(None)
+    assert spoken.shown(MICROPHONE, 1.5 - 0.24) == pytest.approx([0.5 - 0.24, 1.0 - 0.24])
+    assert spoken.line(MICROPHONE, 1.5 - 0.24)[0] == pytest.approx(1.0 - 0.24)
 
 
 def test_switched_off_each_engine_line_counts_from_its_last_word():

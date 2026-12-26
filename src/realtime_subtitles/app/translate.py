@@ -18,8 +18,9 @@ from pathlib import Path
 from realtime_subtitles.infra.paths import settings_root
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.stumbles import CHINESE
-from realtime_subtitles.translation.direction import ENGLISH, direction
+from realtime_subtitles.translation.direction import Targets, counted_language
 from realtime_subtitles.translation.keys import load_key, provider_label
+from realtime_subtitles.translation.languages import CHINESE as CHINESE_LANGUAGE, ENGLISH
 from realtime_subtitles.translation.presets import (INPUT_TOKENS_PER_FINAL, OUTPUT_TOKENS_PER_FINAL, PRESETS,
                                                     FINALS_PER_HOUR, build_provider, hourly_cost)
 from realtime_subtitles.translation.provider import Provider, ProviderError, TranslationRequest
@@ -75,8 +76,7 @@ def _cost(provider: str, model: str) -> str:
              output=OUTPUT_TOKENS_PER_FINAL)
 
 
-def translate_test_command(provider: str, model: str = "", region: str = "", base_url: str = "",
-                           pair: tuple[str, str] = ("en", "zh")) -> tuple[str, int]:
+def translate_test_command(provider: str, model: str = "", region: str = "", base_url: str = "") -> tuple[str, int]:
     """The report, and the exit code: 0 when both lines pass."""
     made, problem = chosen_provider(provider, model, region, base_url)
     if made is None:
@@ -86,7 +86,8 @@ def translate_test_command(provider: str, model: str = "", region: str = "", bas
     report = [t("Translation test: {provider}, model {model}", provider=made.label, model=model) if model else
               t("Translation test: {provider}", provider=made.label)]
     for number, text in enumerate(TEST_LINES, 1):
-        source, target = direction(text, pair)
+        source = counted_language(text)
+        target = Targets(CHINESE_LANGUAGE, ENGLISH).for_language(source)
         report.append(f"{number}. {_language(source)} -> {_language(target)}: {text}")
         started = time.monotonic()
         try:

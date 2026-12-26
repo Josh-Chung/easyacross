@@ -24,7 +24,7 @@ rejects is sent.
 import openai
 
 from realtime_subtitles.translation.keys import provider_label
-from realtime_subtitles.translation.prompt import system_prompt, user_message
+from realtime_subtitles.translation.prompt import read_reply, system_prompt, user_message
 from realtime_subtitles.translation.provider import (KeyRejected, ProviderError, ProviderReply, RateLimited, Refused,
                                                      TranslationRequest)
 
@@ -66,8 +66,9 @@ class OpenAICompatibleTranslator:
         if choice.finish_reason == "content_filter":
             raise Refused("content filter")
         text = (choice.message.content or "").strip()
-        if not text:
+        text, into = read_reply(request, text)
+        if not text and into != "":
             raise Refused("empty translation")
         usage = response.usage
         return ProviderReply(text, input_tokens=usage.prompt_tokens if usage else 0,
-                             output_tokens=usage.completion_tokens if usage else 0)
+                             output_tokens=usage.completion_tokens if usage else 0, into=into)

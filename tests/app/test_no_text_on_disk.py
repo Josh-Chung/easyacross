@@ -49,6 +49,7 @@ from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.recognition.engine import PC_AUDIO
 from realtime_subtitles.recognition.sherpa_engine import EngineMaker
 from realtime_subtitles.recognition.models import load_model_spec
+from realtime_subtitles.translation.choices import targets_now
 from realtime_subtitles.translation.provider import ProviderReply
 from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import Translator
@@ -85,9 +86,10 @@ start_log_file(data_root() / "logs")
 settings = copy.deepcopy(load_defaults())
 settings["transcript"].update(enabled=mode != "off", plain_text=True, srt=True)
 settings["save_folder"]["path"] = str(save)
+settings["languages"]["translate_into"] = "zh-Hans"  # whatever this PC's Windows speaks
 save_setting("transcript", "enabled", mode != "off")  # a settings file, to be searched too
 ui = queue.Queue()
-translator = Translator(StubProvider(), ("en", "zh"), usage=Usage(usage_file()), notify=ui.put)
+translator = Translator(StubProvider(), targets_now(settings), usage=Usage(usage_file()), notify=ui.put)
 engines = EngineMaker(load_model_spec().key)
 session = Session([StreamPlan(PC_AUDIO, WavLoopback, lambda: engines(PC_AUDIO))], ui,
                   lambda: open_sinks(settings, ui.put, save / "default"), translate=translator.translate)

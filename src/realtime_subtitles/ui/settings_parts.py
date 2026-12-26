@@ -7,12 +7,13 @@ styles (H4): a heading, the body, and help text. Rows stay on one left edge
 words, starting with "Warning:", never by color alone (H5).
 """
 
+import threading
 from html import escape
 
-from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QComboBox, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QStyle, QStyleOptionComboBox,
+    QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QSpinBox, QStyle, QStyleOptionComboBox,
     QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -30,7 +31,7 @@ def settings_font(job: str) -> QFont:
     size, weight = JOBS[job]
     font = QFont()
     traditional = [tokens.FONT_TRADITIONAL] if wording.language() == wording.TRADITIONAL else []
-    font.setFamilies([*traditional, tokens.FONT_FAMILY, tokens.FONT_FALLBACK])
+    font.setFamilies([*traditional, tokens.FONT_FAMILY, tokens.FONT_FALLBACK, *tokens.FONT_SCRIPTS])
     font.setPointSize(tokens.TYPE_SIZES[size])
     font.setWeight(QFont.Weight(tokens.WEIGHTS[weight]))
     return font
@@ -87,6 +88,11 @@ def style_sheet() -> str:
     )
 
 
+def start_thread(work) -> None:
+    """Work too long for a window's own thread; it may only emit signals."""
+    threading.Thread(target=work, name="window-work", daemon=True).start()
+
+
 def paint_arrow(widget: QWidget, area, up: bool, enabled: bool) -> None:
     """A small triangle in the middle of area: the style sheet draws none once a control's box is styled."""
     colors, half = theme.settings_colors(), theme.layout()["space_icon_gap"]
@@ -110,7 +116,31 @@ class _ComboArrow:
 
 
 class Choice(_ComboArrow, QComboBox):
-    """A drop-down list in the settings look."""
+    """A drop-down list in the settings look. The mouse wheel scrolls the page, and never changes the choice."""
+
+    def wheelEvent(self, event) -> None:
+        event.ignore()
+
+
+class SearchChoice(Choice):
+    """A long list: typing part of a name finds it. Words that match nothing go back to the choice that holds."""
+
+    def __init__(self):
+        super().__init__()
+        self.setEditable(True)
+        self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+        self.completer().setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.completer().popup().setStyleSheet(style_sheet())
+        self.lineEdit().editingFinished.connect(lambda: self.setEditText(self.itemText(self.currentIndex())))
+
+    def sizeHint(self) -> QSize:
+        """Room for the line edit's own margins too, which Qt leaves out: the longest name began cut off."""
+        size, words = super().sizeHint(), QFontMetrics(self.font())
+        hint = self.lineEdit().placeholderText()
+        longest = max((words.horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
+        size.setWidth(size.width() + max(0, words.horizontalAdvance(hint) - longest))  # Qt leaves the hint out too
+        return size + QSize(2 * theme.layout()["space_settings_row"], 0)
 
 
 class FontChoice(_ComboArrow, QFontComboBox):

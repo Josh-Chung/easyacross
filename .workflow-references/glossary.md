@@ -42,7 +42,9 @@ tags: [vocabulary, consistency, ai-readability]
 | silence watchdog | The capture rule that feeds silence when loopback packets stop (CA4) | heartbeat, keep-alive |
 | line-closing silence | The silence after speech that ends the open sentence as a final, on either stream; its number is a Settings Contract row | trailing silence, endpoint silence, silence setting |
 | engine interface | The one interface every recognition model sits behind (RE1) | ASR adapter, backend |
-| real-time factor | Processing time divided by audio time; at most 0.5 per stream passes the speed bar | speed score, RTF (without the full term on first use) |
+| real-time factor | Processing time divided by audio time; the speed bar is its limit per stream | speed score, RTF (without the full term on first use) |
+| performance target | A measured limit on delay, endurance, load or the model choice; its number is in `docs/requirements.md`, "Performance targets", and only the user changes it | goal, budget |
+| re-reading | Decoding in which an offline model reads the phrase still being spoken again and again, showing each reading as partial text (RE4) | two-pass, phrase-by-phrase (each is another way of decoding) |
 | mixed error rate | Character error rate on Chinese plus word error rate on English, over one test set | accuracy score, WER (when the mixed rate is meant) |
 | PC test | The model-selection gate run on the target PC (RE4) | benchmark (unqualified), eval |
 | Test my PC | The in-app feature that runs the PC test's measurement on a friend's hardware (RE6) | benchmark mode, self-test |

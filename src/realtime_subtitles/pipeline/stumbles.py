@@ -4,7 +4,9 @@ The rules and word lists are docs/repeated-word-cleanup.md's PRD (confirmed
 by Josh, 2026-12-10). Anything unsure stays: a missed stumble costs a little
 readability, a cut real word changes the meaning. Tokens are the PC test's
 units -- a Chinese character, or an English word -- and the punctuation and
-spaces between two copies never hide a repeat.
+spaces between two copies never hide a repeat. Only lines heard as English
+and Chinese, or as English, are cleaned: in other languages a doubled word is
+often right, as in the French "nous nous levons" (issue #2).
 """
 
 import re
@@ -12,6 +14,7 @@ import re
 TOKEN = re.compile(r"[㐀-䶿一-鿿豈-﫿]|[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*")
 CHINESE = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
 
+CLEANED = ("", "en")  # what a source was told is spoken (RecognitionEvent.spoken) in the lines the rules are for
 FILLERS = {"呃", "um", "umm", "uh", "uhh", "uhm", "er", "erm"}
 # S: words nobody doubles on purpose; a doubled one loses its later copy
 SMALL_WORDS = set("的了很我你他她它就在和也都这那把被给跟还但要会有让从到而") | {

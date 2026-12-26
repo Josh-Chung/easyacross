@@ -27,6 +27,7 @@ from realtime_subtitles.lookup.history import Lookup
 from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.settings_parts import HelpText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
+from realtime_subtitles.ui.typeface import font_for
 
 
 def _text(font: QFont, color: str = "") -> QLabel:
@@ -62,8 +63,9 @@ class _Entry(QWidget):
         self.time, self.text = _text(settings_font("help"), help_color), _text(settings_font("help"), help_color)
         self.translation = _text(settings_font("body"))
         self.time.setText(lookup.time.strftime("%H:%M:%S"))
-        self.text.setText(lookup.text)
-        self.translation.setText(lookup.translation)
+        for label, words in ((self.text, lookup.text), (self.translation, lookup.translation)):
+            label.setFont(font_for(words, label.font()))
+            label.setText(words)
         self.copy = QPushButton(t("Copy"))
         self.copy.clicked.connect(lambda: copy(lookup.translation))
         row = QHBoxLayout()

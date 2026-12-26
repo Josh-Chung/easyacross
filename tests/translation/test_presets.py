@@ -8,6 +8,7 @@ import pytest
 from realtime_subtitles.pipeline.coordinator import Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, RecognitionEvent
 from realtime_subtitles.translation import presets
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.claude import ClaudeTranslator
 from realtime_subtitles.translation.keys import PROVIDERS
 from realtime_subtitles.translation.microsoft import MicrosoftTranslator
@@ -86,7 +87,7 @@ def test_switching_provider_takes_effect_without_a_restart(stub_server, monkeypa
         "usage": {"input_tokens": 50, "output_tokens": 3}}))
     monkeypatch.setitem(PRESETS, "microsoft", PRESETS["microsoft"]._replace(base_url=microsoft.url))
     monkeypatch.setitem(PRESETS, "claude", PRESETS["claude"]._replace(base_url=claude.url))
-    translator = Translator(build_provider("microsoft", "key-one"), ("en", "zh"), notify=queue.Queue().put)
+    translator = Translator(build_provider("microsoft", "key-one"), Targets("zh-Hans", "en"), notify=queue.Queue().put)
     translator.start()
     inbox = queue.Queue()
     try:

@@ -14,7 +14,7 @@ from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.settings_parts import settings_font
 from realtime_subtitles.ui.settings_window import SettingsWindow
-from tests.ui.test_subtitle_window import grey
+from tests.ui.test_window_controls import grey
 
 
 class QuietMeter(QObject):
@@ -128,7 +128,8 @@ def test_a_traditional_interface_reads_in_windows_own_traditional_face(qapp):
     wording.use(wording.SIMPLIFIED)
     assert settings_font("body").families()[0] == tokens.FONT_FAMILY
     wording.use(wording.TRADITIONAL)
-    assert settings_font("body").families() == [tokens.FONT_TRADITIONAL, tokens.FONT_FAMILY, tokens.FONT_FALLBACK]
+    assert settings_font("body").families() == [tokens.FONT_TRADITIONAL, tokens.FONT_FAMILY, tokens.FONT_FALLBACK,
+                                                  *tokens.FONT_SCRIPTS]
 
 
 def test_open_shows_and_raises_it(qapp):
@@ -168,3 +169,10 @@ def test_a_refused_hotkey_reaches_the_general_page(qapp):
     general = next(page for page in window.pages if page.title == "General")
     window.show_hotkey_problem("start_stop_session", "Ctrl+Alt+S is taken by another program.")
     assert not general.hotkey_warnings["start_stop_session"].isHidden()
+
+
+def test_all_languages_opens_the_languages_page(qapp):
+    window, _ = make(qapp)
+    window.open_languages()
+    assert window.pages[window.page_list.currentRow()].title == "Languages" and window.isVisible()
+    window.close()

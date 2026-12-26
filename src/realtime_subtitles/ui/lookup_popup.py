@@ -21,7 +21,8 @@ program copies. What a copy left behind
 is a warning, told at a glance from the selected text and the translation
 (G2; Josh, 2026-12-19) without a fourth hue (C3): the settings' warnings' own
 bold lead, in a box of the controls' surface, a section's gap below the rest
-(H2). A pushed-out history entry is told with Don't tell me again.
+(H2). Beside Copy, a list shows the language the text went into; another
+choice translates it again (issue #2, PRD F8). A pushed-out history entry is told with Don't tell me again.
 """
 
 from ctypes import wintypes
@@ -31,18 +32,21 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication, QTextLayout
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from realtime_subtitles.app.lookups import (ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING, HIDE, LIMIT, NO_TRANSLATOR,
-                                            NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
+from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
+                                            HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
                                             TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
                                             CopyNotes, LookupState)
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.clipboard_history import FAILED, REFUSED
 from realtime_subtitles.lookup.privacy import CARD, ID, KEY, PASSWORD
+from realtime_subtitles.translation.languages import languages, same_language
 from realtime_subtitles.ui import foreground, theme, tokens
-from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, WarningText, measure, settings_font, style_sheet
+from realtime_subtitles.ui.language_menu import language_name
+from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME
+from realtime_subtitles.ui.typeface import font_for
 
 # A click on a window that is not in front asks it whether to take the keyboard (WinUser.h, Windows SDK 10.0.26100.0)
 WM_MOUSEACTIVATE, MA_NOACTIVATE = 0x0021, 3
@@ -94,6 +98,7 @@ class LookupPopup(QFrame):
     """The popup by the mouse pointer: a lookup's text, its translation, and the choices its state offers."""
 
     chosen = Signal(int, str)  # (the lookup's number, the user's choice)
+    language_chosen = Signal(int, str)  # (the lookup's number, another language to translate it into)
     switch_asked = Signal()  # paused: the user asked for the switch window (B2)
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
@@ -135,6 +140,8 @@ class LookupPopup(QFrame):
             button.setFont(settings_font("body"))
             row.addWidget(button)
             self._buttons[name] = button
+            if name == "copy":
+                row.addWidget(self._language_list())
         row.addStretch(1)
         column.addLayout(row)
         self._buttons["copy"].clicked.connect(lambda: self._copy(self._translated))
@@ -144,6 +151,30 @@ class LookupPopup(QFrame):
         self._buttons[CANCEL].clicked.connect(self._dismiss)
         self._buttons["switch"].clicked.connect(self._switch)
         self._buttons["quiet"].clicked.connect(self._quiet)
+
+    def _language_list(self) -> SearchChoice:
+        self.language = SearchChoice()
+        self.language.setFont(settings_font("body"))
+        self.language.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # Esc and Enter stay the popup's until it is clicked
+        self.language.lineEdit().setPlaceholderText(t("Choose a second language"))
+        for code in languages():
+            self.language.addItem(language_name(code), code)
+        self.language.activated.connect(self._language_picked)
+        return self.language
+
+    def _language_picked(self, index: int) -> None:
+        code, state = self.language.itemData(index), self._state
+        if code and not (code == state.into or state.kind == ALREADY_YOURS and same_language(code, state.into)):
+            self.language_chosen.emit(self._number, code)
+        else:
+            self._show_language(state)  # nothing to translate again: back to what holds
+
+    def _show_language(self, state: LookupState) -> None:
+        """The language the text went into; none yet where it is already in the user's, and there is no second one."""
+        self.language.setHidden(not state.chooses)
+        self.language.setCurrentIndex(-1 if state.kind == ALREADY_YOURS else self.language.findData(state.into))
+        if self.language.currentIndex() < 0:
+            self.language.clearEditText()
 
     @staticmethod
     def _warning_box(label: QLabel, colors: dict, space: dict) -> QWidget:
@@ -181,6 +212,8 @@ class LookupPopup(QFrame):
     def show_state(self, state: LookupState) -> None:
         """Show one step of the newest lookup: its text, its translation or "...", its message and its buttons."""
         self._state, self._number, self._translated = state, state.number, state.translation
+        self.selected.setFont(font_for(state.text, settings_font("help")))
+        self.translation.setFont(font_for(state.translation, settings_font("body")))
         self.selected.setText(self._selected_html(state))
         self.selected.setHidden(not state.text)
         waiting = state.kind in (READING, COPYING, TRANSLATING)
@@ -197,6 +230,7 @@ class LookupPopup(QFrame):
             shown = shown + ["quiet"]
         for name, button in self._buttons.items():
             button.setHidden(name not in shown)
+        self._show_language(state)
         self.adjustSize()
         if self.isVisible() and self._pointer is not None:
             self._place()
@@ -237,6 +271,8 @@ class LookupPopup(QFrame):
             return state.message
         if state.kind == NOT_TRANSLATED:
             return t("Could not translate it. Try again in a moment.")
+        if state.kind == ALREADY_YOURS:
+            return t("This text is already in {language}.", language=language_name(state.into))
         if state.kind == TRANSLATED and state.lost:
             return t("Not placed in the translation: {parts}", parts=t(", ", context="list").join(state.lost))
         return ""
@@ -306,8 +342,13 @@ class LookupPopup(QFrame):
         if event.type() == QEvent.Type.ActivationChange and self.isVisible():
             if self.isActiveWindow():
                 self._was_active = True
-            elif self._was_active:
+            elif self._was_active and not self._own_list_open():
                 self.close()
+
+    @staticmethod
+    def _own_list_open() -> bool:
+        """The language list, or its search, open over the popup is no click elsewhere."""
+        return QApplication.activePopupWidget() is not None
 
     def _dismiss(self) -> None:
         self.chosen.emit(self._number, CANCEL)

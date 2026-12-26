@@ -1,9 +1,8 @@
 """The subtitle window: frameless, always on top, painted from the subtitle model (DI1-DI3, V1).
 
-Unlocked, it shows its Start and Stop buttons, moves when dragged and
-resizes from its edges. A button that can be clicked deepens one step under
-the mouse, while the pointer stays an arrow, as Windows advises (issue #3).
-Locked, it hides them and lets every click through to the program beneath: Qt's "transparent for input" flag, set on the live
+Unlocked, it shows its buttons (window_controls.py), moves when dragged and
+resizes from its edges. Locked, it hides them and lets every click through
+to the program beneath: Qt's "transparent for input" flag, set on the live
 window so it never hides or flickers (win32_flags reads it back). Outline
 only has no background, and Windows passes clicks through a fully clear
 pixel even when unlocked, so the unlocked panel never goes below the lowest
@@ -29,7 +28,7 @@ be hidden.
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import QGraphicsDropShadowEffect, QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
 
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
@@ -38,10 +37,14 @@ from realtime_subtitles.ui.subtitle_model import (
     FINAL_ROW, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, Mark,
     Row, SubtitleModel,
 )
-from realtime_subtitles.ui.typeface import subtitle_font
+from realtime_subtitles.ui.offer_bar import OfferBar
+from realtime_subtitles.ui.typeface import font_for, right_to_left, subtitle_font
+from realtime_subtitles.ui.window_controls import HAIRLINE, WindowControls
 
 PLACEMENT_SETTLE_MS = 500  # a move or resize is reported once the window has stood still this long
-_HAIRLINE = 1.0  # the smallest renderable line: tag borders and icon strokes (T1: not a decision)
+
+
+RIGHT_TO_LEFT_MARK = "\u200f"  # never seen: it tells Qt which way a line runs, whatever its first word is
 
 
 def screens_now() -> list[placement.Screen]:
@@ -62,7 +65,7 @@ def _wrap(text: str, font, width: float) -> tuple[QTextLayout, list]:
     layout.beginLayout()
     lines = []
     while (line := layout.createLine()).isValid():
-        line.setLineWidth(max(_HAIRLINE, width))
+        line.setLineWidth(max(HAIRLINE, width))
         line.setPosition(QPointF(0, 0))
         lines.append(line)
     layout.endLayout()
@@ -91,6 +94,11 @@ class SubtitleWindow(QWidget):
     stop_requested = Signal()
     placement_changed = Signal(str, list)  # the monitor setup, and [x, y, width, height] there
     source_toggled = Signal(str, bool)  # a click on PC or Mic: the source and the state asked for (issue #1)
+    language_chosen = Signal(str, str)  # a source or translate_into, and the language asked for (issue #2)
+    all_languages_asked = Signal()
+    lighter_toggled = Signal(bool)
+    offer_accepted = Signal()  # Switch or No, under the question that suggests a language (PRD F15)
+    offer_refused = Signal()
 
     def __init__(self, model: SubtitleModel, look: theme.Look, show_source_marks: bool = True):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
@@ -110,23 +118,17 @@ class SubtitleWindow(QWidget):
         self._shadow.setBlurRadius(tokens.SHADOW_TEXT_BLUR)
         self._shadow.setOffset(0, 0)
         self._text.setGraphicsEffect(self._shadow)
-        self._controls = QWidget(self)
-        row = QHBoxLayout(self._controls)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(self._space["space_mark_gap"])
-        self.start_button, self.stop_button = QPushButton(t("Start"), self._controls), QPushButton(t("Stop"), self._controls)
-        for button, signal in ((self.start_button, self.start_requested), (self.stop_button, self.stop_requested)):
-            button.setCursor(Qt.CursorShape.ArrowCursor)
-            button.clicked.connect(signal.emit)
-            row.addWidget(button)
-        row.addSpacing(self._space["space_pair_gap"])  # two groups: the session, then its sources (H2)
-        self.source_buttons = {source: QPushButton(label, self._controls) for source, label in self.source_tags.items()}
-        for source, button in self.source_buttons.items():
-            button.setCheckable(True)  # checked: the source is on
-            button.setProperty("switch", True)
-            button.setCursor(Qt.CursorShape.ArrowCursor)
-            button.clicked.connect(lambda on, source=source: self.source_toggled.emit(source, on))
-            row.addWidget(button)
+        self.controls = WindowControls(self.source_tags, self)
+        self.controls.start_requested.connect(self.start_requested)
+        self.controls.stop_requested.connect(self.stop_requested)
+        self.controls.source_toggled.connect(self.source_toggled)
+        self.controls.language_chosen.connect(self.language_chosen)
+        self.controls.all_languages_asked.connect(self.all_languages_asked)
+        self.controls.lighter_toggled.connect(self.lighter_toggled)
+        self.offer = OfferBar(self)
+        self.offer.accepted.connect(self.offer_accepted)
+        self.offer.refused.connect(self.offer_refused)
+        self.offer.gone.connect(self.update)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
         self._settle.timeout.connect(self._report_placement)
         self._targets: dict[tuple, float] = {}  # each shown row's top, as its height above the rows' bottom line, by key
@@ -155,26 +157,9 @@ class SubtitleWindow(QWidget):
         }
         self._shadow.setEnabled(look.effect != theme.OUTLINE)  # Outline only strokes each glyph instead
         self._shadow.setColor(QColor(look.effect_color))
-        colors = theme.settings_colors()
-        radius, space = tokens.RADII["radius_small"], self._space
-        disabled = QColor(look.disabled_surface)
-        disabled.setAlphaF(max(look.background_opacity, tokens.OPACITY_BACKGROUND_RANGE[0]))  # as see-through as its panel
-        off = QColor(look.surface)  # a source switched off: the panel's own fill, as see-through as it (issue #1)
-        off.setAlphaF(disabled.alphaF())
-        self._controls.setStyleSheet(
-            f"QPushButton {{ background: {colors['accent_control']}; color: {colors['text_on_accent']}; border: none;"
-            f" border-radius: {radius}px; padding: {space['space_icon_gap']}px {space['space_pair_gap']}px; }}"
-            f" QPushButton:hover {{ background: {colors['accent_control_hover']}; }}"  # clickable shows by color; the arrow stays
-            f" QPushButton:disabled {{ background: {disabled.name(QColor.NameFormat.HexArgb)}; color: {look.disabled_text}; }}"
-            # PC and Mic: on is filled like Start; off is outlined like a line's tag, so it reads without color (H5);
-            # the outline is always there, so a switch never changes the button's size
-            f' QPushButton[switch="true"] {{ border: {_HAIRLINE:g}px solid transparent; }}'
-            f' QPushButton[switch="true"]:!checked {{ background: {off.name(QColor.NameFormat.HexArgb)}; color: {look.mark};'
-            f" border-color: {look.mark}; }}"
-            f' QPushButton[switch="true"]:!checked:hover {{ color: {look.original}; border-color: {look.original}; }}')
-        for button in (self.start_button, self.stop_button, *self.source_buttons.values()):
-            button.setFont(self._fonts["tag"])
-        self._controls.adjustSize()
+        self.controls.set_look(look, self._fonts["tag"])
+        self.offer.set_look(look, self._fonts["tag"], self.controls.styleSheet())
+        self._place_offer()
         self._show_controls()
         self._settle_rows()
         self.update()
@@ -187,6 +172,8 @@ class SubtitleWindow(QWidget):
     def set_locked(self, locked: bool) -> None:
         """Locked: click-through, no buttons. Set on the live window, so it never hides (DI1)."""
         self.locked = locked
+        if locked:
+            self.offer.withdraw()  # its buttons could not be clicked
         self._show_controls()
         if self.windowHandle() is not None:
             self.windowHandle().setFlag(Qt.WindowType.WindowTransparentForInput, locked)
@@ -195,7 +182,7 @@ class SubtitleWindow(QWidget):
     def _show_controls(self) -> None:
         """Unlocked, Start and Stop show; while a session runs, a theme may ask to show them only under the mouse."""
         waits = self.look.controls_on_hover and self.running  # stopped, they stay, so the user sees it is ready
-        self._controls.setVisible(not self.locked and (self._hovered or not waits))
+        self.controls.setVisible(not self.locked and (self._hovered or not waits))
 
     def enterEvent(self, event) -> None:
         self._hovered = True
@@ -209,14 +196,34 @@ class SubtitleWindow(QWidget):
 
     def set_sources(self, sources: dict) -> None:
         """Each source's state as the app has it: shown on PC and Mic without a click going back (issue #1)."""
-        for source, button in self.source_buttons.items():
-            button.setChecked(bool(sources.get(source)))
+        self.controls.set_sources(sources)
+
+    def set_languages(self, spoken: dict[str, str], into: str) -> None:
+        """The languages as the app has them (issue #2); wider buttons may move the marks below them (issue #8)."""
+        self.controls.set_languages(spoken, into)
+        self._settle_rows()
+        self.update()
+
+    def set_lighter(self, offered: bool, on: bool) -> None:
+        self.controls.set_lighter(offered, on)
+        self._settle_rows()
+        self.update()
+
+    def ask_offer(self, words: str) -> None:
+        """A question with Switch and No, under the buttons, until it is answered or its time is over."""
+        self.offer.ask(words)
+        self._place_offer()
+        self.update()
+
+    def _place_offer(self) -> None:
+        padding = self._space["space_panel_padding"]
+        self.offer.fit(self.width() - 2 * padding)
+        self.offer.move(padding, padding + self.controls.sizeHint().height() + self._space["space_icon_gap"])
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled; stopped, the last lines stay, dimmed (SE3)."""
         self.running = running
-        self.start_button.setEnabled(not running)
-        self.stop_button.setEnabled(running)
+        self.controls.set_running(running)
         self._show_controls()
         self.update()
 
@@ -231,7 +238,7 @@ class SubtitleWindow(QWidget):
             above = starts[key] = kept.get(key, above)
         self._targets = targets
         self._glide.stop()
-        if any(abs(start) >= _HAIRLINE / 2 for start in starts.values()):  # less than half a pixel is no move
+        if any(abs(start) >= HAIRLINE / 2 for start in starts.values()):  # less than half a pixel is no move
             self._starts, self._remaining = starts, 1.0
             self._glide.start()
         else:
@@ -293,7 +300,8 @@ class SubtitleWindow(QWidget):
     def resizeEvent(self, event) -> None:
         self._text.setGeometry(self.rect())
         padding = self._space["space_panel_padding"]
-        self._controls.move(padding, padding)
+        self.controls.move(padding, padding)
+        self._place_offer()
         self._settle_rows()  # a new width wraps the lines anew
         self._settle.start()
 
@@ -366,7 +374,7 @@ class SubtitleWindow(QWidget):
 
     def _band_height(self, with_marks: bool) -> float:
         marks = QFontMetricsF(self._fonts["mark"]).height() if with_marks else 0.0
-        controls = 0.0 if self.locked else self._controls.sizeHint().height()
+        controls = 0.0 if self.locked else self.controls.sizeHint().height()
         return max(marks, controls)
 
     def paint_text(self, painter: QPainter, bounds: QRectF) -> None:
@@ -378,6 +386,8 @@ class SubtitleWindow(QWidget):
         rows_top = area.top() + self._band_height(bool(marks))  # the lines start right under the band
         if marks:
             rows_top = max(rows_top, self._paint_marks(painter, marks, area))  # or under marks moved below it
+        if not self.offer.isHidden():
+            rows_top = max(rows_top, self.offer.geometry().bottom() + space["space_icon_gap"])
         painter.setClipRect(QRectF(bounds.left(), rows_top, bounds.width(), bounds.bottom() - rows_top))
         bottom = area.bottom() - self._band_height(True)  # the band's space again below, so top and bottom match
         reach = max(map(abs, self._starts.values()), default=0.0) * self._remaining  # rows still away from their places
@@ -408,20 +418,24 @@ class SubtitleWindow(QWidget):
     def _paint_block(self, painter, text, font, color, area: QRectF, bottom: float, tag: str | None = None) -> float:
         """Wrapped lines ending at bottom, each starting on the one left edge after the marks' column, so a line
         still being spoken grows to the right and its words stay put; the tag in that column on the first line.
+        A text written right to left starts at the right edge instead (issue #2, PRD F11); the tag stays on the left.
         Returns the top."""
-        gutter = self._gutter()
+        gutter, font = self._gutter(), font_for(text, font)
         layout, lines = _wrap(text, font, area.width() - gutter)
         advance = self._advance(font)
         top = bottom - advance * len(lines)
         if painter is None:  # measuring only
             return top
+        leftward = right_to_left(text)
         for number, line in enumerate(lines):
             line_top = top + number * advance
             if number == 0 and tag:
                 self._paint_tag(painter, tag, area.left(), line_top, advance, self._tag_width(tag))
-            words = text[line.textStart():line.textStart() + line.textLength()]
+            words, left = text[line.textStart():line.textStart() + line.textLength()], area.left() + gutter
+            if leftward:
+                words, left = RIGHT_TO_LEFT_MARK + words.strip(), area.right() - QFontMetricsF(font).horizontalAdvance(RIGHT_TO_LEFT_MARK + words.strip())
             baseline = line_top + (advance - line.height()) / 2 + line.ascent()
-            self._paint_words(painter, QPointF(area.left() + gutter, baseline), font, words, color)
+            self._paint_words(painter, QPointF(left, baseline), font, words, color)
         return top
 
     def _gutter(self) -> float:
@@ -442,6 +456,8 @@ class SubtitleWindow(QWidget):
             return
         painter.setFont(font)
         painter.setPen(QColor(color))
+        leftward = words.startswith(RIGHT_TO_LEFT_MARK)  # drawText takes the way from the painter, not from the mark
+        painter.setLayoutDirection(Qt.LayoutDirection.RightToLeft if leftward else Qt.LayoutDirection.LeftToRight)
         painter.drawText(origin, words)
 
     def _outline_width(self, font) -> float:
@@ -457,10 +473,10 @@ class SubtitleWindow(QWidget):
         box = QRectF(left, line_top + (advance - metrics.height()) / 2, width, metrics.height())
         radius = tokens.RADII["radius_small"]
         if self.look.effect == theme.OUTLINE:
-            painter.setPen(QPen(QColor(self.look.effect_color), _HAIRLINE + self._outline_width(self._fonts["tag"])))
+            painter.setPen(QPen(QColor(self.look.effect_color), HAIRLINE + self._outline_width(self._fonts["tag"])))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRoundedRect(box, radius, radius)
-        painter.setPen(QPen(QColor(self.look.mark), _HAIRLINE))
+        painter.setPen(QPen(QColor(self.look.mark), HAIRLINE))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(box, radius, radius)
         origin = QPointF(box.left() + self._space["space_icon_gap"], box.top() + metrics.ascent())
@@ -474,7 +490,7 @@ class SubtitleWindow(QWidget):
         as the panel's width needs, so they never cover a button or run past the panel's left edge."""
         space, metrics = self._space, QFontMetricsF(self._fonts["mark"])
         widths = [metrics.capHeight() + space["space_icon_gap"] + metrics.horizontalAdvance(mark.label) for mark in marks]
-        controls = None if self.locked else self._controls.sizeHint()
+        controls = None if self.locked else self.controls.sizeHint()
         beside = width - (controls.width() + space["space_mark_gap"] if controls else 0.0)
         if sum(widths) + space["space_mark_gap"] * (len(widths) - 1) <= beside:
             return 0.0, [marks]
@@ -508,9 +524,9 @@ class SubtitleWindow(QWidget):
     def _paint_icon(self, painter: QPainter, kind: str, box: QRectF) -> None:
         """A small shape per mark kind, so a mark is told apart without its color; outlined in Outline only."""
         if self.look.effect == theme.OUTLINE:
-            width = _HAIRLINE + self._outline_width(self._fonts["mark"])
+            width = HAIRLINE + self._outline_width(self._fonts["mark"])
             self._icon_shape(painter, kind, box, QColor(self.look.effect_color), width, outlined=True)
-        self._icon_shape(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), _HAIRLINE)
+        self._icon_shape(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), HAIRLINE)
 
     @staticmethod
     def _icon_shape(painter: QPainter, kind: str, box: QRectF, color: QColor, width: float, outlined: bool = False) -> None:

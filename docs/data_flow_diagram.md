@@ -58,15 +58,15 @@ flowchart LR
         CL2["Cleanup: repeats and fillers (on by default)"]
     end
 
-    MODEL[("X-ASR model, loaded once (M2 decision); each stream keeps its own state")]
+    MODEL[("Speech models: the one each source's spoken language needs, at most two loaded; each stream keeps its own state")]
     MODEL -.-> E1
     MODEL -.-> E2
-    HF[("Hugging Face: the speech model's files at the pinned revision, downloaded once (PK3)")]
+    HF[("Hugging Face and sherpa-onnx's GitHub releases: each model's pinned files, downloaded once, after a click (PK3)")]
     HF -. "download thread: each file SHA-256 checked before it is used (RE5)" .-> MODEL
 
     subgraph TMP["Test my PC (RE6): a hidden child process, started from its window"]
         SLICE[("Public test slice in the data folder: six minutes of English and Chinese speech")]
-        RUN["The slice played as both sources: 2 threads, then 1, then one source; no device opened"]
+        RUN["The slice played as both sources: 2 threads, one lighter model if memory is short, then 1 thread, then one source; no device opened"]
         RES[("pc-test results in the data folder: numbers only")]
     end
     GH[("GitHub release test-slice-1: the test slice's files, downloaded once")]
@@ -78,7 +78,7 @@ flowchart LR
         EG{"Echo guard (CA6): microphone finals only; with mute on, also a microphone line spoken over PC speech"}
         CLK["Session clock (SE2)"]
         STORE["Subtitle store"]
-        DIR["Direction rule (TR3) and the last three finals as context (TR5)"]
+        DIR["Direction rule (your language, or the second one) and the last three finals as context (TR5)"]
         ORD["Spoken order (TF5): a line waits for every line spoken before it, and for an open sentence on either source that started earlier"]
         TXT["Transcript file: TXT / SRT (TF1-TF4), in the save folder; in the default folder when it is missing or lost (SF1, SF3)"]
     end
@@ -143,13 +143,13 @@ What each path carries, and what it never carries:
 | Capture to recognizer | 16 kHz mono audio; what waits in the queue is the backlog. Past 3 s waiting the stream shows "falling behind" and drops partials until under 1 s waits (RE7). While no device is open, silence keeps the stream on the session clock | -- |
 | Recognizer to coordinator | Partial and final events: text, source, start and end time, language guess (RE1); each final one sentence, or part of a long sentence cut at a comma (past 30 units at once, or past 40), while that setting is on; a switch applies at the end of the line in progress ([one sentence per line](one-sentence-per-line.md)); the text already cleaned of stumble repeats and fillers while that setting is on, and a final left empty is dropped | -- |
 | Coordinator to translator | Finals that passed the echo guard (TR1, CA6) | Partials, echo-dropped or muted finals, audio |
-| Translator to network | The final's text; for Claude and the OpenAI-compatible services also the last three finals, marked as context, in the user message and never in the instructions (TR5) | Audio, partials, keys in logs (TR9) |
+| Translator to network | The final's text and the language to go into; with Detect automatically, once more into the other language when the reply names yours; for Claude and the OpenAI-compatible services also the last three finals, marked as context, in the user message and never in the instructions (TR5) | Audio, partials, keys in logs (TR9) |
 | Translator to usage file | Characters and tokens per provider per month, the 90% warning flag, the pause date (TR7) | Subtitle text, keys |
 | Coordinator to transcript file | Finals with their translation or "not translated" mark, in spoken order: by start time across both sources (TF5) | Partials, echo-dropped or muted finals |
 | Capture to mixer | The 16 kHz copies the recognizers hear, silence included, each at its place on the session clock; a stretch no source delivered is silence (AF3); audio more than 1 s late is left out | -- |
-| Coordinator to GUI | Everything shown, through one queue the Qt adapter drains | -- |
+| Coordinator to GUI | Everything shown, through one queue the Qt adapter drains; with Detect automatically, the GUI thread tells a final's language from its text, on the PC, to suggest choosing it | -- |
 | Device monitor to PortAudio | "Something changed": the defaults or the set of active devices differ from a second ago | Any change to a device (B3): Core Audio is only read |
-| Hugging Face to the models folder | The speech model's files, once, inbound; each request carries only the file's public address and the byte to continue from | Audio, text, keys, anything about the user (B1) |
+| Hugging Face and GitHub to the models folder | Each speech model's files, once, inbound; each request carries only the file's public address and the byte to continue from | Audio, text, keys, anything about the user (B1) |
 | GitHub release to the test-sets folder | The public test slice (its WAV, its reference text and its credit), once, inbound, each file SHA-256 checked; each request carries only the file's public address and the byte to continue from | Audio, text, keys, anything about the user (B1) |
 | Test my PC to its results and its window | Each run's numbers -- real-time factor, lag, CPU, memory, mixed error rate -- and the advice: a JSON file in the data folder's `pc-test`. To the window: progress as JSON events (the run's threads and sources, then seconds elapsed), and the report through a scratch file the window deletes, its lines worded in the interface language the window passes (`--language`, issue #5) | Any text the recognizer heard; it opens no microphone or speaker |
 | Anything to logs and crash reports | Time, source, event kind, device names, error codes (B1) | Subtitle text, keys |

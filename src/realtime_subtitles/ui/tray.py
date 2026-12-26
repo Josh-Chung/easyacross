@@ -62,6 +62,7 @@ class Tray(QObject):
     quit = Signal()
     show_window = Signal()
     one_sentence_toggled = Signal(bool)  # Settings Contract row 17
+    lighter_toggled = Signal(bool)  # one lighter model for two languages (issue #2, PRD F16); shown only for a heavy mix
     switch_asked = Signal()  # B2: offered only while free translation is paused; opens the switch window
     message_clicked = Signal()  # the user clicked the notice the tray showed last
 
@@ -77,6 +78,8 @@ class Tray(QObject):
             MICROPHONE: self._switch(t("Microphone"), partial(self.source_toggled.emit, MICROPHONE)),
         }
         self._one_sentence = self._switch(t("One sentence per line"), self.one_sentence_toggled.emit)
+        self._lighter = self._switch(t("Lighter model for two languages"), self.lighter_toggled.emit)
+        self._lighter.setVisible(False)
         self.menu.addSeparator()
         self._shown = self._switch(t("Show subtitle window"), self.window_shown_toggled.emit)
         self._lock = self._switch(t("Lock window"), self.lock_toggled.emit)
@@ -118,6 +121,11 @@ class Tray(QObject):
     def set_paused(self, paused: bool) -> None:
         """While free translation is paused, the menu offers the switch window (B2)."""
         self._switch_item.setVisible(paused)
+
+    def set_lighter(self, offered: bool, on: bool) -> None:
+        """Offered while the sources that are on make a heavy mix; a locked window takes no clicks, so it is here too."""
+        self._lighter.setVisible(offered)
+        self._lighter.setChecked(on)
 
     def set_state(self, running: bool, sources: dict, locked: bool, transcript: bool, audio: bool,
                   one_sentence: bool, lookups: bool, shown: bool) -> None:

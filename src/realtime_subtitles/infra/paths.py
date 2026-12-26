@@ -3,7 +3,8 @@ r"""Where the app keeps its files.
 Large data -- models, PC-test files and test sets -- goes to the user's own
 profile, %LOCALAPPDATA%\RealtimeSubtitles, outside the app's install folder
 (RE5). Setting the environment variable RTS_DATA_DIR moves all of it
-elsewhere, for example to a larger drive.
+elsewhere, for example to a larger drive. The models alone can also be kept in
+a folder chosen in the settings (recognition/models.py).
 
 Each user's own settings and usage counts go to %APPDATA%\RealtimeSubtitles,
 small files that RTS_DATA_DIR does not move.

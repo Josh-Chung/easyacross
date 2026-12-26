@@ -2,7 +2,7 @@
 
 import json
 
-from realtime_subtitles.infra.settings import load_defaults, load_settings, save_setting
+from realtime_subtitles.infra.settings import VERSION, load_defaults, load_settings, save_setting
 
 
 def test_without_a_settings_file_every_value_is_its_default(tmp_path):
@@ -22,7 +22,20 @@ def test_a_saved_value_comes_back_and_every_other_value_keeps_its_default(tmp_pa
 def test_the_file_holds_only_what_the_user_changed(tmp_path):
     path = tmp_path / "settings.json"
     save_setting("window", "font_size", 28, path)
-    assert json.loads(path.read_text(encoding="utf-8")) == {"window": {"font_size": 28}}
+    assert json.loads(path.read_text(encoding="utf-8")) == {"window": {"font_size": 28}, "settings_file": {"version": VERSION}}
+
+
+def test_a_file_from_before_issue_2_keeps_chinese_and_english_and_a_new_user_follows_windows(tmp_path):
+    """An update changes nothing for people who already use the app (PRD F2)."""
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}}), encoding="utf-8")
+    before = {"translate_into": "zh-Hans", "second": "en", "pc_audio": "en_zh", "microphone": "en_zh"}
+    assert load_settings(path)["languages"] == before and load_settings(path)["window"]["locked"] is True
+    save_setting("languages", "second", "ja", path)  # their first change keeps the rest as it was
+    assert load_settings(path)["languages"] == {**before, "second": "ja"}
+    new = tmp_path / "new.json"
+    save_setting("window", "locked", True, new)  # a new user's first change says nothing about languages
+    assert load_settings(new)["languages"] == load_defaults()["languages"]
 
 
 def test_a_section_the_defaults_do_not_have_is_kept(tmp_path):

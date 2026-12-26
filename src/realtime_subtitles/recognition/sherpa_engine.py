@@ -1,8 +1,10 @@
 """sherpa-onnx recognizers behind the engine interface (RE1, RE2, RE3).
 
-A streaming transducer (X-ASR, the bilingual Zipformer) gives partials and
+A streaming transducer (X-ASR, the bilingual Zipformer, Nemotron) gives partials and
 finals; SenseVoice reads one phrase at a time, cut by Silero VAD, and gives
-finals only. create_engine builds whichever the model list names.
+finals only. create_engine builds whichever the model list names, as the PC
+test reads it. The app's EngineMaker re-reads a whole-sentence model
+(SenseVoice, Parakeet) instead (recognition/rereading.py).
 """
 
 import re
@@ -13,8 +15,9 @@ import numpy as np
 import sherpa_onnx
 
 from realtime_subtitles.audio.convert import RECOGNIZER_RATE
-from realtime_subtitles.recognition.engine import FINAL, Engine, RecognitionEvent, SentenceTracker
+from realtime_subtitles.recognition.engine import DETECT, FINAL, Engine, Pieces, RecognitionEvent, SentenceTracker, pieces_of
 from realtime_subtitles.recognition.models import ModelSpec, load_model_spec, model_dir
+from realtime_subtitles.recognition.rereading import LONG, READ_EVERY, RereadingEngine, VoiceDetector
 
 # Silence fed after the last chunk so the model decodes the stream's tail:
 # one 480 ms chunk plus the encoder's look-ahead, with room to spare.
@@ -25,6 +28,7 @@ DEFAULT_THREADS = 2
 # 20 s phrase limit.
 VAD_BUFFER_SECONDS = 30
 LANGUAGE_TAG = re.compile(r"<\|(zh|en)\|>")
+SHERPA_DETECT = "auto"  # sherpa-onnx's word for DETECT
 
 
 def load_transducer(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS,
@@ -49,6 +53,7 @@ def load_transducer(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_TH
         feature_dim=spec.feature_dim,
         decoding_method="greedy_search",
         model_type=spec.model_type,
+        blank_penalty=spec.blank_penalty,
         enable_endpoint_detection=True,
         **rules,
     )
@@ -66,20 +71,39 @@ class SherpaTransducerEngine:
     paused), a reset state lost the first 2-3 s of speech that followed
     (measured 2026-12-12). The fresh state is given the latest chunk again,
     where speech may begin unheard; it was silence to the old state, so no
-    word repeats. Times stay on the stream's own clock.
+    word repeats. Times stay on the stream's own clock. A model that wants a
+    lead (ModelSpec.lead_seconds) is given that much more before the chunk, so
+    it goes on finishing a piece at each step.
+
+    A model of many languages is told the spoken language, or DETECT to find
+    it; its events carry what it was told (spoken), never a language it
+    detected, which sherpa-onnx does not pass on.
     """
 
-    def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None):
+    def __init__(self, spec: ModelSpec, folder: Path, source: str, num_threads: int = DEFAULT_THREADS, recognizer=None,
+                 language: str = ""):
         self.recognizer = recognizer or load_transducer(spec, folder, num_threads)
-        self._stream = self.recognizer.create_stream()
-        self._tracker = SentenceTracker(source, spec.language_guess)
+        self.pieces = Pieces(spec.chunk_seconds, spec.lead_seconds)
+        self._language = language
+        self._stream = self._fresh_stream()
+        self._tracker = SentenceTracker(source, spec.language_guess, spoken=language)
+        self._lead = round(spec.lead_seconds * RECOGNIZER_RATE)
+        self._before = np.zeros(0, np.float32)  # the lead's worth of audio before the latest chunk
         self._fed = 0  # samples accepted before the latest chunk
         self._clock = 0.0  # where the current decoding state's time 0 falls on the stream's clock, in seconds
+
+    def _fresh_stream(self):
+        stream = self.recognizer.create_stream()
+        if self._language:
+            stream.set_option("language", SHERPA_DETECT if self._language == DETECT else self._language)
+        return stream
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
         self._stream.accept_waveform(RECOGNIZER_RATE, samples)
         events = self._decode(samples)
         self._fed += samples.size
+        if self._lead:
+            self._before = np.concatenate([self._before, samples])[-self._lead :]
         return events
 
     def finish(self) -> list[RecognitionEvent]:
@@ -100,9 +124,9 @@ class SherpaTransducerEngine:
         text = result.text.strip()
         events = self._tracker.update(text, start + times[0], start + times[-1], at_endpoint)
         if at_endpoint and not text and latest is not None:
-            self._stream = self.recognizer.create_stream()  # nothing heard: start afresh (see the class note)
-            self._stream.accept_waveform(RECOGNIZER_RATE, latest)
-            self._clock = self._fed / RECOGNIZER_RATE
+            self._stream = self._fresh_stream()  # nothing heard: start afresh (see the class note)
+            self._stream.accept_waveform(RECOGNIZER_RATE, np.concatenate([self._before, latest]))
+            self._clock = (self._fed - self._before.size) / RECOGNIZER_RATE
         elif at_endpoint:
             self.recognizer.reset(self._stream)
         return events
@@ -180,6 +204,7 @@ class PunctuatedEngine:
     def __init__(self, inner: Engine, spec: ModelSpec, folder: Path, punctuation=None):
         """punctuation: a model already loaded, for one thread at a time; loaded here if None."""
         self.punctuation = punctuation or load_punctuation(spec, folder)
+        self.pieces = pieces_of(inner)
         self._inner = inner
 
     def accept(self, samples: np.ndarray) -> list[RecognitionEvent]:
@@ -190,6 +215,30 @@ class PunctuatedEngine:
 
     def _punctuate(self, events: list[RecognitionEvent]) -> list[RecognitionEvent]:
         return [replace(e, text=self.punctuation.add_punctuation(e.text)) if e.kind == FINAL else e for e in events]
+
+
+WHOLE_SENTENCE = ("sense_voice", "offline_transducer")  # the kinds the app re-reads
+
+
+def load_whole_sentence(spec: ModelSpec, folder: Path, num_threads: int = DEFAULT_THREADS, language: str = ""):
+    """Load a whole-sentence model, to be re-read.
+
+    SenseVoice is told the language as it loads, so one copy hears one language. Told none, it guesses for each
+    reading: over a Korean film's music it wrote English, Japanese and Chinese (docs/pc-test-report.md, "A Korean
+    film"). The language of a loaded copy cannot change: sherpa-onnx 2.0.4 ignores a stream's, and set_config
+    also resets how the model takes its sound, which costs words."""
+    if spec.kind == "sense_voice":
+        if not language:
+            raise ValueError(f"{spec.key} must be told the spoken language")
+        return sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(spec.path_of(folder, "model")), tokens=str(spec.path_of(folder, "tokens")),
+            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, language=language, use_itn=True)  # punctuation too
+    if spec.kind == "offline_transducer":
+        return sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=str(spec.path_of(folder, "encoder")), decoder=str(spec.path_of(folder, "decoder")),
+            joiner=str(spec.path_of(folder, "joiner")), tokens=str(spec.path_of(folder, "tokens")),
+            num_threads=num_threads, sample_rate=RECOGNIZER_RATE, model_type=spec.model_type)
+    raise ValueError(f"{spec.key} is a {spec.kind} model, not a whole-sentence one")
 
 
 def create_engines(key: str, sources: list[str], num_threads: int = DEFAULT_THREADS, shared: bool = False) -> dict[str, Engine]:
@@ -235,18 +284,31 @@ class EngineMaker:
     while the two sources' threads run at once.
     """
 
-    def __init__(self, key: str, num_threads: int = DEFAULT_THREADS, line_closing_silence: float | None = None):
+    def __init__(self, key: str, num_threads: int = DEFAULT_THREADS, line_closing_silence: float | None = None,
+                 language: str = ""):
         """line_closing_silence: as load_transducer's; None keeps sherpa-onnx's default. The app always
-        gives the Settings Contract's (row 19), so a library update cannot change it."""
+        gives the Settings Contract's (row 19), so a library update cannot change it. A whole-sentence model
+        is re-read, and closes its phrases by rereading.PAUSE instead. language: for a model told it as it loads
+        (ModelSpec.told_at_load), what every engine of this copy hears."""
         self._spec = load_model_spec(key)
+        self._folder, self._num_threads = model_dir(self._spec), num_threads
+        self._punctuation: dict[str, object] = {}
+        if self._spec.kind in WHOLE_SENTENCE:
+            self.recognizer = load_whole_sentence(self._spec, self._folder, num_threads, language)
+            vad = load_model_spec(self._spec.vad)
+            self._vad = vad.path_of(model_dir(vad), "model")
+            return
         if self._spec.kind != "transducer":
             raise ValueError(f"sharing one model is built for streaming transducers only, not {self._spec.kind}")
-        self._folder, self._num_threads = model_dir(self._spec), num_threads
         self.recognizer = load_transducer(self._spec, self._folder, num_threads, line_closing_silence)
-        self._punctuation: dict[str, object] = {}
 
-    def __call__(self, source: str) -> Engine:
-        engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer)
+    def __call__(self, source: str, language: str = "") -> Engine:
+        """language: what the source is told is spoken, for a model that takes one (models.for_spoken)."""
+        if self._spec.kind in WHOLE_SENTENCE:  # each source its own voice detector: it keeps the stream's state
+            return RereadingEngine(self.recognizer, VoiceDetector(self._vad), source, language,
+                                   self._spec.read_every or READ_EVERY, silence_around=self._spec.silence_around,
+                                   long=self._spec.cut_after or LONG)
+        engine: Engine = SherpaTransducerEngine(self._spec, self._folder, source, self._num_threads, self.recognizer, language)
         if not self._spec.punctuation:
             return engine
         spec = load_model_spec(self._spec.punctuation)

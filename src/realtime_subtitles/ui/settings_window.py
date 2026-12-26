@@ -16,6 +16,7 @@ from realtime_subtitles.audio.devices import list_wasapi_devices
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.settings_general import GeneralPage
+from realtime_subtitles.ui.settings_languages import LanguagesPage
 from realtime_subtitles.ui.settings_look import LookPage
 from realtime_subtitles.ui.settings_parts import Page, settings_font, style_sheet
 from realtime_subtitles.ui.settings_saving import SavingPage
@@ -37,8 +38,10 @@ class SettingsWindow(QWidget):
         self._general = GeneralPage(settings)
         self._general.restart_asked.connect(self.restart_asked)
         sources = SourcesPage(settings, list_devices or list_wasapi_devices, meter)
-        self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, TranslationPage(settings, keys, usage),
-                                  SavingPage(settings, pick_folder), self._general]
+        self.models_folder = (languages := LanguagesPage(settings, pick_folder)).folder
+        self._languages = languages
+        self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
+                                  TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
         space = theme.layout()
         self.page_list, self._stack = QListWidget(), QStackedWidget()
         self.page_list.setFont(settings_font("body"))
@@ -78,6 +81,11 @@ class SettingsWindow(QWidget):
     def set_running(self, running: bool) -> None:
         for page in self.pages:
             page.set_running(running)
+
+    def open_languages(self) -> None:
+        """All languages... on the subtitle window."""
+        self.page_list.setCurrentRow(self.pages.index(self._languages))
+        self.open()
 
     def open(self) -> None:
         self.show()

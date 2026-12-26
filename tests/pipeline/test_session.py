@@ -280,15 +280,18 @@ def test_a_source_switched_off_with_a_sentence_open_never_holds_the_other_source
 def test_a_source_switched_on_mid_session_joins_the_session_clock():
     switches, mic_devices = Switches(transcript=True), Devices()
     session = pc_session(switches, echo_guard=None)  # both fake engines end on the same sentence
+    began = time.monotonic()
     session.start()
     time.sleep(0.6)
+    joined_at = time.monotonic() - began  # as it happened: a busy PC sleeps longer
     session.start_source(StreamPlan(MICROPHONE, mic_devices, lambda: ClockEngine(MICROPHONE)))
     assert session.sources == [PC_AUDIO, MICROPHONE] and len(mic_devices.opened) <= 1
     time.sleep(0.6)
+    stopped_at = time.monotonic() - began
     session.stop()
     lines = {line.final.source: line.final for line in switches.opened[0]["transcript"].lines}
-    assert lines[MICROPHONE].end == pytest.approx(1.2, abs=0.3)  # on the session's clock, not its own
-    assert lines[MICROPHONE].end - lines[MICROPHONE].start < 0.9  # it heard only the time since it joined
+    assert lines[MICROPHONE].end == pytest.approx(stopped_at, abs=0.3)  # on the session's clock, not its own
+    assert lines[MICROPHONE].end - lines[MICROPHONE].start < stopped_at - joined_at + 0.3  # only the time since it joined
     assert mic_devices.opened[0].closed
 
 

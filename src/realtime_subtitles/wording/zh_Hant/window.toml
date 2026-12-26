@@ -1,4 +1,4 @@
-# The subtitle window (ui/subtitle_window.py) and its marks (ui/subtitle_model.py), Traditional Chinese (Taiwan).
+# The subtitle window (ui/subtitle_window.py), its buttons (ui/window_controls.py) and its marks (ui/subtitle_model.py), Traditional Chinese (Taiwan).
 "Start" = "開始"
 "Stop" = "停止"
 "PC" = "系統音"
@@ -10,3 +10,11 @@
 "Translation paused" = "翻譯已暫停"
 "Translator key rejected" = "翻譯服務密鑰被拒絕"
 "(not translated)" = "（未翻譯）"
+"Lighter" = "輕量"
+"One lighter model hears both languages: more mistakes, but it needs less memory." = "用一個較輕的模型辨識兩種語言：錯誤較多，但佔用記憶體較少。"
+"Detect automatically" = "自動偵測"
+"Choosing the language is more accurate." = "自行選擇語言會更準確。"
+"PC audio: {language}" = "系統音訊：{language}"
+"Microphone: {language}" = "麥克風：{language}"
+"Translate into: {language}" = "翻譯成：{language}"
+"All languages..." = "所有語言..."

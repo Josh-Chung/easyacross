@@ -333,7 +333,7 @@ class InstantProvider:
     name, label = "stub", "Stub"
 
     def translate(self, request, timeout):
-        return ProviderReply("译文" if request.target == "zh" else "words", characters=len(request.text))
+        return ProviderReply("译文" if request.target == "zh-Hans" else "words", characters=len(request.text))
 
 
 def test_a_short_run_with_a_translator_times_each_source_s_translations():

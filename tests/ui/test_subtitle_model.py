@@ -4,13 +4,15 @@ from dataclasses import replace
 
 from realtime_subtitles.output.save_folder import SAVING_MOVED, SAVING_STOPPED, SavingNotice
 from realtime_subtitles.output.transcript import NOT_TRANSLATED_MARK
-from realtime_subtitles.pipeline.coordinator import NOT_TRANSLATED, TRANSLATED, Line, SentenceClosed
+from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, TRANSLATED, Line, SentenceClosed
 from realtime_subtitles.pipeline.session import SavingEnded, SessionStarted, SessionStopped, SourceSwitched
-from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, FALLING_BEHIND, LISTENING, STOPPED, StreamNotice
+from realtime_subtitles.pipeline.stream_worker import (
+    CAUGHT_UP, DISCONNECTED, FALLING_BEHIND, LISTENING, LOADING, READY, STOPPED, StreamNotice, stream_message,
+)
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
 from realtime_subtitles.translation.translator import PAUSED, RESUMED, TranslationNotice
 from realtime_subtitles.ui.subtitle_model import (
-    FINAL_ROW, PARTIAL_ROW, PENDING_TEXT, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE,
+    FINAL_ROW, NONE_STATE, PARTIAL_ROW, PENDING_TEXT, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE,
     TRANSLATION_PAUSED, SubtitleModel,
 )
 
@@ -42,6 +44,13 @@ def test_a_line_not_translated_shows_the_mark():
     model = SubtitleModel()
     model.handle(replace(final_line(1), status=NOT_TRANSLATED))
     assert model.rows()[0].translation == NOT_TRANSLATED_MARK and model.rows()[0].translation_state == NOT_TRANSLATED
+
+
+def test_a_line_that_needs_no_translation_shows_nothing_beneath():
+    """Issue #2, PRD F3. Its row keeps the empty line, so no row moves as the dots go."""
+    model = SubtitleModel()
+    model.handle(replace(final_line(1), status=NOT_NEEDED))
+    assert (model.rows()[0].translation, model.rows()[0].translation_state) == ("", NONE_STATE)
 
 
 def test_the_newest_pairs_show_oldest_first_and_older_ones_count_their_age():
@@ -236,3 +245,47 @@ def test_the_off_marks_follow_the_saving_marks_and_come_before_stream_and_transl
     model.handle(TranslationNotice(PAUSED, "Free translation limit reached."))
     kinds = [mark.kind for mark in model.marks()]
     assert kinds == [RECORDING, SAVING, SOURCE_OFF, STREAM_TROUBLE, TRANSLATION_PAUSED]
+
+
+def loading(source, kind=LOADING):
+    return StreamNotice(source, kind, stream_message(kind, source))
+
+
+def test_while_a_source_s_model_loads_its_row_says_so_where_its_words_will_appear():
+    """Issue #2, PRD F7."""
+    model = SubtitleModel()
+    model.handle(SessionStarted((), BOTH))
+    model.handle(loading(MICROPHONE))
+    (row,) = model.rows()
+    assert (row.source, row.original, row.kind, row.translation) == (MICROPHONE, "Loading the speech model...", PARTIAL_ROW, "")
+    model.handle(loading(MICROPHONE, READY))
+    assert model.rows() == []
+    model.handle(partial("hello", MICROPHONE))
+    assert model.rows()[0].key == row.key  # the words come in the same place
+    assert model.marks() == []  # nothing is wrong
+
+
+def test_a_source_that_changes_its_language_shows_the_loading_row_in_place_of_its_open_sentence():
+    model = SubtitleModel()
+    model.handle(partial("half a sen", PC_AUDIO))
+    model.handle(partial("the other one", MICROPHONE))
+    model.handle(loading(PC_AUDIO))
+    assert sorted(originals(model)) == ["Loading the speech model...", "the other one"]
+
+
+def test_a_device_trouble_is_still_marked_while_the_model_loads():
+    model = SubtitleModel()
+    model.handle(StreamNotice(MICROPHONE, DISCONNECTED, "Microphone disconnected"))
+    model.handle(loading(MICROPHONE))
+    model.handle(loading(MICROPHONE, READY))
+    assert [mark.kind for mark in model.marks()] == [STREAM_TROUBLE]  # the model is ready, the device still gone
+
+
+def test_the_loading_row_goes_with_its_source_and_with_the_session():
+    for ending in (SourceSwitched(PC_AUDIO, False), SessionStopped(), SessionStarted((), BOTH),
+                   StreamNotice(PC_AUDIO, STOPPED, "PC audio stopped: recognition failed")):
+        model = SubtitleModel()
+        model.handle(SessionStarted((), BOTH))
+        model.handle(loading(PC_AUDIO))
+        model.handle(ending)
+        assert model.rows() == [], ending

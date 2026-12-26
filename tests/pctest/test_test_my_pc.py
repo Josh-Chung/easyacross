@@ -80,13 +80,13 @@ class FakeEngine:
 def test_one_run_feeds_each_source_the_slice_with_the_threads_asked_and_scores_it():
     asked = []
 
-    def engines_for(threads, sources):
-        asked.append((threads, sources))
-        return {source: FakeEngine(source) for source in sources}
+    def engines_for(setup):
+        asked.append(setup)
+        return {source: FakeEngine(source) for source in setup.sources}
 
     item = runner.TestItem("ascend", np.zeros(16000, dtype=np.float32), "good 早上")
     result = check.measure(check.Setup(1, BOTH), engines_for, item, seconds=2, paced=False)
-    assert asked == [(1, BOTH)]
+    assert asked == [check.Setup(1, BOTH)]
     assert set(result.real_time_factors) == set(BOTH) and result.error_rate == 0.0
     assert result.peak_memory_mb > 0 and result.cpu_percent >= 0
 
@@ -106,7 +106,7 @@ def test_a_run_s_length_reads_as_people_say_it():
 
 def test_the_progress_the_window_reads_is_fields_in_any_language():
     assert check.progress_of(check.progress_line(check.run_event(2, check.Setup(1, BOTH)))) == {
-        "run": 2, "threads": 1, "sources": list(BOTH)}
+        "run": 2, "most": 3, "threads": 1, "sources": list(BOTH), "lighter": False}
     assert check.progress_of(check.progress_line(check.tick_event(150.4, 600))) == {"elapsed": 150, "total": 600}
     assert check.progress_of(check.progress_line(check.tick_event(612, 600)))["elapsed"] == 600  # never past the end
     for line in ("Accuracy on the public test slice: 10.2% mixed error rate", "12", "[1, 2]", "{}", "  2:30 of 10:00"):
@@ -127,6 +127,69 @@ def test_the_saved_result_holds_numbers_and_settings_never_text():
     done = [measured(2, BOTH, 0.2)]
     saved = check.result_record(done, check.recommend(done), "x-asr-zh-en-480ms", "Test CPU", 8, 600)
     assert saved["minutes_per_run"] == 10
-    assert saved["recommendation"] == {"passed": True, "threads": 2, "one_source": False}
+    assert saved["recommendation"] == {"passed": True, "threads": 2, "one_source": False, "lighter": False}
     assert saved["runs"][0]["threads"] == 2 and saved["runs"][0]["real_time_factors"] == {PC_AUDIO: 0.2, MICROPHONE: 0.2}
     assert "早上" not in str(saved) and "good" not in str(saved)
+
+
+# --- my languages (issue #2, PRD F12) ---------------------------------------------------------------
+
+def order(factors, short=False, **how):
+    """The setups measured, each with the factor given for it, both sources alike."""
+    left = iter(factors)
+    return check.run(lambda setup: check.Measurement(setup, {source: next(left) for source in setup.sources}, 0.4, 31.0,
+                                                     950, None, short), **how)
+
+
+def test_a_heavy_mix_short_of_memory_tries_the_lighter_model_then_1_thread_then_the_slower_source_alone():
+    done = order([0.4, 0.9, 0.7, 0.8, 0.8, 0.8, 0.3], short=True, can_lighten=True)
+    assert [m.setup for m in done] == [check.Setup(2, BOTH), check.Setup(2, BOTH, True), check.Setup(1, BOTH, True),
+                                       check.Setup(2, (MICROPHONE,))]  # the first of the fastest
+    advice = check.recommend(done, mine=True)
+    assert advice.passed and advice.one_source and not advice.lighter
+
+
+def test_keeping_up_with_the_lighter_model_recommends_it_and_its_threads():
+    done = order([0.9, 0.9, 0.4, 0.4], short=True, can_lighten=True)
+    advice = check.recommend(done, mine=True)
+    assert advice.lighter and advice.threads == 2 and "Two languages at once" in advice.text and "more mistakes" in advice.text
+    assert check.recommend(order([0.9] * 4 + [0.4] * 2, short=True, can_lighten=True), mine=True).threads == 1
+
+
+def test_with_memory_to_spare_the_lighter_model_is_not_tried():
+    """It is more work for the processor than two models (measured 2026-12-26)."""
+    told = []
+    done = order([0.9] * 5, can_lighten=True, tell=told.append)
+    assert [m.setup.lighter for m in done] == [False] * 3 and {event[3] for event in told if event[0] == "started"} == {3}
+
+
+def test_a_run_notes_when_the_pc_was_short_of_memory():
+    with check._MostMemory(lambda: True) as memory:
+        pass
+    assert memory.short
+
+
+def test_a_mix_heard_the_lighter_way_already_starts_with_it_and_is_not_told_to_change():
+    done = order([0.3, 0.3], lighter=True)
+    assert [m.setup for m in done] == [check.Setup(2, BOTH, True)]
+    advice = check.recommend(done, mine=True)
+    assert not advice.lighter and advice.text == \
+        "This PC keeps up with your languages: 2 threads, both sources, one lighter model."
+
+
+def test_my_languages_have_no_accuracy_in_the_report():
+    done = order([0.3, 0.3])
+    text = check.report_text(done, check.recommend(done, mine=True), "PC audio, Japanese: A", "Test CPU", 8, 600)
+    assert "No accuracy" in text and "mixed error rate" not in text and "Chunk size" not in text
+
+
+def test_a_later_run_s_memory_is_its_own_not_the_record_of_an_earlier_one(monkeypatch):
+    held = {"peak": 1900, "now": 700}
+    monkeypatch.setattr(check.speed, "peak_memory_bytes", lambda: held["peak"])
+    monkeypatch.setattr(check.speed, "memory_now_bytes", lambda: held["now"])
+    with check._MostMemory() as later:
+        held["now"] = 800
+    assert later.bytes == 800
+    with check._MostMemory() as first:
+        held["peak"] = 2000
+    assert first.bytes == 2000

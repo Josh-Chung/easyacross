@@ -1,11 +1,12 @@
 """The desktop app: the subtitle window, the tray, and the sessions behind them (M5).
 
 Running the program with no command opens it. It starts stopped, holding no
-device (SE1). The speech model loads on the first Start, on the session
-thread, while the tray says so; every later session reuses it with fresh
-decoders, and loads it again only when the recognition threads or the
-line-closing silence has changed (Settings Contract rows 18 and 19). Without its speech model, the app opens the first-run download
-window at launch, and again at any Start (PK3). Settings are the user's own
+device (SE1). A speech model loads when a source first needs it, while that
+source's row says so (app/speech_models.py); every later session reuses it
+with fresh decoders, and loads it again only when the recognition threads or
+the line-closing silence has changed (Settings Contract rows 18 and 19).
+Without a speech model its sources need, the app opens the download window at
+launch, and again at any Start (PK3). Settings are the user's own
 file over the defaults, and every change is saved at once. Files open at Start only while their saving switch
 is on (TF1, AF1, SE2), and one session's files share one name (SF1).
 """
@@ -18,18 +19,15 @@ from functools import cache, partial
 from pathlib import Path
 
 from realtime_subtitles.app.live import LiveSession
-from realtime_subtitles.app.model_download import ModelNotReady, plan_download
+from realtime_subtitles.app.speech_models import SpeechModels
+from realtime_subtitles.app.two_models import hearing
 from realtime_subtitles.app.translate import provider_for, usage_file
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.output.audio_file import AUDIO, AudioFile
 from realtime_subtitles.output.lookups_file import LookupsFile
 from realtime_subtitles.output.save_folder import resolve, session_name
 from realtime_subtitles.output.transcript import TranscriptFiles
-from realtime_subtitles.recognition import models
-from realtime_subtitles.recognition.sherpa_engine import EngineMaker
 from realtime_subtitles.translation.quota import Usage
-
-LOADING = "Loading the speech model; subtitles begin in a few seconds."
 
 
 def open_sinks(settings: dict, notify, default_folder: Path) -> dict:
@@ -47,33 +45,9 @@ def open_sinks(settings: dict, notify, default_folder: Path) -> dict:
     return sinks
 
 
-class SpeechModel:
-    """The speech model, loaded on first use, then shared by every session. Session thread only.
-
-    Its threads and line-closing silence are fixed when it loads, so a session
-    that asks for others loads it again -- after letting the old one go, since
-    two at once would double the memory.
-    """
-
-    def __init__(self):
-        self._engines: EngineMaker | None = None
-        self._loaded: tuple[int, float] | None = None
-
-    def ready(self, tell, threads: int, line_closing_silence: float) -> EngineMaker:
-        if self._engines is None or (threads, line_closing_silence) != self._loaded:
-            spec = models.load_model_spec()
-            problems = models.check_files(spec, models.model_dir(spec))
-            if problems:
-                raise ModelNotReady(models.model_dir(spec), problems)
-            self._engines = None
-            tell(LOADING)
-            self._engines = EngineMaker(spec.key, threads, line_closing_silence)
-            self._loaded = (threads, line_closing_silence)
-        return self._engines
-
-
-def session_maker(ui: queue.Queue, speech: SpeechModel, default_folder: Path, usage: Usage | None):
-    """new_session(settings, tell) for the controller: one LiveSession, its translator chosen now.
+def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, usage: Usage | None):
+    """new_session(settings, tell) for the controller: one LiveSession, its translator chosen now. It is made only
+    while the speech model of every source that is on is on this PC; loading one is never waited for.
 
     Every session counts into the one usage counter the app made: each counter
     reads the counts file once and writes its whole copy back, so two would
@@ -81,13 +55,16 @@ def session_maker(ui: queue.Queue, speech: SpeechModel, default_folder: Path, us
     """
 
     def new_session(settings: dict, tell) -> LiveSession:
+        for heard in hearing(settings).values():
+            if unusable := speech.missing(*heard):
+                raise unusable
         recognition = settings["recognition"]
-        engines = speech.ready(tell, recognition["threads"], recognition["line_closing_silence"])
+        speech.use(recognition["threads"], recognition["line_closing_silence"])
         provider, problem = provider_for(settings["translator"])
         if provider is None:
             tell(f"{problem} Original subtitles continue without translation.")
-        return LiveSession(settings, engines, ui, open_sinks=partial(open_sinks, settings, ui.put, default_folder),
-                           provider=provider, usage=usage)
+        return LiveSession(settings, speech.engine, ui, open_sinks=partial(open_sinks, settings, ui.put, default_folder),
+                           provider=provider, usage=usage, release=speech.release)
 
     return new_session
 
@@ -203,7 +180,6 @@ def run_app(argv: list[str] | None = None) -> int:
 
     from realtime_subtitles.app.controller import Controller
     from realtime_subtitles.app.lookups import Lookups
-    from realtime_subtitles.infra import wording
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.settings import load_settings, save_setting
@@ -235,10 +211,10 @@ def run_app(argv: list[str] | None = None) -> int:
     tray, hotkeys, ui = Tray(), HotkeyHost(), queue.Queue()
     default_folder = resolve(load_defaults()["save_folder"]["path"])
     usage = Usage(usage_file())  # one for the whole app: sessions and lookups count into it (#7)
-    controller = Controller(settings, session_maker(ui, SpeechModel(), default_folder, usage), save_setting,
-                            window, tray, hotkeys, os.startfile, default_folder)
+    speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
+    controller = Controller(settings, session_maker(ui, speech, default_folder, usage), save_setting,
+                            window, tray, hotkeys, os.startfile, default_folder, speech.missing)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put,
-                      interface_is_chinese=wording.language() != wording.ENGLISH,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
     popup = LookupPopup(give_back=lambda: link.give_back())
@@ -252,8 +228,9 @@ def run_app(argv: list[str] | None = None) -> int:
     link = LookupLink(lookups, popup, history=history)
     controller.lookup_asked.connect(link.look_up)
     popup.chosen.connect(lookups.choose)
+    popup.language_chosen.connect(lookups.choose_language)
     popup.quiet_asked.connect(lambda: controller.apply_setting("lookups", "tell_pushed_out", False))
-    pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show)
+    pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
     settings_window = SettingsWindow(settings)
     settings_window.changed.connect(controller.apply_setting)
     settings_window.restart_asked.connect(controller.restart)
@@ -261,6 +238,7 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.running_changed.connect(settings_window.set_running)
     controller.hotkey_problem.connect(settings_window.show_hotkey_problem)
     tray.open_settings.connect(settings_window.open)
+    window.all_languages_asked.connect(settings_window.open_languages)
     switch_window = SwitchTranslatorWindow(settings)
     controller.offer_switch.connect(switch_window.open)
     switch_window.chosen.connect(controller.switch_translator)  # B2: only the user's click switches
@@ -271,8 +249,15 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.finished.connect(switch_window.close)
     controller.message.connect(lambda text: tray.icon.showMessage(APP_NAME, text))
     controller.finished.connect(settings_window.close)  # its level meter lets go of the microphone
-    download_window = ModelDownloadWindow()
-    controller.model_needed.connect(download_window.open)
+    download_window = ModelDownloadWindow(folder=settings["speech_models"]["folder"])
+    download_window.changed.connect(controller.apply_setting)  # another folder for the speech models
+    controller.setting_changed.connect(download_window.reflect)
+    download_window.working.connect(lambda on: settings_window.models_folder.set_enabled(not on))  # one at a time
+    settings_window.models_folder.busy.connect(download_window.hold)
+    controller.model_needed.connect(download_window.ask)
+    controller.running_changed.connect(download_window.set_running)
+    download_window.ready.connect(controller.model_ready)
+    download_window.declined.connect(controller.model_declined)
     controller.finished.connect(download_window.close)  # a download in progress stops; what arrived is kept
     test_window = TestMyPcWindow(settings)
     tray.test_my_pc.connect(test_window.open)
@@ -283,8 +268,7 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.finished.connect(lambda: app.exit(RESTART if controller.restarting else 0))
     pump.start()
     controller.launch()
-    if plan_download().needed:  # a quick look by size; a Start checks every byte
-        download_window.open()
+    controller.ask_for_models()
     code = app.exec()
     pump.stop()
     return code

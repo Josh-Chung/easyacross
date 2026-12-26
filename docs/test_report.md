@@ -4,7 +4,7 @@ So far this report holds Step 3's performance measurements: against its
 targets as restated on 2026-12-13, and, from "Step 3 as restated on
 2026-12-14" on, against its targets as they stand now
 (`.workflow-references/phase-2-execution.md` Step 3). The milestone gates' evidence is in
-[`MEMORY-archive.md`](../MEMORY-archive.md); the earlier runs, against the
+[`MEMORY-archive-history.md`](../MEMORY-archive-history.md); the earlier runs, against the
 targets as first written, are in [performance-report.md](performance-report.md).
 The last section is Step 5 for selection translation (issue #7).
 

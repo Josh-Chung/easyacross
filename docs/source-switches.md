@@ -135,7 +135,8 @@ what a switch does; the new parts only call it and show its result.
 
 ### Features
 
-**F1. Two switch buttons on the window** (`ui/subtitle_window.py`)
+**F1. Two switch buttons on the window** (`ui/subtitle_window.py`; since
+2026-12-20 `ui/window_controls.py`)
 
 - "PC" and "Mic" (`SHORT_LABELS`) after Start and Stop, in the same row.
   The row's gap between the two pairs is wider than the gap inside each

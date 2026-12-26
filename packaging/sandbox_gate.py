@@ -50,7 +50,7 @@ NON_ADMIN_LEVEL = "0x20000"
 INSTALL_WAIT_PINGS = 600  # about 10 minutes for the silent install, one ping a second
 TEST_WAV = r"_internal\test_audio\zh_en_librivox.wav"
 TIMEOUT_SECONDS = 600
-RELEASE_TIMEOUT_SECONDS = 3000  # the first-run download fetches 615 MB; Test my PC may take 3 runs of about 6 minutes
+RELEASE_TIMEOUT_SECONDS = 3000  # the first-run download fetches 134 MB; Test my PC may take 3 runs of about 6 minutes
 UNINSTALL_KEY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\RealtimeSubtitles-c22f767b-eb27-43df-ae92-05e4c2becd3b_is1"
 STEPS = ("install", "download", "decode", "test_my_pc", "uninstall")
 KEPT = ("program: removed", "models: removed", "test slice: removed", "test results: kept", "save folder: kept",
@@ -148,6 +148,10 @@ def install_script(installer_name: str) -> str:
 
 def release_script(installer_name: str) -> str:
     """The script the sandbox runs at logon for the release gate (M6)."""
+    from realtime_subtitles.recognition import models as model_list
+
+    spec = model_list.load_model_spec()
+    encoder = f"{spec.key}\\{spec.path_of(Path(), 'encoder')}"
     save_marker = r"%USERPROFILE%\Documents\Realtime Subtitles\kept-by-uninstall.txt"
     settings_marker = r"%APPDATA%\RealtimeSubtitles\kept-by-uninstall.txt"
     models = r"%LOCALAPPDATA%\RealtimeSubtitles\models"
@@ -195,7 +199,7 @@ def release_script(installer_name: str) -> str:
         + f'"%APP%\\RealtimeSubtitles-cli.exe" --test-my-pc --minutes {GATE_MINUTES} > %R%\\test_my_pc.txt 2>&1\n'
         + record_exit_code(r"%R%\test_my_pc_code.txt") + "\n"
         + 'if exist "%APP%\\THIRD-PARTY-NOTICES.txt" (> %R%\\notices.txt echo present) else (> %R%\\notices.txt echo missing)\n'
-        + f'if exist "{models}\\x-asr-zh-en-480ms\\encoder-480ms.onnx" (> %R%\\models_before.txt echo present)'
+        + f'if exist "{models}\\{encoder}" (> %R%\\models_before.txt echo present)'
         " else (> %R%\\models_before.txt echo missing)\n"
         + '"%APP%\\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="%R%\\uninstall.log"\n'
         + record_exit_code(r"%R%\uninstall_code.txt") + "\n"
@@ -297,7 +301,7 @@ def main_release() -> int:
     config = results / "release.wsb"
     config.write_text(release_config(installer.parent, results), encoding="utf-8")
     subprocess.Popen(["WindowsSandbox.exe", str(config)])
-    print("Windows Sandbox started: install, download (615 MB), decode, Test my PC, uninstall ...", flush=True)
+    print("Windows Sandbox started: install, download (134 MB), decode, Test my PC, uninstall ...", flush=True)
     if not wait_for(results / "done.txt", RELEASE_TIMEOUT_SECONDS):
         print(f"Timed out after {RELEASE_TIMEOUT_SECONDS} s; see {results}")
         return 1

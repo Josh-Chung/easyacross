@@ -2,7 +2,7 @@
 
 import pytest
 
-from realtime_subtitles.pctest.scoring import Score, score, tokens
+from realtime_subtitles.pctest.scoring import Score, first_units_right, score, tokens
 
 
 def test_chinese_counts_by_character_and_english_by_word():
@@ -11,6 +11,22 @@ def test_chinese_counts_by_character_and_english_by_word():
 
 def test_punctuation_case_and_full_width_letters_are_ignored():
     assert tokens("Hello, World! 你好。ＰＲ “I’m” fine.") == ["hello", "world", "你", "好", "pr", "i'm", "fine"]
+
+
+def test_japanese_and_korean_count_by_character_and_other_scripts_by_word():
+    """Issue #2, as the new model's maker counts them: characters for Japanese and Korean, words otherwise."""
+    assert tokens("東京へ、行きます。") == ["東", "京", "へ", "行", "き", "ま", "す"]
+    assert tokens("안녕 하세요.") == ["안", "녕", "하", "세", "요"]
+    assert tokens("L’été, c'est déjà fini !") == ["l'été", "c'est", "déjà", "fini"]
+    assert tokens("Это русский, 3 слова") == ["это", "русский", "3", "слова"]
+    assert tokens("यह हिंदी है।") == ["यह", "हिंदी", "है"]  # vowel signs stay inside their word
+
+
+def test_the_first_units_are_judged_apart_from_the_rest():
+    assert first_units_right("東京へ行きます", "東京へ行った", 4) == 4
+    assert first_units_right("東京へ行きます", "行きます", 4) == 1  # the pause ate the first three
+    assert first_units_right("東京へ行きます", "", 4) == 0
+    assert first_units_right("東京へ行きます", "え東京へ行きます", 4) == 3  # a word that was not said counts against them
 
 
 def test_an_exact_match_scores_zero():

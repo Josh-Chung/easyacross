@@ -22,7 +22,7 @@ without a preset gets a plain request, so no option it rejects is sent.
 
 import anthropic
 
-from realtime_subtitles.translation.prompt import system_prompt, user_message
+from realtime_subtitles.translation.prompt import read_reply, system_prompt, user_message
 from realtime_subtitles.translation.provider import (KeyRejected, ProviderError, ProviderReply, RateLimited, Refused,
                                                      TranslationRequest)
 
@@ -76,6 +76,8 @@ class ClaudeTranslator:
         if response.stop_reason == "refusal":
             raise Refused("refusal")
         text = "".join(block.text for block in response.content if block.type == "text").strip()
-        if not text:
+        text, into = read_reply(request, text)
+        if not text and into != "":
             raise Refused("empty translation")
-        return ProviderReply(text, input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens)
+        return ProviderReply(text, input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens,
+                             into=into)

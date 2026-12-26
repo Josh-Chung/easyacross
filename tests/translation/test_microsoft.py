@@ -13,6 +13,7 @@ import pytest
 
 from realtime_subtitles.pipeline.coordinator import Line
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, RecognitionEvent
+from realtime_subtitles.translation.direction import Targets
 from realtime_subtitles.translation.microsoft import MicrosoftTranslator
 from realtime_subtitles.translation.provider import (KeyRejected, ProviderError, QuotaExceeded, RateLimited, Refused,
                                                      TranslationRequest)
@@ -39,7 +40,7 @@ def error(status, code, headers=None):
     return lambda record: (status, headers or {}, {"error": {"code": code, "message": "stub error"}})
 
 
-def request(text="hello there", source="en", target="zh"):
+def request(text="hello there", source="en", target="zh-Hans"):
     return TranslationRequest(text, source, target, context=("an earlier line",))
 
 
@@ -71,11 +72,21 @@ def test_a_connection_stays_open_through_a_pause_in_speech(stub_server, monkeypa
 
 def test_chinese_goes_out_as_zh_hans_and_a_region_is_sent_when_set(stub):
     server = stub()
-    MicrosoftTranslator(KEY, region="eastasia", endpoint=server.url).translate(request("你好", "zh", "en"), timeout=2.0)
+    MicrosoftTranslator(KEY, region="eastasia", endpoint=server.url).translate(request("你好", "zh-Hans", "en"), timeout=2.0)
     record = server.records[0]
     assert record["headers"]["Ocp-Apim-Subscription-Region"] == "eastasia"
     assert record["body"]["inputs"][0]["language"] == "zh-Hans"
     assert record["body"]["inputs"][0]["targets"] == [{"language": "en"}]
+
+
+def test_a_text_in_an_unknown_language_is_sent_without_one_and_the_answer_names_it(stub):
+    """Issue #2, PRD F4. The reply's shape is the real service's (checked live 2026-12-20)."""
+    server = stub(lambda record: (200, {}, {"value": [{"detectedLanguage": {"language": "fr", "score": 0.97},
+                                                       "translations": [{"text": "hello", "language": "en"}]}]}))
+    asked = TranslationRequest("bonjour", "", "en", targets=Targets("fr", "en"))
+    reply = MicrosoftTranslator(KEY, endpoint=server.url).translate(asked, timeout=2.0)
+    assert server.records[0]["body"] == {"inputs": [{"text": "bonjour", "targets": [{"language": "en"}]}]}
+    assert (reply.text, reply.detected, reply.score) == ("hello", "fr", 0.97)
 
 
 def test_without_a_metered_header_the_characters_are_counted_locally(stub):
@@ -132,7 +143,7 @@ def test_no_server_is_a_failure_worth_retrying():
 def test_the_counter_matches_the_characters_sent(stub, tmp_path):
     server, inbox = stub(), queue.Queue()
     usage = Usage(tmp_path / "usage.json", today=lambda: date(2026, 12, 10))
-    translator = Translator(MicrosoftTranslator(KEY, endpoint=server.url), ("en", "zh"), usage=usage)
+    translator = Translator(MicrosoftTranslator(KEY, endpoint=server.url), Targets("zh-Hans", "en"), usage=usage)
     translator.start()
     texts = ["hello there", "这个 PR 我等下 review", "a third line", "好的"]
     for number, text in enumerate(texts, 1):

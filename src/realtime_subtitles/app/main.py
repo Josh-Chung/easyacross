@@ -94,8 +94,11 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--session", type=float, metavar="SECONDS", help="run a live session: both sources, subtitles printed")
     mode.add_argument("--download-model", action="store_true",
                       help="download the speech model into your models folder (or --model-dir), checking every file")
+    mode.add_argument("--remove-models", action="store_true", help=argparse.SUPPRESS)  # for the uninstaller (PK2)
     mode.add_argument("--test-my-pc", action="store_true",
                       help="measure how well this PC keeps up, and get settings advice (10 minutes, up to 30)")
+    parser.add_argument("--my-languages", action="store_true",
+                        help="with --test-my-pc: measure the speech models of your own languages (one run more on a PC short of memory)")
     mode.add_argument("--set-key", choices=sorted(PROVIDERS), metavar="PROVIDER",
                       help=f"keep a translation key in Windows Credential Manager ({', '.join(sorted(PROVIDERS))})")
     mode.add_argument("--translate-test", choices=sorted(PROVIDERS), metavar="PROVIDER",
@@ -153,10 +156,14 @@ def main(argv: list[str] | None = None) -> int:
         return code
     if args.decode_wav is not None:
         return _decode_command(args.decode_wav, args.model_dir, args.out)
+    if args.remove_models:
+        from realtime_subtitles.app.model_folder import remove_models
+
+        return remove_models()
     if args.download_model:
         return model_download.download_command(folder=args.model_dir)
     if args.test_my_pc:
-        return test_my_pc_command.command(sys.stdout, minutes=args.minutes, report=args.report)
+        return test_my_pc_command.command(sys.stdout, minutes=args.minutes, report=args.report, mine=args.my_languages)
     if args.read_selection is not None:
         return read_selection.read_selection_command(args.read_selection, sys.stdout)
     if args.check_clipboard_history:

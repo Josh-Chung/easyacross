@@ -1,4 +1,4 @@
-# The subtitle window (ui/subtitle_window.py) and its marks (ui/subtitle_model.py), Simplified Chinese.
+# The subtitle window (ui/subtitle_window.py), its buttons (ui/window_controls.py) and its marks (ui/subtitle_model.py), Simplified Chinese.
 "Start" = "开始"
 "Stop" = "停止"
 "PC" = "系统音"
@@ -10,3 +10,11 @@
 "Translation paused" = "翻译已暂停"
 "Translator key rejected" = "翻译服务密钥被拒绝"
 "(not translated)" = "（未翻译）"
+"Lighter" = "轻量"
+"One lighter model hears both languages: more mistakes, but it needs less memory." = "用一个较轻的模型识别两种语言：错误较多，但占用内存较少。"
+"Detect automatically" = "自动检测"
+"Choosing the language is more accurate." = "自己选择语言会更准确。"
+"PC audio: {language}" = "系统音频：{language}"
+"Microphone: {language}" = "麦克风：{language}"
+"Translate into: {language}" = "翻译成：{language}"
+"All languages..." = "所有语言..."
