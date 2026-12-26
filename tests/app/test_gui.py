@@ -240,7 +240,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
     monkeypatch.setenv("APPDATA", str(tmp_path / "settings"))  # the user's own settings are never read or written
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr("PySide6.QtWidgets.QApplication", RunningApp(qapp, steps))
-    monkeypatch.setattr(controllers, "Controller", lambda *args: keep("controller", build(*args)))
+    monkeypatch.setattr(controllers, "Controller", lambda *args, **more: keep("controller", build(*args, **more)))
     monkeypatch.setattr(settings_window, "SettingsWindow", lambda settings: keep("settings", build_settings(
         settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys())))
     monkeypatch.setattr(model_download_window, "ModelDownloadWindow", lambda **asked: keep("download", build_download(**asked)))

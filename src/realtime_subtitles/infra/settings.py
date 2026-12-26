@@ -18,6 +18,7 @@ import os
 import sys
 import tomllib
 from pathlib import Path
+from typing import Callable
 
 from realtime_subtitles.infra.paths import settings_root
 
@@ -70,6 +71,19 @@ def save_setting(section: str, key: str, value, path: Path | None = None) -> Non
     path = path or user_settings_path()
     choices = _user_choices(path)
     choices.setdefault(section, {})[key] = value
+    _write(choices, path)
+
+
+def forget_choices(gone: Callable[[str, str], bool], path: Path | None = None) -> None:
+    """Drop the choices gone(section, key) names, in one write: their defaults hold again, a later version's too.
+    The file keeps its version; without one it would count as an old one, with the languages of that time."""
+    path = path or user_settings_path()
+    choices = {section: {key: value for key, value in values.items() if not gone(section, key)}
+               for section, values in _user_choices(path).items()}
+    _write({section: values for section, values in choices.items() if values}, path)
+
+
+def _write(choices: dict, path: Path) -> None:
     choices["settings_file"] = {"version": VERSION}
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
