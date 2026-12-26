@@ -134,15 +134,17 @@ tray). Each test is seen failing before its code.
   in the page's own words ("Off", "Follow Windows (English)").
 - For the full reset: the pages with changes; "Translate into" now and after;
   whether the subtitle window moves; and one line on what stays.
-- **Restore** and **Cancel**; Cancel has the focus, and Esc cancels.
+- **Restore** and **Cancel**, in the middle; Cancel is filled with the accent
+  color and is what Enter picks, and Esc cancels.
 - While a file is being recorded and its saving goes off, a line says that
   the recording stops now.
 - Many rows scroll; the buttons always show.
 
 **F4. The buttons** (`ui/settings_parts.py`, `ui/settings_general.py`)
 
-- **Restore defaults** is the last thing on each page, apart from the other
-  groups. **Reset all settings...** is in a group of its own on General.
+- **Restore defaults** is in the last group of each page, Defaults;
+  **Reset all settings...** is beside it on General. They stand in the middle,
+  since they belong to the whole page and not to one row (Josh, 2026-12-26).
 - Gray while every value equals its default, however it came to be so.
 
 **F5. Applying it** (new: `app/reset.py`, called by `app/controller.py`)
