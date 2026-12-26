@@ -7,7 +7,7 @@
 "Restore" = "還原"
 "On" = "開啟"
 "Empty" = "空白"
-"Each provider's preset" = "各供應商的預設模型"
+"Each provider's preset" = "各服務供應商的預設模型"
 "The listed prices" = "官方標價"
 "Your own: {models}" = "自訂：{models}"
 "Puts back the settings on this page. It shows what will change and asks first." = "把本頁的設定還原為預設值。會先顯示將變更的內容並詢問你。"
