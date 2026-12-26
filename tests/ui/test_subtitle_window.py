@@ -1,10 +1,11 @@
 """The subtitle window: always on top, click-through when locked, painted from the model in the live Look (DI1-DI3, V1)."""
 
+import time
 from dataclasses import replace
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import QAbstractAnimation, QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QEnterEvent, QFontMetricsF, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -290,8 +291,17 @@ def show(window, *items) -> None:
     window.refresh()
 
 
+def settle(window) -> None:
+    """Wait for the glide itself to end: on a busy PC it can take longer than MOTION_SCROLL_MS."""
+    deadline = time.monotonic() + 10.0
+    QTest.qWait(20)
+    while window._glide.state() != QAbstractAnimation.State.Stopped:
+        assert time.monotonic() < deadline, "the glide never ended"
+        QTest.qWait(20)
+
+
 def settled_top(window) -> float:
-    QTest.qWait(tokens.MOTION_SCROLL_MS + 150)
+    settle(window)
     return text_top(window)
 
 

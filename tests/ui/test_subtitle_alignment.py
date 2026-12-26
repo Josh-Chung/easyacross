@@ -3,12 +3,11 @@
 import numpy as np
 import pytest
 from PySide6.QtGui import QImage
-from PySide6.QtTest import QTest
 
 from realtime_subtitles.pipeline.coordinator import TRANSLATED
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, SHORT_LABELS, RecognitionEvent
-from realtime_subtitles.ui import theme, tokens
-from tests.ui.test_subtitle_window import FIRST, glide_window, line, picture, show  # noqa: F401 (a fixture)
+from realtime_subtitles.ui import theme
+from tests.ui.test_subtitle_window import FIRST, glide_window, line, picture, settle, show  # noqa: F401 (a fixture)
 
 LONG = ("我觉得可以，不过在改任何一行代码之前，我们先写一个很小的测试，看着它失败，然后再动手，这样每一步都有依据，"
         "以后谁来接手都能看明白当时为什么要这样做")
@@ -47,7 +46,7 @@ def translation_ink(window, qapp, translation: str) -> np.ndarray:
     for text in (translation, ""):
         window.model.reset()
         show(window, line(1, "one", translation=text, status=TRANSLATED))
-        QTest.qWait(tokens.MOTION_SCROLL_MS + 100)
+        settle(window)
         shot = picture(window, qapp).convertToFormat(QImage.Format.Format_RGB32)
         shots.append(np.frombuffer(shot.constBits(), np.uint8).reshape(shot.height(), -1, 4)[:, :, :3].astype(int))
     if shots[0].shape != shots[1].shape:

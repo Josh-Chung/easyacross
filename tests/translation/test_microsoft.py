@@ -21,6 +21,7 @@ from realtime_subtitles.translation.quota import Usage
 from realtime_subtitles.translation.translator import Translator
 
 KEY = "stub-key-0123456789abcdef"
+REPLY_SECONDS = 30.0  # only a limit: the stub answers at once, but a busy PC took over 2 s
 
 
 def translated(record):
@@ -46,7 +47,7 @@ def request(text="hello there", source="en", target="zh-Hans"):
 
 def test_a_final_is_sent_as_the_2026_06_06_api_asks(stub):
     server = stub()
-    reply = MicrosoftTranslator(KEY, endpoint=server.url).translate(request(), timeout=2.0)
+    reply = MicrosoftTranslator(KEY, endpoint=server.url).translate(request(), timeout=REPLY_SECONDS)
     record = server.records[0]
     assert record["path"] == "/translate" and record["query"] == {"api-version": ["2026-06-06"]}
     assert record["headers"]["Ocp-Apim-Subscription-Key"] == KEY
@@ -62,9 +63,9 @@ def test_a_connection_stays_open_through_a_pause_in_speech(stub_server, monkeypa
     server = stub_server(translated, keep_alive=True)
     translator = MicrosoftTranslator(KEY, endpoint=server.url)
     try:
-        translator.translate(request(), timeout=2.0)
+        translator.translate(request(), timeout=REPLY_SECONDS)
         time.sleep(6.0)  # longer than httpx2's default
-        translator.translate(request(), timeout=2.0)
+        translator.translate(request(), timeout=REPLY_SECONDS)
     finally:
         translator.close()
     assert (len(server.records), server.connections) == (2, 1)
@@ -72,7 +73,7 @@ def test_a_connection_stays_open_through_a_pause_in_speech(stub_server, monkeypa
 
 def test_chinese_goes_out_as_zh_hans_and_a_region_is_sent_when_set(stub):
     server = stub()
-    MicrosoftTranslator(KEY, region="eastasia", endpoint=server.url).translate(request("你好", "zh-Hans", "en"), timeout=2.0)
+    MicrosoftTranslator(KEY, region="eastasia", endpoint=server.url).translate(request("你好", "zh-Hans", "en"), timeout=REPLY_SECONDS)
     record = server.records[0]
     assert record["headers"]["Ocp-Apim-Subscription-Region"] == "eastasia"
     assert record["body"]["inputs"][0]["language"] == "zh-Hans"
@@ -84,14 +85,14 @@ def test_a_text_in_an_unknown_language_is_sent_without_one_and_the_answer_names_
     server = stub(lambda record: (200, {}, {"value": [{"detectedLanguage": {"language": "fr", "score": 0.97},
                                                        "translations": [{"text": "hello", "language": "en"}]}]}))
     asked = TranslationRequest("bonjour", "", "en", targets=Targets("fr", "en"))
-    reply = MicrosoftTranslator(KEY, endpoint=server.url).translate(asked, timeout=2.0)
+    reply = MicrosoftTranslator(KEY, endpoint=server.url).translate(asked, timeout=REPLY_SECONDS)
     assert server.records[0]["body"] == {"inputs": [{"text": "bonjour", "targets": [{"language": "en"}]}]}
     assert (reply.text, reply.detected, reply.score) == ("hello", "fr", 0.97)
 
 
 def test_without_a_metered_header_the_characters_are_counted_locally(stub):
     server = stub(lambda record: (200, {}, {"value": [{"translations": [{"text": "你好", "language": "zh-Hans"}]}]}))
-    assert MicrosoftTranslator(KEY, endpoint=server.url).translate(request("hello"), timeout=2.0).characters == 5
+    assert MicrosoftTranslator(KEY, endpoint=server.url).translate(request("hello"), timeout=REPLY_SECONDS).characters == 5
 
 
 @pytest.mark.parametrize("respond, raised", [
@@ -106,17 +107,17 @@ def test_without_a_metered_header_the_characters_are_counted_locally(stub):
 def test_each_answer_becomes_the_right_kind_of_failure(stub, respond, raised):
     server = stub(respond)
     with pytest.raises(raised) as caught:
-        MicrosoftTranslator(KEY, endpoint=server.url).translate(request(), timeout=2.0)
+        MicrosoftTranslator(KEY, endpoint=server.url).translate(request(), timeout=REPLY_SECONDS)
     assert type(caught.value) is raised
     assert KEY not in str(caught.value) and "hello" not in str(caught.value)
 
 
 def test_a_rate_limit_carries_its_wait(stub):
     with pytest.raises(RateLimited) as caught:
-        MicrosoftTranslator(KEY, endpoint=stub(error(429, 429001, {"Retry-After": "2"})).url).translate(request(), timeout=2.0)
+        MicrosoftTranslator(KEY, endpoint=stub(error(429, 429001, {"Retry-After": "2"})).url).translate(request(), timeout=REPLY_SECONDS)
     assert caught.value.retry_after == 2.0
     with pytest.raises(RateLimited) as caught:
-        MicrosoftTranslator(KEY, endpoint=stub(error(429, 429000)).url).translate(request(), timeout=2.0)
+        MicrosoftTranslator(KEY, endpoint=stub(error(429, 429000)).url).translate(request(), timeout=REPLY_SECONDS)
     assert caught.value.retry_after is None
 
 
@@ -170,9 +171,9 @@ def test_a_warm_up_keeps_the_translation_s_connection_open_and_sends_no_key_and_
     server = stub_server(languages_or_translated, keep_alive=True)
     translator = MicrosoftTranslator(KEY, region="eastasia", endpoint=server.url)
     try:
-        assert translator.warm(timeout=2.0) is True
-        assert translator.warm(timeout=2.0) is True
-        translator.translate(request(), timeout=2.0)
+        assert translator.warm(timeout=REPLY_SECONDS) is True
+        assert translator.warm(timeout=REPLY_SECONDS) is True
+        translator.translate(request(), timeout=REPLY_SECONDS)
     finally:
         translator.close()
     first, second, translation = server.records
@@ -196,8 +197,8 @@ def test_the_connections_opened_are_counted_so_the_log_can_tell_a_held_one(stub_
     counts = []
     try:
         assert translator.connections == 0
-        for send in (lambda: translator.translate(request(), timeout=2.0), lambda: translator.warm(timeout=2.0),
-                     lambda: translator.translate(request(), timeout=2.0)):
+        for send in (lambda: translator.translate(request(), timeout=REPLY_SECONDS), lambda: translator.warm(timeout=REPLY_SECONDS),
+                     lambda: translator.translate(request(), timeout=REPLY_SECONDS)):
             send()
             counts.append(translator.connections)
     finally:

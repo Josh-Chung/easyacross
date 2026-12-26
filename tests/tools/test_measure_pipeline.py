@@ -301,9 +301,16 @@ class Noted:
         return self.engine.finish()
 
 
-def noted_run(seconds, provider=None):
+class OneLineEngine(WordEngine):
+    """Closes its first line about 1.4 s into the run, then says nothing more."""
+
+    def accept(self, samples):
+        return super().accept(samples) if self.chunks < 3 else []
+
+
+def noted_run(seconds, provider=None, engine=WordEngine):
     spoken = SpokenTimes()
-    return mp.measure(seconds, load_defaults(), lambda source: Noted(WordEngine(source), spoken),
+    return mp.measure(seconds, load_defaults(), lambda source: Noted(engine(source), spoken),
                       np.zeros(16000, np.float32), out=lambda line: None, provider=provider, spoken=spoken)
 
 
@@ -337,7 +344,8 @@ class InstantProvider:
 
 
 def test_a_short_run_with_a_translator_times_each_source_s_translations():
-    result = noted_run(2.5, provider=InstantProvider())
+    # No line near the run's end: one shown just before it can have its attempt just after, which is not counted.
+    result = noted_run(2.5, provider=InstantProvider(), engine=OneLineEngine)
     assert {d.source for d in result.timer.translations} == {PC_AUDIO, MICROPHONE}
     assert result.timer.not_translated == 0 and max(d.seconds for d in result.timer.translations) < 0.5
     assert len(result.attempts) == result.timer.sent and {ended for _, _, ended in result.attempts} == {OK}
