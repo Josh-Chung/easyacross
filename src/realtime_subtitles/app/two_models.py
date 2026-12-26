@@ -74,3 +74,13 @@ def hearing(settings: dict) -> dict[str, Heard]:
     """How each source that is on is heard."""
     lighter = heavy(settings) and wants_lighter(settings)
     return {source: Heard(spoken, lighter) for source, spoken in _spoken(settings).items()}
+
+
+def needs(settings: dict, source: str = "") -> list[Heard]:
+    """What needs a speech model: how the source is heard, on or not, and the others in a heavy mix that is heard the
+    lighter way. With no source, every one that is on."""
+    heard = hearing(settings)
+    if not source:
+        return list(heard.values())
+    own = heard.get(source) or Heard(spoken_now(settings, source), False)
+    return [own] + [other for name, other in heard.items() if name != source and other.lighter]
