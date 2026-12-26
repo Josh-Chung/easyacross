@@ -5,7 +5,7 @@ import queue
 
 import pytest
 
-from realtime_subtitles.app import controller, live
+from realtime_subtitles.app import live, notices
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.pipeline.stream_worker import FALLING_BEHIND, StreamNotice, stream_message
@@ -234,7 +234,7 @@ def test_lighter_goes_back_while_its_model_waits_for_a_download(choosing, qapp):
 
 
 def test_short_of_memory_falling_behind_offers_the_lighter_way_once_and_only_a_click_takes_it(choosing, qapp, monkeypatch):
-    monkeypatch.setattr(controller, "short_of_memory", lambda: True)
+    monkeypatch.setattr(notices, "short_of_memory", lambda: True)
     behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
     choosing.notice(behind)  # nothing runs
     heavy_session(choosing)
@@ -252,7 +252,7 @@ def test_short_of_memory_falling_behind_offers_the_lighter_way_once_and_only_a_c
 
 def test_with_memory_to_spare_falling_behind_advises_one_source_and_a_click_changes_nothing(choosing, qapp, monkeypatch):
     """The lighter model is more work for the processor: it would make a slow PC slower (measured 2026-12-26)."""
-    monkeypatch.setattr(controller, "short_of_memory", lambda: False)
+    monkeypatch.setattr(notices, "short_of_memory", lambda: False)
     behind = StreamNotice(PC_AUDIO, FALLING_BEHIND, stream_message(FALLING_BEHIND, PC_AUDIO))
     heavy_session(choosing)
     choosing.notice(behind)
