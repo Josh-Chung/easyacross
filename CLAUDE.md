@@ -259,9 +259,11 @@ Scratch work never outlives the task that created it.
 | `.workflow-references/translation.md` | TR1-TR9: finals only, language pair, direction rule, providers, connectors and presets, regions, quota, failures, keys | Before translation code or tests, a provider change, or key storage |
 | `.workflow-references/subtitle-output.md` | DI1-DI4 window, themes, layout, tray; TF1-TF5 transcript file; AF1-AF5 audio file; SF1-SF3 save folder | Before window, tray, settings or saved-file work |
 | `.workflow-references/packaging-and-release.md` | PK1-PK7: build, installer, first run, licenses, sandbox test, unsigned builds, friends' README | Before building the exe or installer, and before any release |
-| `.workflow-references/visual-presentation.md` | Direction rules (proposals before building, named house-style defaults avoided), token rules (every value a named token, role-based naming, one restricted value set per dimension), color rules (Morandi default, base-color budget), structure rules (hierarchy, spacing, alignment, type scale), categorized display rules, and V1 for the subtitle window | Before producing any visual output |
+| `.workflow-references/visual-presentation.md` | Direction, token, color, structure and categorized display rules, and V1 for the subtitle window | Before producing any visual output |
 | `.workflow-references/glossary.md` | Canonical terms and the variants not to use | Writing code comments, docs, labels or reports; checking term consistency |
-| `.workflow-references/GIT_WORKFLOW.md` | Git workflow, branching, commit, merge conventions | Before any git operation; session start (update from the remote, `A.9`) |
+| `.workflow-references/GIT_WORKFLOW.md` | Branching, commit, merge conventions | Before any git operation; session start (update from the remote, `A.9`) |
+| `.workflow-references/git-setup.md` | New-repository files, each device's settings and hooks, protecting `main` | Repo init (`A.2`), a failed per-device check, or a remote first connected |
+| `.workflow-references/git-recovery.md` | Undo, lost work, leaked secrets, the forced push | Before undoing anything; a secret was committed |
 
 **On session start:** update from the remote first
 (`.workflow-references/GIT_WORKFLOW.md` `A.9`, when the repo has one), so no
@@ -367,7 +369,6 @@ Read `.workflow-references/phase-2-execution.md` and follow steps 1-6.
 | Escalates | The PC test's model choice, a license decision, a preset that cannot be verified, a PC that fails the speed bar, scope routes (B6), merges, pushes, branch deletion, BLOCKED verifications |
 | Memory | Hybrid; R/W `MEMORY.md` all four categories; single agent |
 | Git mode | Solo; Conventional Commits; one commit = one logical change |
-| Git ref | Read `.workflow-references/GIT_WORKFLOW.md` before any git operation |
 | Git boundary | Does NOT push, merge, or delete branches without user approval; a fetch and a fast-forward when updating from the remote (`GIT_WORKFLOW.md` `A.9`) are not merges |
 
 **Failure:** on tool failure, stop that step, report the exact error and its
