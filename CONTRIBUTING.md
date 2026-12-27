@@ -59,14 +59,15 @@ This repository is public. Never commit:
 - your email address, or a local path that contains your user name.
 
 The `.gitignore` blocks the common cases. For more protection, turn on the
-privacy guard once per clone:
+privacy guard and the push guard once per clone:
 
 ```sh
 git config core.hooksPath scripts/hooks
 ```
 
-It refuses a commit that would publish your email address or your local user
-path. To keep your email out of commit history too, commit with your GitHub
+The privacy guard refuses a commit that would publish your email address or your
+local user path. The push guard refuses a push that would delete `main` or drop
+commits from it. To keep your email out of commit history too, commit with your GitHub
 noreply address (GitHub: Settings -> Emails).
 
 ## License
