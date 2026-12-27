@@ -1,0 +1,53 @@
+#!/bin/sh
+# Protect the server's main branch from accidents.
+# Turn it on once per clone:  git config core.hooksPath scripts/hooks
+#
+# Refuses two things on the main branch, named "main" or "master":
+#   1. deleting it
+#   2. a push that would drop commits the server already has (a forced push)
+# Everything else passes: normal pushes, other branches, tags, first pushes.
+#
+# This is a seat belt, not a lock. When you have read the list of commits and
+# really mean it, skip the hook for one push with: git push --no-verify ...
+
+remote=$1
+refs=$(cat)
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case $remote_ref in refs/heads/main|refs/heads/master) ;; *) continue ;; esac
+    name=${remote_ref#refs/heads/}
+
+    # An all-zero id means "nothing": no local side = delete, no remote = new.
+    case $local_sha in *[!0]*) ;; *)
+        echo "BLOCKED: this push would DELETE $name on '$remote'." >&2
+        exit 1 ;;
+    esac
+    case $remote_sha in *[!0]*) ;; *) continue ;; esac
+
+    if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        echo "BLOCKED: '$remote' has commits on $name that you have not seen." >&2
+        echo "Run 'git fetch' first, then look at them." >&2
+        exit 1
+    fi
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+        echo "BLOCKED: this push would remove these commits from $name on '$remote':" >&2
+        git --no-pager log --format='  %h %ad %an: %s' --date=short -n 20 \
+            "$local_sha..$remote_sha" >&2
+        echo "  (total: $(git rev-list --count "$local_sha..$remote_sha"))" >&2
+        echo "If you really mean it, repeat the push with --no-verify." >&2
+        exit 1
+    fi
+done <<REFS
+$refs
+REFS
+
+# Git LFS uploads large files through a pre-push hook of its own. This file has
+# taken that name, so hand over to LFS in repositories that use it.
+if git grep -q 'filter=lfs' HEAD -- '.gitattributes' '*/.gitattributes' 2>/dev/null; then
+    command -v git-lfs >/dev/null 2>&1 || git lfs version >/dev/null 2>&1 || {
+        echo "BLOCKED: this repository uses Git LFS, but git-lfs was not found." >&2
+        exit 1
+    }
+    printf '%s\n' "$refs" | git lfs pre-push "$@" || exit 1
+fi
+exit 0

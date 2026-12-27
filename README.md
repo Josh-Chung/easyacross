@@ -171,7 +171,7 @@ Windows 10 22H2 or Windows 11, x64.
    .venv/Scripts/python -m realtime_subtitles.app.selfcheck
    ```
 
-4. Turn on the privacy guard once per clone: `git config core.hooksPath scripts/hooks`.
+4. Turn on the privacy guard and the push guard once per clone: `git config core.hooksPath scripts/hooks`.
 5. Download the default recognition model (about 134 MB) into the data
    folder's `models/`. The data folder holds models, PC-test recordings and
    test sets: `%LOCALAPPDATA%\RealtimeSubtitles` by default, or the folder in
