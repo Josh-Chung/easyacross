@@ -8,7 +8,8 @@ for later.
 ## User requirements (URD)
 
 **Status: confirmed by Josh, 2026-12-29,** with a slower speed added (open
-point 3).
+point 3). At the PRD review, the same day, Josh added the lookup history (open
+point 1).
 
 ### The need
 
@@ -18,7 +19,8 @@ to know it when they hear it.
 
 Josh's choices (2026-12-29):
 
-- **Lookups only.** Speaking the subtitles, like a live interpreter, stays a
+- **Lookups only,** in the popup and in the lookup history: "It's important
+  for a learner." Speaking the subtitles, like a live interpreter, stays a
   possible later feature.
 - **Windows' own voices first.** Natural voices, which need a download, can
   come later behind the same buttons.
@@ -28,12 +30,14 @@ Josh's choices (2026-12-29):
 
 ### Requirements
 
-1. **Two speaker buttons in the lookup popup:** one beside the selected text,
-   one beside its translation. A click reads that text aloud, in the language
+1. **Two speaker buttons for each lookup,** in the popup and in the lookup
+   history window: one beside the selected text, one beside its translation.
+   A click reads that text aloud, in the language
    it is in.
 2. **Only a click reads.** Nothing is ever read by itself.
 3. **The same button stops it.** So do the other speaker button, which then
-   reads its own text, closing the popup, a new lookup, and quitting the app.
+   reads its own text, closing the window it was clicked in, clearing the
+   history, a new lookup, and quitting the app.
 4. **The whole text is read,** also where the popup shows only its first 6
    lines.
 5. **The voice is Windows' own, on this PC,** and one that works without the
@@ -76,8 +80,8 @@ Checked by tests in seconds, with a stand-in voice, except where said:
 
 ### Open points (Claude's defaults; change any at review)
 
-1. **The popup only,** not the lookup history window. The history can get the
-   same buttons later.
+1. **The popup and the lookup history window.** Claude's default was the popup
+   only; Josh added the history at the PRD review.
 2. **The app picks the voice:** the one Windows uses for that language, with
    no list to choose from.
 3. **Two speeds: normal and slow,** for learners. Claude offered it at the
@@ -159,7 +163,7 @@ the reading instead. The microphone is silenced for every reading.
   language. Simplified and Traditional Chinese each prefer their own region,
   and take the other when it is the only one. Cantonese takes only a Cantonese
   voice.
-- The list is read again each time the popup shows a text, so an added voice
+- The list is read again each time the popup or the history shows a text, so an added voice
   works at once.
 - The text is made into sound in pieces of a sentence or so, the next while
   one plays, so a long text starts as fast as a short one. The sound stays in
@@ -174,15 +178,19 @@ the reading instead. The microphone is silenced for every reading.
 
 **F3. The buttons** (`ui/read_aloud_buttons.py`)
 
-- A speaker button beside the selected text and one beside the translation. A
-  reading one shows a stop sign, and its name changes with it.
-- **Slow,** a switch in the popup's bottom row, kept as a setting
-  (`lookups.read_slowly`, off): rate 0.7. A change applies from the next
+- A speaker button beside the selected text and one beside the translation, for the popup and for each lookup in the history
+  window (`ui/lookup_history.py`): one part, used by both. A reading one shows a stop sign, and its name changes with it.
+- **Slow,** a switch in the bottom row of both windows, kept as one setting
+  (`lookups.read_slowly`, off): rate 0.7. Changed in one, it changes in the
+  other. A change applies from the next
   reading.
 - Gray, with the reason on pointing and for screen readers: "Windows has no
   {language} voice. Add one in Windows Settings: Time & language, Speech."
 - A click on a button does not take the keyboard from the program in front, as
   for the popup's other buttons.
+- **In the history,** each lookup also keeps the languages of its two texts, in
+  memory only like the rest of it (B1). Closing the popup does not stop a
+  reading begun in the history, nor the other way round.
 
 **F4. Which language a text is in**
 
@@ -231,6 +239,8 @@ the reading instead. The microphone is silenced for every reading.
 - What the user says while the voice reads gets no subtitle, also with
   headphones.
 - Windows' voices are clear, not natural.
+- The history holds the last 100 lookups of this run and is empty after the app
+  quits, as before. Keeping it from day to day is a feature of its own.
 
 ### Order of work
 
