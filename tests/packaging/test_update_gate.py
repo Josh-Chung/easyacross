@@ -74,3 +74,21 @@ def test_the_old_app_is_open_under_its_old_name_and_the_new_one_starts_under_the
     before, after = update_gate.script("old.exe", "new.exe").split("new.exe", 1)
     assert 'start "" "%APP%\\RealtimeSubtitles.exe"' in before and "EasyAcross" not in before
     assert 'start "" "%APP%\\EasyAcross.exe"' in after
+
+
+def test_a_relative_folder_reaches_the_sandbox_as_a_full_path(tmp_path, monkeypatch):
+    """The Sandbox starts with a relative one, but maps nothing and runs no script (found 2026-12-29)."""
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "RealtimeSubtitles-Setup-0.2.0.exe").write_bytes(b"MZ")
+    new = tmp_path / "new" / "EasyAcross-Setup-9.9.9.exe"
+    new.parent.mkdir()
+    new.write_bytes(b"MZ")
+    seen = []
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["update_gate.py", "old"])
+    monkeypatch.setattr(update_gate, "ROOT", tmp_path)
+    monkeypatch.setattr("make_installer.version", lambda: "9.9.9")
+    monkeypatch.setattr("make_installer.installer_path", lambda version: new)
+    monkeypatch.setattr(update_gate.subprocess, "Popen", lambda command: seen.append(Path(command[1]).read_text(encoding="utf-8")))
+    monkeypatch.setattr(update_gate, "wait_for", lambda path, seconds: False)
+    assert update_gate.main() == 1 and f"<HostFolder>{tmp_path / 'old'}</HostFolder>" in seen[0]

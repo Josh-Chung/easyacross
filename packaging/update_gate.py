@@ -165,7 +165,7 @@ def verdict(results: Path, build: Path, version: str) -> tuple[str, bool]:
 def main() -> int:
     import make_installer
 
-    found = sorted(Path(sys.argv[1]).glob("*-Setup-*.exe")) if len(sys.argv) == 2 else []
+    found = sorted(Path(sys.argv[1]).resolve().glob("*-Setup-*.exe")) if len(sys.argv) == 2 else []
     version = make_installer.version()
     new = make_installer.installer_path(version)
     if len(found) != 1 or found[0].name == new.name or not new.is_file():
