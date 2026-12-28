@@ -250,6 +250,14 @@ Steps 1-3 of the order above, on `feature/rename-easyacross`, on Josh's PC.
 The installers used were the released ones (their SHA-256 match GitHub's).
 After a silent update the app does not start again by itself.
 
-**Not run yet:** the release check with the network on
-(`packaging/sandbox_gate.py --release`), and the old addresses after the
-repository's rename (F6). Both wait for Josh.
+Steps 4-6, the same day: Josh tried the built app and found it good, then
+approved the merge (`b78a22e`), the repository's rename and the release.
+
+| Check | Rung | Result |
+|---|---|---|
+| The release check in a clean Sandbox, on the installer built from `b78a22e` (SHA-256 `15cf4edb...`) | A-check | PASS: "This PC keeps up with the default settings: 2 threads, both sources." |
+| The old addresses after the rename: the page, the 0.2.0 release and its installer, the recording's three files | A-check | PASS: all answer, and the three files match their pins |
+| The old addresses of issue pages | A-check | FAILED: about half answer "not found", and which ones changes from minute to minute; cause unknown. Nothing in the app uses them, and every link in the project names the new address |
+
+Released as
+[v0.3.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.3.0).
