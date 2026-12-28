@@ -88,6 +88,7 @@ Area-specific decisions, once built and tested, live verbatim in
 | At most two speech models are loaded: what each source's last choice needs; others are unloaded (changes the URD's "stays loaded until the app quits") | Every model kept took over the memory target | Keep all | 2026-12-25 | Josh | Active |
 | Cohere Transcribe 2.0 nano (0.5B, Apache-2.0, 14 languages) is the next speech model to try, first for French and Korean, once a sherpa-onnx release after 2.0.4 runs it. Josh's films, against today's models: French words found 76% (68%), Korean errors 30.9% (33.9%), Japanese 32.6% (30.1%). In the way: no word times yet (sherpa-onnx issue 4520), 1,190 MB alone, repeats itself in Japanese songs | Josh, 2026-12-26: keep this on record (better cutting gained nothing, PRD F5) | Korean Zipformer 174M (35.0%, hardly any sentence marks); Qwen3-ASR (weak on phone calls) | 2026-12-26 | Josh | Active |
 | A change to how Japanese, Korean or French is heard is measured on Josh's films and songs: `test-sets/films-and-songs` in the data folder (its README), private, never in the repository | Josh, 2026-12-25; clean sentences alone hid SenseVoice's invented lines | Clean sentences (FLEURS) only | 2026-12-26 | Josh | Active |
+| No GitHub ruleset protects `main` for now; the `pre-push` hook is the guard. Do not propose one again until a second person joins | Josh, 2026-12-28: only he works on this repository | A ruleset with Restrict deletions and Block force pushes (`git-setup.md`, "Protecting `main`") | 2026-12-28 | Josh | Active |
 
 ## Error Memory
 
