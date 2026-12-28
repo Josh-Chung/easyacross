@@ -110,7 +110,7 @@ Checked by tests in seconds, with a stand-in voice, except where said:
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29.**
 
 Path A (build), on `feature/read-aloud`, each test seen failing before its
 code.
