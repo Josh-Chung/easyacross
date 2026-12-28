@@ -1,6 +1,6 @@
-# Realtime Subtitle Tool
+# EasyAcross
 
-Live bilingual subtitles for everything your Windows PC plays and everything
+**Understand any language on your PC.** Live bilingual subtitles for everything your Windows PC plays and everything
 your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
@@ -15,6 +15,10 @@ sentence, and 14 more languages, and translates into any of 154.
 > installer, the first-run download, Test my PC and the guide for friends)
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
+
+> **New name:** Realtime Subtitles becomes EasyAcross with version 0.3.0
+> ([why, and what stays](docs/rename-easyacross.md)). An update keeps your
+> settings, keys and speech models.
 
 > **New in 0.2.0:** more languages ([PRD](docs/more-languages-prd.md)), the
 > app in Chinese, looking up selected text, presets, and resetting settings.
@@ -174,7 +178,8 @@ Windows 10 22H2 or Windows 11, x64.
 4. Turn on the privacy guard and the push guard once per clone: `git config core.hooksPath scripts/hooks`.
 5. Download the default recognition model (about 134 MB) into the data
    folder's `models/`. The data folder holds models, PC-test recordings and
-   test sets: `%LOCALAPPDATA%\RealtimeSubtitles` by default, or the folder in
+   test sets: `%LOCALAPPDATA%\RealtimeSubtitles` (the tool's old name, kept so
+   that an update finds it) by default, or the folder in
    the environment variable `RTS_DATA_DIR` (for a larger drive). The file
    names, sizes and SHA-256 pins are in
    [`models.toml`](src/realtime_subtitles/recognition/models.toml); every
@@ -341,9 +346,9 @@ Windows 10 22H2 or Windows 11, x64.
    .venv/Scripts/python packaging/sandbox_gate.py
    ```
 
-   The folder `build/dist/RealtimeSubtitles` holds two programs:
-   `RealtimeSubtitles.exe` opens the app with no console window, and
-   `RealtimeSubtitles-cli.exe` runs the command-line checks above
+   The folder `build/dist/EasyAcross` holds two programs:
+   `EasyAcross.exe` opens the app with no console window, and
+   `EasyAcross-cli.exe` runs the command-line checks above
    (`--decode-wav` and the rest) in a console; the Sandbox gate runs that one.
    Beside them, `THIRD-PARTY-NOTICES.txt` lists every bundled component and
    downloadable model with its license texts; the build stops if any is
@@ -356,7 +361,7 @@ Windows 10 22H2 or Windows 11, x64.
    .venv/Scripts/python packaging/make_installer.py
    ```
 
-   It writes `build/installer/RealtimeSubtitles-Setup-<version>.exe`, which
+   It writes `build/installer/EasyAcross-Setup-<version>.exe`, which
    installs into the user's own Programs folder with no admin rights and adds
    a Start menu entry. Its uninstaller removes the program, the downloaded
    models (in a folder the user chose, only the app's own files) and Test my
@@ -392,7 +397,8 @@ Windows 10 22H2 or Windows 11, x64.
    It installs the earlier version in a clean Sandbox, gives it settings, a
    made-up key and a stand-in for a speech model, then runs the new installer
    while the old app is still open. It passes when the settings and the key
-   are kept, no file of the old program is left, and the new app starts.
+   are kept, no file of the old program is left, the new app starts, and there
+   is one Start menu entry and one installed app.
 
 To add a package: record its license in `docs/third-party-licenses.md`
 first, add it to `requirements.in` (or `requirements-dev.in`), and recompile

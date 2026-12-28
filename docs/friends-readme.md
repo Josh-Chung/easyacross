@@ -1,8 +1,12 @@
-# Realtime Subtitles: a guide for friends
+# EasyAcross: a guide for friends
 
 中文版: [friends-readme.zh-CN.md](friends-readme.zh-CN.md)
 
-Realtime Subtitles shows live subtitles for everything your PC plays and
+**Was Realtime Subtitles.** The app has a new name since version 0.3.0. If you
+have the old one, see [Updating](#10-updating-and-uninstalling): you keep
+everything.
+
+EasyAcross shows live subtitles for everything your PC plays and
 everything your microphone hears: each line in the language it was spoken,
 with its translation beneath it. It hears English and Chinese, also mixed in
 one sentence, and 14 more languages (section 4). It also translates text you select in any program (section 9).
@@ -28,7 +32,7 @@ Each task below fits on one screen:
 
 ## 1. Install
 
-1. Download `RealtimeSubtitles-Setup-<version>.exe` from the project's
+1. Download `EasyAcross-Setup-<version>.exe` from the project's
    [Releases page](https://github.com/Josh-Chung/realtime-subtitle-tool/releases),
    or use the copy the person who shared the app gave you. If your browser
    says the file is not commonly downloaded, choose to keep it.
@@ -37,9 +41,9 @@ Each task below fits on one screen:
    version 1). Click **More info**, then **Run anyway**. Do this only for a
    file from a source you trust.
 3. The installer needs no administrator rights: it installs for you alone,
-   into your own folder (`%LOCALAPPDATA%\Programs\Realtime Subtitles`), and
-   adds **Realtime Subtitles** to the Start menu.
-4. At the end, leave **Launch Realtime Subtitles** ticked and click
+   into your own folder (`%LOCALAPPDATA%\Programs\EasyAcross`), and
+   adds **EasyAcross** to the Start menu.
+4. At the end, leave **Launch EasyAcross** ticked and click
    **Finish**.
 
 **If Windows blocks it and shows no Run anyway:** that is Smart App Control,
@@ -284,8 +288,9 @@ in the tray menu, and in **Settings...**, **Saving**:
 **Ask first.** Recording other people can need their consent where you
 live.
 
-**Where files go:** the save folder, `Documents\Realtime Subtitles` unless
-you choose another (**Settings...**, **Saving**, **Browse...**). The tray's
+**Where files go:** the save folder, `Documents\EasyAcross` unless
+you choose another, or `Documents\Realtime Subtitles` if you had the app before
+version 0.3.0 (**Settings...**, **Saving**, **Browse...**). The tray's
 **Open save folder** opens it; saved lookups go there too (section 9). A
 session's files are named by its start time, such as `2026-12-13_20-15.txt`
 with the `.srt` and `.mp3` beside it, and a file is never overwritten. If the folder is inside OneDrive, the app
@@ -357,12 +362,22 @@ quit the app (tray menu, **Quit**), download the new installer and run it,
 with the same **More info**, **Run anyway** steps. It replaces the old
 version; your settings, your keys and your save folder stay.
 
+**From Realtime Subtitles (0.1.0 or 0.2.0):** run the new installer in the same
+way. It puts EasyAcross in the old app's place, and your settings, keys, speech
+models and saved files stay where they are. Three things look different:
+
+- If you had pinned the old app to the taskbar, unpin it and pin EasyAcross.
+- Windows may hide the tray icon again: click the small arrow by the clock and
+  drag the icon out.
+- A few folders keep the old name, such as `%APPDATA%\RealtimeSubtitles` with
+  your settings, and the program's own folder. Leave them: the app uses them.
+
 **From version 0.1.0:** the speech model for English and Chinese is a new,
 smaller one, so the app asks to download it once (about 134 MB). The old one
 (about 615 MB) is no longer used; the download window shows where it is, and
 you can delete that folder.
 
-**Uninstalling:** Windows Settings, **Apps**, then **Realtime Subtitles**,
+**Uninstalling:** Windows Settings, **Apps**, then **EasyAcross**,
 then **Uninstall**. It removes the program, the speech models and the test
 slice. It keeps your save folder, your settings and Test my PC's results:
 they are yours to delete. Your keys also stay in Windows Credential Manager;
