@@ -341,6 +341,21 @@ The app never copies in a terminal, VS Code, Kindle (which copies only with
 its own Copy button) or a program run as administrator. **Settings...**,
 **General** changes the choice: **Ask first**, **Yes** or **No**.
 
+**Hear it:** click the speaker button beside the text or its translation, in
+the popup or in **Lookups...**. Click it again to stop. **Slow** reads more
+slowly, and the app remembers it.
+
+- The voices are Windows' own, on your PC: the text goes nowhere for this, and
+  the sound is never saved.
+- **A crossed-out speaker** means Windows has no voice for that language. Add
+  one in Windows **Settings**, **Time & language**, **Speech**, if Windows
+  offers it; it works at your next lookup.
+- **During a session,** the voice never becomes a subtitle. Your microphone
+  pauses while it reads, and so does PC audio on Windows 10 or with surround
+  sound; the subtitle window says so.
+- With a paid translator, the app guesses the text's language from its
+  letters, so a French text gets an English voice.
+
 **Your lookups:** **Lookups...** in the tray menu lists this run's lookups,
 newest first, each with **Copy**. They are kept in memory only: quitting the
 app or **Clear** forgets them. To keep them, turn on **Save lookups** (tray

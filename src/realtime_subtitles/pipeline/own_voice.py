@@ -5,7 +5,8 @@ when it has ended; each source asks may_be_heard() after every read of its
 device, and hands on silence in place of what it read while the answer is
 yes. Asked after the read, not before, it is right however long the read
 took: sound that holds the voice was read after speaks(), and speaks() is
-called before the first sound is played. So nothing waits for anything, and
+called before the first sound is played. Before that, coming() gives PC audio
+time to open its other way of listening (two_ways.py). So nothing waits for anything, and
 a device opened again, a source switched on or a session started while the
 voice speaks is covered like any other.
 """
@@ -23,17 +24,26 @@ class OwnVoice:
     """Told by the player's thread, asked by the capture threads."""
 
     def __init__(self):
-        self._speaking = False
+        self._coming = self._speaking = False
         self._ended_at = float("-inf")
+
+    def coming(self) -> None:
+        """A reading is asked for; its first sound is not made yet."""
+        self._coming = True
 
     def speaks(self) -> None:
         """Before the first sound of a reading is played."""
         self._speaking = True
 
     def ended(self) -> None:
-        """After the last one, however the reading ended."""
-        self._ended_at = time.monotonic()  # first, so no moment lies between the two
-        self._speaking = False
+        """After the last one, however the reading ended; also when it never came to a sound."""
+        if self._speaking:
+            self._ended_at = time.monotonic()  # first, so no moment lies between the two
+        self._coming = self._speaking = False
 
     def may_be_heard(self, source: str) -> bool:
         return self._speaking or time.monotonic() - self._ended_at < ECHO_SECONDS[source]
+
+    def near(self, source: str) -> bool:
+        """Whether it speaks, soon will or may still be heard."""
+        return self._coming or self.may_be_heard(source)

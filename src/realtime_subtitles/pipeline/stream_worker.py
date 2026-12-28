@@ -31,7 +31,8 @@ stays open and the audio file gets every sound.
 
 While the app reads a lookup aloud, silence takes the place of what the
 device gives, so its voice becomes no line and reaches no file, and the
-stream keeps its time (pipeline/own_voice.py).
+stream keeps its time (pipeline/own_voice.py). PC audio goes on where
+Windows can leave the voice out of it (pipeline/two_ways.py).
 
 Everything leaves through one queue: RecognitionEvents and StreamNotices.
 While audio saving is on, the session's audio file (output/audio_file.py)
@@ -57,6 +58,7 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
 from realtime_subtitles.pipeline.stumbles import CLEANED, remove_stumbles
+from realtime_subtitles.pipeline.two_ways import on_the_clock, settled
 from realtime_subtitles.recognition.backlog import AudioBacklog
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, Engine, Pieces, RecognitionEvent, pieces_of
 
@@ -253,16 +255,16 @@ class StreamWorker:
     def _put_silence(self, count: int, position: int) -> int:
         return self._put(np.zeros(count, dtype=np.float32), position) if count > 0 else 0
 
-    def _without_own_voice(self, frames: np.ndarray) -> np.ndarray:
+    def _without_own_voice(self, frames: np.ndarray, left_out: bool) -> np.ndarray:
         """What was just read, or as much silence if it may hold the app's voice. The first read after the voice may
-        still bring what the device had stored, so it is silence too."""
-        silenced = self._own_voice.may_be_heard(self._source)
+        still bring what the device had stored, so it is silence too. left_out: the voice cannot be in it."""
+        silenced = not left_out and self._own_voice.may_be_heard(self._source)
         if silenced and self._state == LISTENING:
             self._set_state(SILENCED)
         elif not silenced and self._state == SILENCED:
             self._set_state(LISTENING)
         before, self._silenced = self._silenced, silenced
-        return np.zeros_like(frames) if silenced or before else frames
+        return np.zeros_like(frames) if silenced or (before and not left_out) else frames
 
     def _capture(self) -> None:
         written = round(self._joined_at * RECOGNIZER_RATE)  # 16 kHz samples, counted on the session's clock
@@ -283,7 +285,8 @@ class StreamWorker:
                     self._stopping.wait(POLL_SECONDS)
                     continue
                 try:
-                    frames = self._without_own_voice(stream.read_ready())
+                    frames = stream.read_ready()
+                    frames = self._without_own_voice(frames, getattr(stream, "voice_left_out", False))
                 except DevicesChanged:  # the host restarted PortAudio: open the device again now
                     _close_quietly(stream)
                     stream, retry_at, after_change = None, 0.0, True
@@ -297,7 +300,11 @@ class StreamWorker:
                 if frames.size:
                     heard_at = time.monotonic() - self._session_start  # now, not elapsed: a busy PC can hold a read up
                     choice = ALL_CHANNELS if stream.device.kind == LOOPBACK else self._input_channel
-                    written += self._put(resampler.process(to_mono(frames, stream.device.channels, choice)), written)
+                    samples = resampler.process(to_mono(frames, stream.device.channels, choice))
+                    if (owed := getattr(stream, "owed", None)) is not None:  # it came another way than before
+                        owed = round(owed * RECOGNIZER_RATE / stream.device.sample_rate)
+                        samples = on_the_clock(settled(samples, owed), written, heard_at)
+                    written += self._put(samples, written)
                     continue
                 if stream.device.kind == LOOPBACK:  # nothing plays: feed silence (CA4)
                     needed = silence_frames_needed(elapsed, written, RECOGNIZER_RATE, elapsed - heard_at)

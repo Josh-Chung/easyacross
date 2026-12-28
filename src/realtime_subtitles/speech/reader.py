@@ -125,6 +125,7 @@ class Reader:
         voice = voice_for(language, *self._voices.installed())
         if voice is None:
             raise OSError("no voice for this language")
+        self._own_voice.coming()
         player, ends = None, 0.0  # when what was handed over should have been played
         try:
             for piece in pieces(text):
@@ -144,7 +145,7 @@ class Reader:
         finally:
             if player is not None:
                 player.close()
-                self._own_voice.ended()
+            self._own_voice.ended()
 
     @staticmethod
     def _wait_until_fewer(count: int, player, stop: threading.Event, ends: float) -> bool:

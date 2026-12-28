@@ -28,6 +28,7 @@ from realtime_subtitles.audio.core_audio import AudioState, audio_state, run_on_
 from realtime_subtitles.audio.device_monitor import DeviceMonitor
 from realtime_subtitles.audio.devices import INPUT, LOOPBACK
 from realtime_subtitles.audio.host import AudioHost
+from realtime_subtitles.audio.own_sound_left_out import OwnSoundLeftOut, available
 from realtime_subtitles.infra.log import log_event, start_log_file
 from realtime_subtitles.app.translate import chosen_provider, usage_file
 from realtime_subtitles.app.two_models import hearing, wants_lighter
@@ -39,6 +40,7 @@ from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
+from realtime_subtitles.pipeline.two_ways import TwoWays
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.engine import EN_ZH, MICROPHONE, PC_AUDIO, SHORT_LABELS, Engine
 from realtime_subtitles.recognition.sherpa_engine import create_engines
@@ -62,18 +64,22 @@ class LiveReport:
 MakeEngine = Callable[[str, str, bool], Engine | Future]  # (source, what it speaks, the lighter way) -> its engine, now or later
 
 
-def plan_for(source: str, settings: dict, host, make_engine: MakeEngine) -> StreamPlan:
-    """How to open one source the settings switch on, and a way to make its engine (CA1, CA2)."""
+def plan_for(source: str, settings: dict, host, make_engine: MakeEngine, own_voice: OwnVoice | None = None) -> StreamPlan:
+    """How to open one source the settings switch on, and a way to make its engine (CA1, CA2). With the app's voice,
+    PC audio can leave it out where Windows can (docs/read-aloud.md F5)."""
     make = partial(make_engine, source, *hearing(settings)[source])
     if source == PC_AUDIO:
-        return StreamPlan(PC_AUDIO, host.opener(LOOPBACK), make)
+        opener = host.opener(LOOPBACK)
+        if own_voice is None or not available():
+            return StreamPlan(PC_AUDIO, opener, make)
+        return StreamPlan(PC_AUDIO, lambda: TwoWays(opener(), own_voice, OwnSoundLeftOut), make)
     microphone = settings["microphone"]
     return StreamPlan(MICROPHONE, host.opener(INPUT, microphone["device"]), make, microphone["input_channel"])
 
 
-def plans_from(settings: dict, host, make_engine: MakeEngine) -> list[StreamPlan]:
+def plans_from(settings: dict, host, make_engine: MakeEngine, own_voice: OwnVoice | None = None) -> list[StreamPlan]:
     """The streams the settings switch on (CA1), each with a way to make its engine."""
-    return [plan_for(source, settings, host, make_engine) for source in (PC_AUDIO, MICROPHONE) if settings["sources"][source]]
+    return [plan_for(source, settings, host, make_engine, own_voice) for source in (PC_AUDIO, MICROPHONE) if settings["sources"][source]]
 
 
 def echo_guard_from(settings: dict) -> EchoGuardSettings | None:
@@ -134,6 +140,7 @@ class LiveSession:
         self._settings, self._make_engine, self._ui = settings, make_engine, ui
         self.device_changes = 0  # changes Windows reported during the session (plugging, a new default)
         self._release = release
+        self._own_voice = own_voice
         self._hears = hearing(settings)  # how each source's engine was made; one switched off keeps its own
         self._release_idle()
         self._host = AudioHost()
@@ -141,7 +148,7 @@ class LiveSession:
         self._translator = None
         if provider is not None:
             self._translator = Translator(provider, targets_now(settings), usage=usage, notify=ui.put)
-        self._session = Session(plans_from(settings, self._host, make_engine), ui, open_sinks,
+        self._session = Session(plans_from(settings, self._host, make_engine, own_voice), ui, open_sinks,
                                 translate=self._translator and self._translator.translate,
                                 echo_guard=echo_guard_from(settings), clean_up=settings["cleanup"]["repeats_and_fillers"],
                                 mute_microphone=settings["echo_guard"]["mute_microphone_while_pc_plays"],
@@ -182,7 +189,7 @@ class LiveSession:
     def start_source(self, source: str) -> None:
         self._settings["sources"][source] = True
         self._fit(joining=source)  # the other source first: it may make room
-        self._session.start_source(plan_for(source, self._settings, self._host, self._make_engine))
+        self._session.start_source(plan_for(source, self._settings, self._host, self._make_engine, self._own_voice))
 
     def stop_source(self, source: str) -> None:
         """The other source keeps its engine: a microphone muted for a moment must not make it wait for a model."""

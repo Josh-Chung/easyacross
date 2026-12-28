@@ -110,7 +110,8 @@ Checked by tests in seconds, with a stand-in voice, except where said:
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2026-12-29.**
+**Status: confirmed by Josh, 2026-12-29; built, with the changes the build
+brought written in.**
 
 Path A (build), on `feature/read-aloud`, each test seen failing before its
 code.
@@ -152,7 +153,8 @@ the reading instead. The microphone is silenced for every reading.
 
 ### Features
 
-**F1. The voices** (`speech/voices.py`)
+**F1. The voices** (`speech/voices.py`; one reading at a time:
+`speech/reader.py`)
 
 - Windows' own voices, through `SpeechSynthesizer` and the package
   `winrt-Windows.Media.SpeechSynthesis` (4!10.0.28000.3231, MIT, PyPI,
@@ -185,14 +187,15 @@ the reading instead. The microphone is silenced for every reading.
   other. A change applies from the next
   reading.
 - Gray, with the reason on pointing and for screen readers: "Windows has no
-  {language} voice. Add one in Windows Settings: Time & language, Speech."
+  {language} voice. If it offers one, you can add it in Windows Settings: Time &
+  language, Speech." The speaker is crossed out too, so gray is not the only sign.
 - A click on a button does not take the keyboard from the program in front, as
   for the popup's other buttons.
 - **In the history,** each lookup also keeps the languages of its two texts, in
   memory only like the rest of it (B1). Closing the popup does not stop a
   reading begun in the history, nor the other way round.
 
-**F4. Which language a text is in**
+**F4. Which language a text is in** (`speech/writing.py`)
 
 - The translation: the language it went into, which the lookup knows.
 - The selected text: what Microsoft's translator found, when it is sure.
@@ -206,9 +209,14 @@ the reading instead. The microphone is silenced for every reading.
 **F5. The session stays deaf to the voice** (`pipeline/stream_worker.py`,
 `audio/own_sound_left_out.py`)
 
-- **Order:** the voice starts only after every listening source has confirmed
-  that it is ready: PC audio on the new way or silenced, the microphone
-  silenced. A source that has not answered in 0.5 s is silenced.
+- **Order:** each source asks after every read whether the voice may be in what
+  it just read, and hands on silence if so. The voice says that it speaks
+  before its first sound, so nothing has to wait for a confirmation, as first
+  planned: a source that is late is silent, never wrong
+  (`pipeline/own_voice.py`).
+- **The new way opens as the button is clicked,** while the first sentence is
+  still being made (`pipeline/two_ways.py`). In eight readings on Josh's PC it
+  was ready within 16 ms, and the voice began after 93 ms at the earliest.
 - **"Reading" is one shared state,** checked whenever a device is opened and
   before every piece of sound is handed on. So a device change, a source
   switched on, or a session started during a reading cannot let the voice in.
@@ -219,6 +227,9 @@ the reading instead. The microphone is silenced for every reading.
   way the stream is set to the session's clock again, so files keep their time.
 - **Below Windows build 20348** (Windows 10 included), where Microsoft does not
   document the new way, PC audio is silenced.
+- **An output with more than two channels** (surround sound) is silenced too:
+  Windows refuses the new way in the format the app asks for (six and eight
+  channels, 2026-12-29). Mono and stereo work, from 44.1 to 192 kHz.
 - The new way opens in shared mode at the output's own rate and channels (B3).
 
 **F6. The mark**

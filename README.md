@@ -55,7 +55,8 @@ translation keys, Test my PC and saved files, one screen per task.
 - **Look up selected text.** Select text in any program and press
   Ctrl+Alt+T: a popup by the mouse pointer shows its translation, through
   the same translator, with or without a session; a list in the popup
-  translates it again into another language. A history of this run's
+  translates it again into another language. Speaker buttons read the text
+  and its translation aloud, slowly if you like. A history of this run's
   lookups, and a daily lookups file, off by default.
 - **In English or Chinese.** The app's own words -- menus, settings,
   notices, the installer -- follow Windows' display language: English,
@@ -80,7 +81,9 @@ tested rule during the build:
   password -- waits for your choice, and a part you hide never leaves the
   PC. For 30 minutes after a lookup, the Microsoft connector asks every 60
   s for its language list, without your key and without any text, to keep
-  its connection open; an idle app sends nothing.
+  its connection open; an idle app sends nothing. Reading a lookup aloud
+  uses Windows' own voices on your PC: the text goes nowhere, and the sound
+  is never saved, nor heard by a running session.
 - **Nothing from speech is saved unless you turn saving on,** and a lookup
   only while Save lookups is on. Logs and crash reports never hold
   subtitle or lookup text.
@@ -319,6 +322,11 @@ Windows 10 22H2 or Windows 11, x64.
    (tray menu, or Settings, Saving; off by default) also adds each one to
    `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text and its
    translation, with a private part you hid saved as `[hidden]`.
+   The speaker button beside a text, in the popup and in **Lookups...**,
+   reads it aloud with a Windows voice; **Slow** reads more slowly
+   ([read aloud](docs/read-aloud.md)). A gray button means Windows has no
+   voice for that language: add one in Windows Settings, Time & language,
+   Speech.
    Right-click the
    tray icon for the rest: the two sources, **One sentence per line**, **Show subtitle window**, **Lock window** (click-through),
    saving a transcript, MP3 or lookups, **Lookups...**, **Settings...**, **Test my PC** and **Quit**.

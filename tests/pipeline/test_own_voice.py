@@ -13,6 +13,7 @@ from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.pipeline.own_voice import ECHO_SECONDS, OwnVoice
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import DISCONNECTED, LISTENING, SILENCED, StreamNotice, StreamWorker
+from realtime_subtitles.pipeline.two_ways import TwoWays, on_the_clock, settled
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.subtitle_model import SubtitleModel
 
@@ -215,3 +216,153 @@ def test_a_live_session_hands_the_app_s_voice_to_its_session(monkeypatch):
     voice = OwnVoice()
     live_module.LiveSession(load_defaults(), lambda *heard: None, queue.Queue(), own_voice=voice)
     assert given["own_voice"] is voice
+
+
+# The better way (F5): PC audio goes on while the voice reads, heard through a way that leaves it out
+
+OTHERS = 0.25  # the level of what other programs play, as the other way gives it
+
+
+class FakeOtherWay:
+    """Gives a packet a read once ready; the test says when that is."""
+
+    def __init__(self, ready=True, failed=""):
+        self.ready, self.failed, self.closed, self.reads = ready, failed, False, 0
+
+    def read_ready(self):
+        self.reads += 1
+        return np.full(PACKET, OTHERS, np.float32) if self.ready else np.zeros(0, np.float32)
+
+    def close(self):
+        self.closed = True
+
+
+def levels(tap: Tap) -> list[float]:
+    """The level of each run of sound handed on, in order: silence 0, ordinary LEVEL, the other way OTHERS."""
+    whole, found = np.concatenate([samples for _, samples in tap.pieces]), []
+    for level in np.round(whole[PACKET // 2::PACKET], 2).tolist():
+        if not found or found[-1] != level:
+            found.append(level)
+    return found
+
+
+def two_ways(voice, steps, others, packets=20) -> tuple[Tap, list, list]:
+    """PC audio through a script, with these other ways to be opened in turn."""
+    opened, tap, out = [], Tap(), queue.Queue()
+
+    def open_other(device):
+        opened.append(others.pop(0))
+        return opened[-1]
+
+    script = ScriptedStream(PC_AUDIO, steps, packets)
+    stream = TwoWays(script, voice, open_other)
+    worker = StreamWorker(PC_AUDIO, lambda: stream, DeafEngine(), out, tap=tap, own_voice=voice)
+    worker.start(time.monotonic())
+    deadline = time.monotonic() + 10.0
+    while script.given < packets and time.monotonic() < deadline:
+        time.sleep(0.005)
+    worker.stop()
+    return tap, opened, [item.kind for item in out.queue if isinstance(item, StreamNotice)]
+
+
+def test_pc_audio_goes_on_without_the_voice_and_shows_no_mark(no_echo):
+    voice = OwnVoice()
+    tap, [other], kinds = two_ways(voice, {4: voice.coming, 8: voice.speaks, 14: voice.ended}, [FakeOtherWay()])
+    assert levels(tap) == [LEVEL, OTHERS, LEVEL] and other.closed
+    assert kinds == [LISTENING]
+
+
+def test_the_other_way_not_ready_yet_is_silence_never_the_voice(no_echo):
+    voice, late = OwnVoice(), FakeOtherWay(ready=False)
+
+    def ready():
+        late.ready = True
+
+    tap, _, kinds = two_ways(voice, {4: voice.coming, 6: voice.speaks, 10: ready, 16: voice.ended}, [late])
+    assert levels(tap) == [LEVEL, 0.0, OTHERS, LEVEL]
+    assert kinds == [LISTENING, SILENCED, LISTENING]
+
+
+def test_a_way_that_fails_midway_is_silence_until_the_voice_ends_and_is_tried_again_next_time(no_echo):
+    voice, broken, good = OwnVoice(), FakeOtherWay(), FakeOtherWay()
+
+    def fail():
+        broken.ready, broken.failed = False, "COMError"
+
+    def again():
+        voice.coming()
+        voice.speaks()
+
+    tap, opened, _ = two_ways(voice, {2: again, 8: fail, 14: voice.ended, 20: again, 26: voice.ended},
+                              [broken, good], packets=32)
+    # The voice speaks at once here, so each reading begins with a moment of silence; the first one ends in silence too
+    assert levels(tap) == [LEVEL, 0.0, OTHERS, 0.0, LEVEL, 0.0, OTHERS, LEVEL]
+    assert opened == [broken, good] and broken.closed and good.closed
+
+
+def test_a_device_lost_while_the_voice_speaks_lets_go_of_both_ways():
+    voice, other = OwnVoice(), FakeOtherWay()
+    voice.coming()
+    stream = TwoWays(ScriptedStream(PC_AUDIO, {}, 10), voice, lambda device: other)
+    stream.read_ready()
+    stream.close()
+    assert other.closed
+
+
+def test_after_a_reading_the_stream_has_exactly_the_sound_the_ordinary_way_gave():
+    """However the two ways' packets fell, nothing adds up over many readings (the real check, 2026-12-29: with only
+    the clock to go by, up to 53 ms off after 20 readings, and 30 ms of silence cut in)."""
+    voice = OwnVoice()
+
+    class Uneven(FakeOtherWay):
+        def read_ready(self):
+            return super().read_ready()[:PACKET - 7]  # each read a little short
+
+    stream = TwoWays(ScriptedStream(PC_AUDIO, {}, 1000), voice, lambda device: Uneven())
+    given, moved = 0, []
+    for number in range(60):
+        {5: voice.coming, 8: voice.speaks, 40: voice.ended}.get(number, lambda: None)()
+        if number == 45:
+            time.sleep(ECHO_SECONDS[PC_AUDIO] + 0.05)  # the clock is coarse
+        given += stream.read_ready().size
+        if stream.owed is not None:
+            given += stream.owed
+            moved.append(stream.owed)
+    assert given == 60 * PACKET and len(moved) == 2 and moved[0] == 0 and moved[1] > 0
+
+
+@pytest.mark.parametrize(("owed", "size", "in_front"), [(0, 160, 0), (40, 200, 40), (-40, 120, 0), (-500, 0, 0)])
+def test_what_a_stream_owes_is_put_in_front_or_left_out(owed, size, in_front):
+    moved = settled(np.ones(160, np.float32), owed)
+    assert moved.size == size and not moved[:in_front].any() and moved[in_front:].all()
+
+
+def test_each_change_of_way_keeps_the_stream_near_the_session_s_clock():
+    second = RATE
+    on_time = np.ones(PACKET, np.float32)
+    assert on_the_clock(on_time, 1 * second, 1.0 + 0.02) is on_time  # within the tolerance: no click is cut in
+    late = on_the_clock(on_time, 1 * second, 1.0 + 0.11)
+    assert late.size == PACKET + round(0.08 * RATE) and not late[:late.size - PACKET].any()
+    early = on_the_clock(np.ones(10 * PACKET, np.float32), 1 * second, 1.0 + 0.04)
+    assert early.size == 2 * PACKET  # what would come too early is left out
+
+
+def test_a_reading_that_never_spoke_leaves_no_echo_to_wait_for():
+    voice = OwnVoice()
+    voice.coming()
+    assert voice.near(PC_AUDIO) and not voice.may_be_heard(PC_AUDIO)
+    voice.ended()
+    assert not voice.near(PC_AUDIO) and not voice.may_be_heard(MICROPHONE)
+
+
+def test_only_pc_audio_is_opened_with_two_ways_and_only_where_windows_has_the_other(monkeypatch):
+    class Host:
+        def opener(self, kind, name=""):
+            return lambda: ScriptedStream(PC_AUDIO if kind == LOOPBACK else MICROPHONE, {}, 1)
+
+    settings, voice = load_defaults(), OwnVoice()
+    for there in (True, False):
+        monkeypatch.setattr(live_module, "available", lambda: there)
+        pc, mic = (live_module.plan_for(source, settings, Host(), lambda *heard: DeafEngine(), voice).open_device()
+                   for source in (PC_AUDIO, MICROPHONE))
+        assert isinstance(pc, TwoWays) is there and isinstance(mic, ScriptedStream)

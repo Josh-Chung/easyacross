@@ -5,7 +5,9 @@ pointed at a local stub, the real log file, a settings save, the usage count
 and the real lookups file -- with %APPDATA%, %LOCALAPPDATA% and %TEMP%
 pointed at fresh folders. Only the selection is given, as UI Automation
 would read it: a known phrase and a test card number, which the user hides.
-Every connection the child opens and every name it looks up is recorded:
+Its text and its
+translation are then read aloud by Windows' voices, into a player that keeps
+quiet (docs/read-aloud.md). Every connection the child opens and every name it looks up is recorded:
 the network scan. Then every file under those folders is searched, as
 UTF-8 and as UTF-16, for the phrase, the card number and the key: with Save
 lookups off; with it on, where only the lookups file may hold the phrase,
@@ -59,6 +61,8 @@ from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.settings import load_defaults, save_setting
 from realtime_subtitles.lookup import selection
 from realtime_subtitles.output.lookups_file import LookupsFile
+from realtime_subtitles.pipeline.own_voice import OwnVoice
+from realtime_subtitles.speech.reader import Reader
 from realtime_subtitles.translation.microsoft import MicrosoftTranslator
 from realtime_subtitles.translation.quota import Usage
 
@@ -92,7 +96,32 @@ def wait_for(kind):
 lookups.look_up()
 asked = wait_for(flow.PRIVATE)
 lookups.choose(asked.number, flow.HIDE)  # Hide them and send the rest
-wait_for(flow.TRANSLATED)
+done = wait_for(flow.TRANSLATED)
+sounds = []
+
+
+class QuietPlayer:
+    # Takes the sound as Windows' player would, and plays nothing
+    def __init__(self, like):
+        pass
+
+    def play(self, samples):
+        sounds.append(len(samples))
+
+    def waiting(self):
+        return 0
+
+    def close(self):
+        pass
+
+
+changes = queue.Queue()
+reader = Reader(OwnVoice(), changes.put, lambda: None, open_player=QuietPlayer)
+for language, words in ((done.language, done.text), (done.into, done.translation)):
+    reader.read(language, words, language, slowly=False)
+    while changes.get(timeout=20.0) is not None:
+        pass
+print(len(sounds), flush=True)
 time.sleep(1.0)  # the lookups file written (saving on), and the connection kept warm a few times
 print("translated", flush=True)
 print(json.dumps(sorted(reached)), flush=True)
@@ -142,6 +171,7 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     child = subprocess.Popen([sys.executable, "-c", CHILD, server.url, mode, str(save), KEY, TEXT],
                              stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)
     try:
+        readings = int(child.stdout.readline())  # 0 on a PC whose Windows has no such voice
         assert child.stdout.readline().strip() == "translated"  # else the searches below prove nothing
         reached = json.loads(child.stdout.readline())
         if mode != "crash":
@@ -165,6 +195,8 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
 
     written = sorted(path.relative_to(tmp_path).as_posix() for folder in roots.values()
                      for path in folder.rglob("*") if path.is_file())
+    logs = "".join(path.read_text(encoding="utf-8") for path in roots["localappdata"].rglob("*.log"))
+    assert logs.count("reading_ended") == 2 and (readings >= 1 or "reading_failed" in logs)
     assert any(name.endswith(".log") for name in written) and "appdata/RealtimeSubtitles/settings.json" in written
     assert "appdata/RealtimeSubtitles/usage.json" in written  # the lookup was counted
     assert {name: holders(folder, PHRASES + HIDDEN + (KEY,)) for name, folder in roots.items()} == \
