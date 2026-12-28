@@ -1,8 +1,9 @@
 """The lookup history window (#7, F5): each lookup of this run, newest first.
 
 Opened from the tray's Lookups... Each lookup shows its time, the selected
-text whole and its translation, with Copy for the translation; both texts
-can also be selected, and show as typed, never as markup. As in the popup,
+text whole and its translation, with Copy for the translation. A speaker
+button beside each text reads it aloud (docs/read-aloud.md). Both texts can
+also be selected, and show as typed, never as markup. As in the popup,
 the translation ranks first, in the body style; the time and the selected
 text sit in the help style. Lookups are a section's gap apart, more than the
 gap inside one (H2). Clear asks the history to forget them all. The window
@@ -22,9 +23,11 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
+from realtime_subtitles.app.read_aloud import HISTORY
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.history import Lookup
 from realtime_subtitles.ui import theme
+from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.settings_parts import HelpText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 from realtime_subtitles.ui.typeface import font_for
@@ -54,7 +57,7 @@ class _Scroller(QScrollArea):
 class _Entry(QWidget):
     """One lookup: its time, the selected text, its translation and Copy."""
 
-    def __init__(self, lookup: Lookup, copy: Callable[[str], None]):
+    def __init__(self, lookup: Lookup, copy: Callable[[str], None], aloud):
         super().__init__()
         help_color = theme.settings_colors()["text_help"]
         lines = QVBoxLayout(self)
@@ -71,8 +74,12 @@ class _Entry(QWidget):
         row = QHBoxLayout()
         row.addWidget(self.copy)
         row.addStretch(1)
-        for label in (self.time, self.text, self.translation):
-            lines.addWidget(label)
+        self.read_text, self.read_translation = ReadButton(aloud, SELECTED), ReadButton(aloud, TRANSLATION)
+        self.read_text.offer((HISTORY, lookup, SELECTED), lookup.text, lookup.language)
+        self.read_translation.offer((HISTORY, lookup, TRANSLATION), lookup.translation, lookup.into)
+        lines.addWidget(self.time)
+        lines.addLayout(with_button(self.text, self.read_text))
+        lines.addLayout(with_button(self.translation, self.read_translation))
         lines.addLayout(row)
 
 
@@ -81,12 +88,14 @@ class LookupHistoryWindow(QWidget):
 
     clear_asked = Signal()
 
-    def __init__(self, copy: Callable[[str], None] | None = None):
+    def __init__(self, copy: Callable[[str], None] | None = None, aloud=None):
+        """aloud: the app's ReadAloud; without one, no speaker button shows."""
         super().__init__(None, Qt.WindowType.Window)
         self.setWindowTitle(t("Lookups - {app}", app=APP_NAME))
         self.setWindowIcon(app_icon())
         self.setStyleSheet(style_sheet())
         self._copy = copy or (lambda text: QGuiApplication.clipboard().setText(text))
+        self._aloud = aloud
         space = theme.layout()
         column = QVBoxLayout(self)
         column.setContentsMargins(*[space["space_settings_padding"]] * 4)
@@ -103,11 +112,14 @@ class LookupHistoryWindow(QWidget):
         self.scroller.setWidget(self._list)
         self.scroller.setWidgetResizable(True)
         self.scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroller.setMinimumWidth(measure() + space["space_settings_row"])  # the style sheet's scroll bar
+        self.scroller.setMinimumWidth(measure() + ReadButton(None, SELECTED).width() + 2 * space["space_settings_row"])  # the style sheet's scroll bar
         self.clear = QPushButton(t("Clear"))
-        self.clear.clicked.connect(self.clear_asked)
+        self.clear.clicked.connect(self._clear)
+        self.slow = SlowSwitch(aloud)
+        self.slow.setHidden(aloud is None)
         row = QHBoxLayout()
         row.addWidget(self.clear)
+        row.addWidget(self.slow)
         row.addStretch(1)
         for widget in (self.note, self.empty, self.scroller):
             column.addWidget(widget)
@@ -121,6 +133,20 @@ class LookupHistoryWindow(QWidget):
                         "lookups is on: each lookup is also in the day's file in the save folder.") if on else
                       t("The lookups of this run, newest first. They are kept in memory only, so quitting the "
                         "app clears them."))
+
+    def _clear(self) -> None:
+        self._stop_reading()
+        self.clear_asked.emit()
+
+    def _stop_reading(self) -> None:
+        if self._aloud is not None:
+            self._aloud.stop(HISTORY)
+
+    def hideEvent(self, event) -> None:
+        """However it closes, a reading that began here stops."""
+        super().hideEvent(event)
+        if not self.isMinimized():
+            self._stop_reading()
 
     def open(self, lookups: list[Lookup]) -> None:
         """Shown with these lookups, newest first, tall enough for them within the screen."""
@@ -140,7 +166,7 @@ class LookupHistoryWindow(QWidget):
         for entry in self.entries:
             self._rows.removeWidget(entry)
             entry.deleteLater()
-        self.entries = [_Entry(lookup, self._copy) for lookup in lookups]
+        self.entries = [_Entry(lookup, self._copy, self._aloud) for lookup in lookups]
         for entry in self.entries:
             self._rows.addWidget(entry)
         self.empty.setHidden(bool(lookups))

@@ -73,6 +73,8 @@ class GeneralPage(Page):
                                  "history. Never in a terminal.")))
         self.tell_pushed_out_box = QCheckBox(t("Tell me when a copy pushes out a clipboard history entry"))
         self.full_row(self.tell_pushed_out_box)
+        self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
+        self.full_row(self.read_slowly_box)
 
         self.group(t("Start-up"))
         self.start_at_launch_box = QCheckBox(t("Start a session when the app opens"))
@@ -84,6 +86,7 @@ class GeneralPage(Page):
             **{("hotkeys", name): (label, str) for name, label in hotkeys.items()},
             ("lookups", "copy_to_read"): (t("Read it by copying when a program cannot share its selection"), self.copy_box),
             ("lookups", "tell_pushed_out"): (self.tell_pushed_out_box.text(), self.tell_pushed_out_box),
+            ("lookups", "read_slowly"): (self.read_slowly_box.text(), self.read_slowly_box),
             ("session", "start_at_launch"): (self.start_at_launch_box.text(), self.start_at_launch_box)}
         self._show()
         self.language_box.currentIndexChanged.connect(self._language_chosen)
@@ -95,6 +98,7 @@ class GeneralPage(Page):
         self.copy_box.currentIndexChanged.connect(
             lambda: self._lookup_setting("copy_to_read", self.copy_box.currentData()))
         self.tell_pushed_out_box.toggled.connect(lambda on: self._lookup_setting("tell_pushed_out", on))
+        self.read_slowly_box.toggled.connect(lambda on: self._lookup_setting("read_slowly", on))
 
     def _language_chosen(self) -> None:
         self._language = self.language_box.currentData()
@@ -157,3 +161,6 @@ class GeneralPage(Page):
         self.tell_pushed_out_box.blockSignals(True)
         self.tell_pushed_out_box.setChecked(bool(self._lookups["tell_pushed_out"]))
         self.tell_pushed_out_box.blockSignals(False)
+        self.read_slowly_box.blockSignals(True)
+        self.read_slowly_box.setChecked(bool(self._lookups["read_slowly"]))
+        self.read_slowly_box.blockSignals(False)

@@ -22,7 +22,8 @@ is a warning, told at a glance from the selected text and the translation
 (G2; Josh, 2026-12-19) without a fourth hue (C3): the settings' warnings' own
 bold lead, in a box of the controls' surface, a section's gap below the rest
 (H2). Beside Copy, a list shows the language the text went into; another
-choice translates it again (issue #2, PRD F8). A pushed-out history entry is told with Don't tell me again.
+choice translates it again (issue #2, PRD F8). A speaker button beside each text reads it aloud
+(docs/read-aloud.md). A pushed-out history entry is told with Don't tell me again.
 """
 
 from ctypes import wintypes
@@ -38,12 +39,14 @@ from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COP
                                             HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
                                             TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
                                             CopyNotes, LookupState)
+from realtime_subtitles.app.read_aloud import POPUP
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.clipboard_history import FAILED, REFUSED
 from realtime_subtitles.lookup.privacy import CARD, ID, KEY, PASSWORD
 from realtime_subtitles.translation.languages import languages, same_language
 from realtime_subtitles.ui import foreground, theme, tokens
 from realtime_subtitles.ui.language_menu import language_name
+from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME
 from realtime_subtitles.ui.typeface import font_for
@@ -102,7 +105,9 @@ class LookupPopup(QFrame):
     switch_asked = Signal()  # paused: the user asked for the switch window (B2)
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
-    def __init__(self, copy: Callable[[str], None] | None = None, give_back: Callable[[], None] | None = None):
+    def __init__(self, copy: Callable[[str], None] | None = None, give_back: Callable[[], None] | None = None,
+                 aloud=None):
+        """aloud: the app's ReadAloud; without one, no speaker button shows."""
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("lookupPopup")
@@ -111,6 +116,7 @@ class LookupPopup(QFrame):
         self.setStyleSheet(style_sheet() + f" #lookupPopup {{ border: {HAIRLINE}px solid {colors['surface_control']}; }}")
         self._copy = copy or (lambda text: QGuiApplication.clipboard().setText(text))
         self._give_back = give_back or (lambda: None)
+        self._aloud = aloud
         self._number, self._translated, self._pointer, self._was_active = 0, "", None, False
         self._holds_keyboard = False  # given it by take_keyboard: until then a click on the popup does not take it
         self._state: LookupState | None = None
@@ -125,7 +131,10 @@ class LookupPopup(QFrame):
         self.message = HelpText()
         self.notes = WarningText()  # what a copy left behind
         self._notes_box = self._warning_box(self.notes, colors, space)
-        for widget in (self.selected, self.translation, self.message, self._notes_box):
+        self.read_selected, self.read_translation = ReadButton(aloud, SELECTED), ReadButton(aloud, TRANSLATION)
+        for label, button in ((self.selected, self.read_selected), (self.translation, self.read_translation)):
+            column.addLayout(with_button(label, button))
+        for widget in (self.message, self._notes_box):
             column.addWidget(widget)
         column.addSpacing(space["space_settings_section"] - space["space_settings_row"])  # H2: the actions apart
         row = QHBoxLayout()
@@ -142,6 +151,8 @@ class LookupPopup(QFrame):
             self._buttons[name] = button
             if name == "copy":
                 row.addWidget(self._language_list())
+        self.slow = SlowSwitch(aloud)
+        row.addWidget(self.slow)
         row.addStretch(1)
         column.addLayout(row)
         self._buttons["copy"].clicked.connect(lambda: self._copy(self._translated))
@@ -231,9 +242,21 @@ class LookupPopup(QFrame):
         for name, button in self._buttons.items():
             button.setHidden(name not in shown)
         self._show_language(state)
+        self._offer_reading(state)
         self.adjustSize()
         if self.isVisible() and self._pointer is not None:
             self._place()
+
+    def _offer_reading(self, state: LookupState) -> None:
+        """The speaker buttons, once the lookup has its outcome; until then nothing of it is read."""
+        if self._aloud is None:
+            return
+        if not state.language and state.kind != TRANSLATED:
+            self._aloud.stop(POPUP)
+        self.read_selected.offer((POPUP, state.number, SELECTED), state.text, state.language)
+        self.read_translation.offer((POPUP, state.number, state.into, TRANSLATION), state.translation,
+                                    state.into if state.kind == TRANSLATED else "")
+        self.slow.setHidden(self.read_selected.isHidden() and self.read_translation.isHidden())
 
     def _selected_html(self, state: LookupState) -> str:
         text = first_lines(state.text, self.selected.font(), measure())
@@ -368,6 +391,12 @@ class LookupPopup(QFrame):
             if wintypes.MSG.from_address(int(message)).message == WM_MOUSEACTIVATE:
                 return True, MA_NOACTIVATE
         return super().nativeEvent(event_type, message)
+
+    def hideEvent(self, event) -> None:
+        """However it closes, a reading that began here stops."""
+        super().hideEvent(event)
+        if self._aloud is not None:
+            self._aloud.stop(POPUP)
 
     def withdraw(self) -> None:
         """The copy offer, left by Esc, a click elsewhere or another program in front: it closes and its lookup is

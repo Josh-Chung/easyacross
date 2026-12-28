@@ -30,3 +30,6 @@ lameenc
 # clipboard history (Python's WinRT bindings, MIT)
 winrt-runtime
 winrt-Windows.ApplicationModel.DataTransfer
+
+# Read aloud: Windows' own voices, through the same bindings (MIT)
+winrt-Windows.Media.SpeechSynthesis

@@ -388,8 +388,8 @@ class FakeHistory:
     def __init__(self):
         self.added = []
 
-    def add(self, text, translation):
-        self.added.append((text, translation))
+    def add(self, *lookup):
+        self.added.append(lookup)
 
 
 def test_each_translation_the_popup_shows_goes_into_the_history(qapp):
@@ -402,9 +402,10 @@ def test_each_translation_the_popup_shows_goes_into_the_history(qapp):
                           give_focus=lambda window: None, history=history)
     link.look_up()
     for state in (LookupState(1, READING), LookupState(1, TRANSLATING, "look this up"),
-                  LookupState(1, TRANSLATED, "look this up", "查一下"), LookupState(2, NOT_TRANSLATED, "failed")):
+                  LookupState(1, TRANSLATED, "look this up", "查一下", "zh-Hans", language="en"),
+                  LookupState(2, NOT_TRANSLATED, "failed")):
         link.show(state)
-    assert history.added == [("look this up", "查一下")]
+    assert history.added == [("look this up", "查一下", "en", "zh-Hans")]  # the languages, to read them aloud
 
 
 def test_once_the_offer_is_answered_the_watch_stops(qapp):

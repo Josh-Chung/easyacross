@@ -56,6 +56,7 @@ from realtime_subtitles.lookup import copying, selection
 from realtime_subtitles.lookup.clipboard_history import history_and_sync
 from realtime_subtitles.lookup.privacy import PrivatePart, find_private, hide, put_back
 from realtime_subtitles.output.save_folder import resolve
+from realtime_subtitles.speech.writing import written_language
 from realtime_subtitles.translation.choices import targets_now
 from realtime_subtitles.translation.direction import lookup_target
 from realtime_subtitles.translation.keys import load_key
@@ -117,6 +118,7 @@ class LookupState:
     history_on: bool = False  # ASK_COPY: Windows' clipboard history is on
     cloud_sync_on: bool = False  # ASK_COPY: clipboard history syncs to the user's other devices
     copy: CopyNotes | None = None  # this lookup read by copying
+    language: str = ""  # the one text is in, told with the outcome, to read it aloud; "": not known
 
 
 @dataclass(frozen=True)
@@ -308,10 +310,10 @@ class Lookups:
         """chosen and into: the setting just changed in the popup, and its language; the popup keeps showing them."""
         translator, provider, problem = self._translator_now()
         if translator is None:
-            self._say(LookupState(number, NO_TRANSLATOR, text, message=problem))
+            self._say(LookupState(number, NO_TRANSLATOR, text, message=problem, language=written_language(text)))
             return
         if self._usage.paused_until(provider.name):
-            self._say(LookupState(number, PAUSED, text))
+            self._say(LookupState(number, PAUSED, text, language=written_language(text)))
             return
         targets = targets_now(self._settings)
         request = TranslationRequest(sent, "", lookup_target(sent, targets), lookup=True, targets=targets)
@@ -358,11 +360,12 @@ class Lookups:
         with self._lock:
             if number == self._number and chooses:
                 self._sent = replace(sent, chooses=chooses)
+        language = (answer.found if answer else "") or written_language(text)
         if kind != TRANSLATED:
-            self._say(LookupState(number, kind, text, into=into, chooses=chooses))
+            self._say(LookupState(number, kind, text, language=language, into=into, chooses=chooses))
             return
         translation, lost = put_back(answer.text, list(originals))
-        if self._say(LookupState(number, TRANSLATED, text, translation, into, chooses, lost=tuple(lost))) \
+        if self._say(LookupState(number, TRANSLATED, text, translation, into, chooses, lost=tuple(lost), language=language)) \
                 and self._settings["lookups"]["save"]:
             folder = self._settings["save_folder"]["path"]
             self._run(lambda: self._save_lookup(resolve(folder), text, translation, originals))

@@ -15,7 +15,8 @@ Each box with a dashed border is one thread. Audio never crosses the
 **network boundary**; only final subtitle text does (B1), and the text of a
 lookup (below). A capture thread
 never uses audio callbacks and never waits inside a read: it takes the frames
-already there, or sleeps 10 ms, because WASAPI loopback delivers nothing while
+already there, or sleeps 10 ms (while a lookup is read aloud, everything but
+the app's own voice: below), because WASAPI loopback delivers nothing while
 nothing plays (`audio/capture.py`).
 
 ```mermaid
@@ -174,6 +175,13 @@ flowchart LR
         HIST[("History: the last 100 lookups of this run, in memory only")]
     end
 
+    subgraph RA["Read-aloud thread, by a click (read-aloud.md)"]
+        VOICE["Windows' own voice: sound in memory"]
+        OV["Own voice: speaking or not"]
+    end
+    SPK["Default output device (shared, no volume set)"]
+    CAPS["Capture threads of a running session"]
+
     subgraph LW["Lookup worker thread"]
         UIA["UI Automation read: on a thread of its own, time-limited; nothing copied or pressed"]
         CPY["Read by copying, only as the user allowed: never in a terminal, Kindle or an elevated program"]
@@ -217,6 +225,11 @@ flowchart LR
     LQ -- "translated or not translated" --> POP
     POP -- "each translation shown" --> HIST
     LQ --> SAVE --> LF
+    POP -- "a speaker button" --> VOICE
+    HIST -- "a speaker button" --> VOICE
+    VOICE --> SPK
+    VOICE --> OV
+    OV -- "leave it out: process loopback for PC audio, silence otherwise" --> CAPS
     WARM -. "GET /languages: no key, no text; Microsoft only" .-> LPRV
 ```
 
@@ -231,6 +244,8 @@ flowchart LR
 | Lookup translator to usage file | Characters and tokens, in the same monthly count as subtitles (TR7) | Lookup text |
 | Popup to history | Each translation shown, with hidden parts put back, in memory | Anything on disk |
 | Lookup worker to lookups file | While Save lookups is on: the time, the text and its translation, a hidden part as `[hidden]` | Anything while it is off; a lookup that was not translated |
+| Popup or history to Windows' voice | One text and its language, on a click | Anything to the network or the disk |
+| Capture threads to the recognizers and the audio file, during a reading | What other programs play; silence for the microphone, and for PC audio where Windows cannot leave the voice out | The app's own voice |
 | Anything to logs | Each step's outcome and time, each keep-warm request's too, the program's file name, how many connections the connector has opened | The text, the translation |
 
 ## State machines

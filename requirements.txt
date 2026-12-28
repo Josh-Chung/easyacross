@@ -631,6 +631,7 @@ winrt-runtime==4.2.1 \
     #   winrt-windows-applicationmodel-datatransfer
     #   winrt-windows-foundation
     #   winrt-windows-foundation-collections
+    #   winrt-windows-media-speechsynthesis
     #   winrt-windows-storage-streams
 winrt-windows-applicationmodel-datatransfer==4!10.0.28000.3231 \
     --hash=sha256:7f0a41f3229a38215a516c4460c6b56f00c0543f6bb5d7b0e896b69461a2792f \
@@ -642,6 +643,7 @@ winrt-windows-foundation==4!10.0.28000.3231 \
     # via
     #   winrt-windows-applicationmodel-datatransfer
     #   winrt-windows-foundation-collections
+    #   winrt-windows-media-speechsynthesis
     #   winrt-windows-storage-streams
 winrt-windows-foundation-collections==4!10.0.28000.3231 \
     --hash=sha256:17a3e919d23d6ad35fd2ecb81b2a0ef54e52a1095b4e80b364ef9b98a2f48510 \
@@ -649,8 +651,15 @@ winrt-windows-foundation-collections==4!10.0.28000.3231 \
     # via
     #   winrt-windows-applicationmodel-datatransfer
     #   winrt-windows-foundation
+    #   winrt-windows-media-speechsynthesis
     #   winrt-windows-storage-streams
+winrt-windows-media-speechsynthesis==4!10.0.28000.3231 \
+    --hash=sha256:988b90a050f8160a81f5eca37608cdf6225584de218e548edbad36091b605404 \
+    --hash=sha256:cd4e27a46ee59d5ff547049ccac2cbbc6baa4d1e3ba0831f07613ed0ff54f567
+    # via -r requirements.in
 winrt-windows-storage-streams==4!10.0.28000.3231 \
     --hash=sha256:b6ac387a83520ee3c4f27ee728612c108751fcbeaa1af7cddc75e786ec8fe7c3 \
     --hash=sha256:e50fe31d3e4613ebacb1247e6f9b26483ed0220a7fe900fa363c908066707fbc
-    # via winrt-windows-applicationmodel-datatransfer
+    # via
+    #   winrt-windows-applicationmodel-datatransfer
+    #   winrt-windows-media-speechsynthesis

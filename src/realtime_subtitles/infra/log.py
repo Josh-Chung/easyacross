@@ -15,7 +15,7 @@ LOGGER_NAME = "realtime_subtitles"
 
 KINDS = {
     "session_started", "session_stopped",
-    "listening", "busy", "disconnected", "falling_behind", "caught_up", "stopped", "loading", "ready",
+    "listening", "busy", "disconnected", "falling_behind", "caught_up", "stopped", "loading", "ready", "silenced",
     "devices_changed", "device_reopened", "device_watch_failed",
     "echo_dropped",
     "not_translated", "translation_warned", "translation_paused", "translation_resumed", "translation_switched", "key_rejected",
@@ -23,11 +23,12 @@ KINDS = {
     "hotkey_refused", "session_failed", "settings_reset", "preset_applied",
     "lookup_read", "lookup_translator_built", "lookup_answered", "lookup_copied", "lookup_warmed",  # #7: steps and
     # times, never the text
+    "reading_started", "reading_ended", "reading_failed", "voices_failed", "own_sound_failed",  # read aloud: never the text either
 }
 # device names (B1 allows them), error codes or class names, provider names, a fixed outcome word,
 # a program's file name, such as Discord.exe (#7: which programs answer a lookup), and a fixed word for what
-# became of a copy's clipboard history entry (#7)
-TEXT_FIELDS = {"device", "error", "provider", "outcome", "program", "history"}
+# became of a copy's clipboard history entry (#7), and a language's code (read aloud)
+TEXT_FIELDS = {"device", "error", "provider", "outcome", "program", "history", "language"}
 
 _logger = logging.getLogger(LOGGER_NAME)
 _logger.setLevel(logging.INFO)
