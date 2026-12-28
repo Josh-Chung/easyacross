@@ -5,9 +5,9 @@ your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
-> **Status: version 0.2.0 is released**
-> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.0),
-> 2026-12-27). The specification, the default settings, the project setup,
+> **Status: version 0.3.0 is released**
+> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.3.0),
+> 2026-12-29). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
 > milestone M3 (the live pipeline), milestone M4 (translation), milestone M5
@@ -16,7 +16,7 @@ sentence, and 14 more languages, and translates into any of 154.
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
 
-> **New name:** Realtime Subtitles becomes EasyAcross with version 0.3.0
+> **New in 0.3.0:** the name. Realtime Subtitles is now EasyAcross
 > ([why, and what stays](docs/rename-easyacross.md)). An update keeps your
 > settings, keys and speech models.
 
@@ -112,7 +112,9 @@ tested rule during the build:
 | M6 | Release: installer, first-run model download, Test my PC | Done (2026-12-13): the third-party notices, the first-run model download, the installer (no admin rights) and Test my PC (its public test slice published as the release `test-slice-1`) pass the clean-Sandbox release test; the [guide for friends](docs/friends-readme.md) covers the unsigned installer. Released as [v0.1.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.1.0) (2026-12-13) |
 
 After version 1, more languages ([issue #2](https://github.com/Josh-Chung/easyacross/issues/2)):
-released in [v0.2.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.0) (2026-12-27).
+released in [v0.2.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.0) (2026-12-27). The name EasyAcross
+([PRD](docs/rename-easyacross.md)): released in
+[v0.3.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.3.0) (2026-12-29).
 
 Left out of version 1 on purpose: karaoke word timing, auto-update, code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.

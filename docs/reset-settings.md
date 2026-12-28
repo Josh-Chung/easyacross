@@ -27,7 +27,7 @@ What the code has today (`infra/settings.py`):
 Josh's choices (2026-12-26): **a button on each page and one full reset**;
 **ask first**, showing what will change; **the full reset also puts back the
 window's place, size and lock**, and the page button does not. Presets are
-their own task, [issue #10](https://github.com/Josh-Chung/realtime-subtitle-tool/issues/10).
+their own task, [issue #10](https://github.com/Josh-Chung/easyacross/issues/10).
 
 ### Requirements
 
