@@ -7,7 +7,8 @@ for later.
 
 ## User requirements (URD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29,** with a slower speed added (open
+point 3).
 
 ### The need
 
@@ -79,8 +80,8 @@ Checked by tests in seconds, with a stand-in voice, except where said:
    same buttons later.
 2. **The app picks the voice:** the one Windows uses for that language, with
    no list to choose from.
-3. **Normal speed only.** A slower speed for learners would be a small
-   addition: say so if you want it now.
+3. **Two speeds: normal and slow,** for learners. Claude offered it at the
+   review, and Josh said yes.
 4. **A text that mixes two languages** is read by one voice, that of the
    language the lookup found. Windows' Chinese voices also say English words;
    an English voice cannot say Chinese ones.
@@ -102,3 +103,154 @@ Checked by tests in seconds, with a stand-in voice, except where said:
 - **B3:** the app plays sound for the first time. It opens the output in
   shared mode like any other program, and sets no volume and no default.
 - Targets changed: none. Recognition does not change, so no PC test.
+
+## Product requirements (PRD)
+
+**Status: waiting for Josh's review.**
+
+Path A (build), on `feature/read-aloud`, each test seen failing before its
+code.
+
+### What was measured (Josh's PC, Windows 11 build 26300, 2026-12-29)
+
+| Question | Result |
+|---|---|
+| Can the app hear everything but itself? | Yes, in 4 runs of about 2 s. Windows' process loopback, told to leave out this app, heard another program's tone at -34.0 dB, as ordinary loopback did, and the app's own at -180 dB: nothing |
+| How long does it take to start? | 1 to 150 ms |
+| What does it give when nothing plays? | Unbroken silence, where ordinary loopback gives nothing |
+| Do Windows' voices work from the app's Python? | Yes. The first sentence was ready in 0.12 s (English) and 0.35 s (Chinese), later ones in about 0.02 s; 5,040 characters took 3.5 s |
+| Is slow speech really slower? | Yes: at rate 0.7 a 3.4 s sentence lasts 4.7 s |
+| How fast does Windows' simple player (`waveOut`) stop? | Within 12 ms |
+
+Not measured yet: a reading of minutes, many readings in a row, a device
+plugged in during one, output formats other than 48 kHz stereo, and the
+packaged app. The build tests each.
+
+Two threads that started PortAudio at the same moment crashed the test. So the
+voice never plays through PortAudio, which a session restarts whenever a device
+changes.
+
+### Decision: how a session keeps from hearing the voice
+
+**PC audio is captured as today, and through process loopback only while the
+voice reads.** Where that is not available or fails, PC audio is silenced for
+the reading instead. The microphone is silenced for every reading.
+
+- **Why not process loopback all the time:** the whole product would rest on a
+  path tested for seconds, for a button used for seconds. It is also not tied
+  to one output (Microsoft's ApplicationLoopback sample page, updated
+  2026-02-20, read 2026-12-29), while CA1 captures the default one.
+- **Why not only silence:** a video's words during the reading would be lost,
+  and Josh prefers the better way where it works.
+- **Second opinion:** a blind reviewer picked the same, rated clear.
+- **If the build's tests of the new way fail,** silence alone ships. It meets
+  every requirement by itself.
+
+### Features
+
+**F1. The voices** (`speech/voices.py`)
+
+- Windows' own voices, through `SpeechSynthesizer` and the package
+  `winrt-Windows.Media.SpeechSynthesis` (4!10.0.28000.3231, MIT, PyPI,
+  2026-12-12), from the family the app already uses. Its license is recorded
+  before it is added (B5).
+- The voice for a language: Windows' default voice if it speaks that language,
+  else the first that matches the region, else the first that matches the
+  language. Simplified and Traditional Chinese each prefer their own region,
+  and take the other when it is the only one. Cantonese takes only a Cantonese
+  voice.
+- The list is read again each time the popup shows a text, so an added voice
+  works at once.
+- The text is made into sound in pieces of a sentence or so, the next while
+  one plays, so a long text starts as fast as a short one. The sound stays in
+  memory.
+
+**F2. The player** (`speech/player.py`)
+
+- `waveOut` from Windows itself, through ctypes: the default output, shared,
+  no volume call. Stopping is at once.
+- One reading at a time. Every end, by itself, by the user or by an error,
+  goes through one place, which lets the session listen again.
+
+**F3. The buttons** (`ui/read_aloud_buttons.py`)
+
+- A speaker button beside the selected text and one beside the translation. A
+  reading one shows a stop sign, and its name changes with it.
+- **Slow,** a switch in the popup's bottom row, kept as a setting
+  (`lookups.read_slowly`, off): rate 0.7. A change applies from the next
+  reading.
+- Gray, with the reason on pointing and for screen readers: "Windows has no
+  {language} voice. Add one in Windows Settings: Time & language, Speech."
+- A click on a button does not take the keyboard from the program in front, as
+  for the popup's other buttons.
+
+**F4. Which language a text is in**
+
+- The translation: the language it went into, which the lookup knows.
+- The selected text: what Microsoft's translator found, when it is sure.
+  Otherwise, and with the paid translators, which do not say, its writing:
+  kana is Japanese, hangul Korean, Chinese characters Chinese, Latin letters
+  English, any other the first language of that writing Windows has a voice for.
+  **So with a paid translator a French text gets an English voice.**
+- The selected text's button appears with the translation, or with the message
+  that there is none.
+
+**F5. The session stays deaf to the voice** (`pipeline/stream_worker.py`,
+`audio/own_sound_left_out.py`)
+
+- **Order:** the voice starts only after every listening source has confirmed
+  that it is ready: PC audio on the new way or silenced, the microphone
+  silenced. A source that has not answered in 0.5 s is silenced.
+- **"Reading" is one shared state,** checked whenever a device is opened and
+  before every piece of sound is handed on. So a device change, a source
+  switched on, or a session started during a reading cannot let the voice in.
+- **After the voice:** ordinary capture returns once the player has finished,
+  and what it had stored is thrown away. The microphone waits a little longer
+  for the room's echo: 0.3 s to begin with, set by a test on loudspeakers.
+- **Time:** silenced sound is replaced by as many zeros, and at each change of
+  way the stream is set to the session's clock again, so files keep their time.
+- **Below Windows build 20348** (Windows 10 included), where Microsoft does not
+  document the new way, PC audio is silenced.
+- The new way opens in shared mode at the output's own rate and channels (B3).
+
+**F6. The mark**
+
+- A source that is silenced shows "paused while reading aloud" where the window
+  shows its other states. PC audio on the new way shows none: it is listening.
+
+**F7. Words and logs**
+
+- Everything in English, Simplified and Traditional Chinese.
+- The log says when a reading began and ended, how it ended, the language and
+  the milliseconds. Never the text (B1).
+
+### Known limits
+
+- During a reading in a session, PC audio hears every output, not only the
+  default one. A program playing on a second output could give a line then.
+- What the user says while the voice reads gets no subtitle, also with
+  headphones.
+- Windows' voices are clear, not natural.
+
+### Order of work
+
+1. F5's silence, alone: it is the fallback, and it works by itself.
+2. F1, F2 and F4, then F3, F6 and F7: a complete feature.
+3. F5's new way, with the tests the measurements above still miss. It stays
+   only if they pass.
+4. Guides, README, notices and the packaged app; then Josh's test by ear.
+
+### Checks
+
+- Each URD success criterion, in the suite, with a stand-in voice and player.
+- The new way on the real PC with quiet tones: 3 minutes on end, 20 readings
+  in a row, nothing playing, and a restart of the audio host during a reading.
+  The app's own tone stays below -90 dB, and a sound after a reading is within
+  50 ms of its time.
+- Devices are as before (`--session`'s own check), and no file or request comes
+  from a reading.
+- The packaged app reads a lookup, and the full suite passes.
+
+### Boundaries and targets
+
+- Boundaries touched: B1, B3 and B5, none widened. Targets changed: none.
