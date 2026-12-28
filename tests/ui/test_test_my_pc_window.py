@@ -205,8 +205,8 @@ def test_the_hidden_program_is_the_console_program_in_the_build_and_the_module_f
     asked = ["--test-my-pc", "--report", str(report), "--language", ENGLISH]  # it reports in the window's language
     assert module.check_command(report)[1:] == ["-m", "realtime_subtitles.app.main", *asked]
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "RealtimeSubtitles.exe"))
-    assert module.check_command(report) == [str(tmp_path / "RealtimeSubtitles-cli.exe"), *asked]
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "EasyAcross.exe"))
+    assert module.check_command(report) == [str(tmp_path / "EasyAcross-cli.exe"), *asked]
     spec = (Path(__file__).resolve().parents[2] / "packaging" / "realtime_subtitles.spec").read_text(encoding="utf-8")
     assert f'name="{module.CLI_PROGRAM.removesuffix(".exe")}",\n    console=True' in spec
     assert module.check_command(report, mine=True)[-1] == "--my-languages"

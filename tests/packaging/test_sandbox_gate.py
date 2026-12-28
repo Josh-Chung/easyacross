@@ -9,7 +9,7 @@ import sandbox_gate
 
 from realtime_subtitles.recognition import models
 
-APP = Path(r"D:\build\dist\RealtimeSubtitles")
+APP = Path(r"D:\build\dist\EasyAcross")
 MODEL = Path(r"D:\models\x-asr & co")  # "&" must survive as XML
 RESULTS = Path(r"D:\results")
 
@@ -46,7 +46,7 @@ def test_the_exit_code_line_really_writes_the_code_in_cmd(tmp_path, code):
 
 
 def test_the_run_script_decodes_the_bundled_wav_and_records_the_exit_code():
-    script = sandbox_gate.run_script("RealtimeSubtitles.exe")
+    script = sandbox_gate.run_script("EasyAcross.exe")
     decode_line = next(line for line in script.splitlines() if "--decode-wav" in line)
     assert "_internal\\test_audio\\zh_en_librivox.wav" in decode_line
     assert f"--model-dir {sandbox_gate.SANDBOX_MODEL}" in decode_line
@@ -54,7 +54,7 @@ def test_the_run_script_decodes_the_bundled_wav_and_records_the_exit_code():
 
 
 def test_the_sandbox_shuts_itself_down_after_recording_the_exit_code():
-    lines = sandbox_gate.run_script("RealtimeSubtitles.exe").splitlines()
+    lines = sandbox_gate.run_script("EasyAcross.exe").splitlines()
     assert lines[-1] == "shutdown /s /t 0"
     assert "%ERRORLEVEL%" in lines[-2]
 
@@ -62,7 +62,7 @@ def test_the_sandbox_shuts_itself_down_after_recording_the_exit_code():
 # --- the release gate (M6): install without admin rights, first-run download, decode, Test my PC, uninstall ---
 
 INSTALLERS = Path(r"D:\build\installer")
-SETUP = "RealtimeSubtitles-Setup-0.1.0.exe"
+SETUP = "EasyAcross-Setup-0.1.0.exe"
 
 
 def test_the_release_sandbox_has_the_network_for_the_download_but_no_microphone():
@@ -110,7 +110,7 @@ def test_the_release_script_looks_for_the_model_the_app_downloads():
 
 def test_the_release_script_plants_the_user_s_files_before_uninstalling_and_checks_them_after():
     script = sandbox_gate.release_script(SETUP)
-    for marker in (r"%USERPROFILE%\Documents\Realtime Subtitles\kept-by-uninstall.txt",
+    for marker in (r"%USERPROFILE%\Documents\EasyAcross\kept-by-uninstall.txt",
                    r"%APPDATA%\RealtimeSubtitles\kept-by-uninstall.txt"):
         assert script.index(f'> "{marker}"') < script.index("unins000.exe") < script.index(f'if exist "{marker}"')
     assert script.index(":checks") > script.index("unins000.exe")  # it waits for the program folder to go first
@@ -126,7 +126,7 @@ def write_results(folder, **files):
                                   "Model: X-ASR\nRun 1, 2 threads, both sources: real-time factor 0.31 PC audio, "
                                   "0.32 microphone -- keeps up\nAccuracy on the public test slice: 10.2% mixed error rate\n\n"
                                   "Recommendation: This PC keeps up with the default settings: 2 threads, both sources.",
-                "uninstall_key.txt": r"InstallLocation    REG_SZ    C:\Users\WDAGUtilityAccount\AppData\Local\Programs\Realtime Subtitles\\",
+                "uninstall_key.txt": r"InstallLocation    REG_SZ    C:\Users\WDAGUtilityAccount\AppData\Local\Programs\EasyAcross\\",
                 "checks.txt": "program: removed\nmodels: removed\ntest slice: removed\ntest results: kept\n"
                               "save folder: kept\nsettings: kept",
                 "decoded.txt": "Four score and seven years ago", "download.txt": "Done: every file matches its SHA-256 pin."}

@@ -45,7 +45,7 @@ License: Creative Commons Attribution-ShareAlike 4.0 International
 labelled "mixed" were kept, every {step}-th in clip-id order, joined into one
 recording with one second of silence after each clip.
 
-The slice is shared under the same license. Realtime Subtitles downloads it
+The slice is shared under the same license. EasyAcross downloads it
 for Test my PC, to measure speech recognition on the user's own PC; that use
 implies no endorsement by the dataset's authors.
 """

@@ -17,7 +17,7 @@ import keyring.errors
 
 from realtime_subtitles.infra.wording import t
 
-SERVICE = "RealtimeSubtitles"
+SERVICE = "RealtimeSubtitles"  # the tool's old name, kept so an update finds the keys (docs/rename-easyacross.md F5)
 PROVIDERS = {  # the key's name -> what the user sees
     "microsoft": "Microsoft Translator",
     "claude": "Claude",

@@ -31,7 +31,7 @@ name = "PyInstaller bootloader and run-time hooks"
 version = "@pyinstaller"
 license = "bootloader: GPL-2.0-or-later with an exception that allows any license for the programs it builds; run-time hooks: Apache-2.0 (both in PyInstaller's COPYING.txt)"
 source = "https://pyinstaller.org/"
-inside = "the bootloader starts RealtimeSubtitles.exe and RealtimeSubtitles-cli.exe; the run-time hooks run inside the app"
+inside = "the bootloader starts EasyAcross.exe and EasyAcross-cli.exe; the run-time hooks run inside the app"
 texts = ["@pyinstaller"]
 
 [[components]]

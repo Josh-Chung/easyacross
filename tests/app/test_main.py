@@ -114,8 +114,8 @@ def test_restart_now_opens_the_app_again_only_once_it_has_finished(monkeypatch, 
     monkeypatch.delattr(sys, "frozen", raising=False)
     assert main.main([]) == 0 and started == [[sys.executable, "-m", "realtime_subtitles.app.main"]]
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "RealtimeSubtitles.exe"))
-    assert main.main([]) == 0 and started[-1] == [str(tmp_path / "RealtimeSubtitles.exe")]  # the installed exe
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "EasyAcross.exe"))
+    assert main.main([]) == 0 and started[-1] == [str(tmp_path / "EasyAcross.exe")]  # the installed exe
 
 
 def test_test_my_pc_speaks_the_language_its_window_gives_it(monkeypatch):

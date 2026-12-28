@@ -41,11 +41,11 @@ def test_setup_speaks_the_language_windows_shows_in_english_simplified_or_tradit
 
 def test_the_start_menu_entry_opens_the_app_with_no_console_window():
     entries = re.findall(r'^Name: "\{autoprograms\}\\([^"]+)"; Filename: "\{app\}\\([^"]+)"', SCRIPT, re.MULTILINE)
-    assert entries == [("Realtime Subtitles", "RealtimeSubtitles.exe")]
+    assert entries == [("EasyAcross", "EasyAcross.exe")]
 
 
 def test_the_whole_build_folder_is_installed():
-    assert re.search(r'^Source: "\.\.\\build\\dist\\RealtimeSubtitles\\\*"; DestDir: "\{app\}"; Flags: .*recursesubdirs',
+    assert re.search(r'^Source: "\.\.\\build\\dist\\EasyAcross\\\*"; DestDir: "\{app\}"; Flags: .*recursesubdirs',
                      SCRIPT, re.MULTILINE)
 
 
@@ -56,19 +56,35 @@ def test_uninstalling_deletes_the_models_and_the_test_slice_and_nothing_else_of_
     assert re.findall(r"RemoveDir\(([^;]+)\);", code) == ["AddBackslash(DataRoot) + 'test-sets'"]  # only when empty
     # the data folder found as infra/paths.py finds it: RTS_DATA_DIR, or the user's local app data
     assert "Trim(GetEnv('RTS_DATA_DIR'))" in code and "ExpandConstant('{localappdata}\\RealtimeSubtitles')" in code
-    assert "[UninstallDelete]" not in SCRIPT and "[InstallDelete]" not in SCRIPT
+    assert "[UninstallDelete]" not in SCRIPT 
     assert not re.search(r"\{(userappdata|appdata|userdocs|mydocs)\}", SCRIPT)  # settings and the save folder stay
+
+
+def test_an_update_deletes_the_old_programs_and_the_old_start_menu_entry_and_nothing_else():
+    """By exact name, never by a pattern (docs/rename-easyacross.md F4)."""
+    section = SCRIPT.split("[InstallDelete]", 1)[1].split("\n[", 1)[0]
+    entries = [line for line in section.splitlines() if line.strip() and not line.startswith(";")]
+    assert entries == [r'Type: files; Name: "{app}\RealtimeSubtitles.exe"', r'Type: files; Name: "{app}\RealtimeSubtitles-cli.exe"',
+                       r'Type: files; Name: "{autoprograms}\Realtime Subtitles.lnk"']
+
+
+def test_windows_shows_the_new_name():
+    assert setup("AppName") == setup("UninstallDisplayName") == "EasyAcross"
+    assert setup("DefaultDirName") == r"{autopf}\EasyAcross" and setup("UninstallDisplayIcon") == r"{app}\EasyAcross.exe"
+    assert r'Filename: "{app}\EasyAcross.exe"; Description: "{cm:LaunchProgram,EasyAcross}"' in SCRIPT
 
 
 def test_uninstalling_has_the_app_remove_its_models_from_a_folder_the_user_chose():
     """PK2 and issue #2's F14: before the program goes, since only it can read the settings and name its own files."""
     run = SCRIPT.split("[UninstallRun]", 1)[1].split("[Code]", 1)[0]
-    assert r'Filename: "{app}\RealtimeSubtitles-cli.exe"; Parameters: "--remove-models"; Flags: runhidden' in run
+    assert r'Filename: "{app}\EasyAcross-cli.exe"; Parameters: "--remove-models"; Flags: runhidden' in run
+    # the earlier version's step, kept in the uninstall log, names a program that is gone: one ID, so only the newest runs
+    assert re.findall(r'RunOnceId: "([^"]+)"', run) == ["RemoveModels"]
 
 
 def test_a_build_folder_missing_a_program_or_the_notices_is_named(tmp_path):
-    (tmp_path / "RealtimeSubtitles.exe").write_bytes(b"MZ")
-    assert make_installer.missing(tmp_path) == ["RealtimeSubtitles-cli.exe", "THIRD-PARTY-NOTICES.txt"]
+    (tmp_path / "EasyAcross.exe").write_bytes(b"MZ")
+    assert make_installer.missing(tmp_path) == ["EasyAcross-cli.exe", "THIRD-PARTY-NOTICES.txt"]
 
 
 def test_the_compiler_is_found_on_path_first_then_in_the_per_user_install(tmp_path):
@@ -84,5 +100,5 @@ def test_the_compiler_is_found_on_path_first_then_in_the_per_user_install(tmp_pa
 def test_the_compiler_is_given_the_version_and_the_script():
     command = make_installer.command(Path("ISCC.exe"), "1.2.3")
     assert command == ["ISCC.exe", "/DAppVersion=1.2.3", str(ROOT / "packaging" / "realtime_subtitles.iss")]
-    assert make_installer.installer_path("1.2.3") == ROOT / "build" / "installer" / "RealtimeSubtitles-Setup-1.2.3.exe"
-    assert setup("OutputBaseFilename") == "RealtimeSubtitles-Setup-{#AppVersion}" and setup("OutputDir") == "..\\build\\installer"
+    assert make_installer.installer_path("1.2.3") == ROOT / "build" / "installer" / "EasyAcross-Setup-1.2.3.exe"
+    assert setup("OutputBaseFilename") == "EasyAcross-Setup-{#AppVersion}" and setup("OutputDir") == "..\\build\\installer"

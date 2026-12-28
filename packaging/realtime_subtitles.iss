@@ -1,11 +1,11 @@
-; The per-user installer for Realtime Subtitles (packaging-and-release.md PK2).
+; The per-user installer for EasyAcross (packaging-and-release.md PK2).
 ;
 ; Build it with packaging/make_installer.py after the one-folder build: it
 ; passes the version and finds Inno Setup's compiler. Every directive below
 ; was read from Inno Setup 7.1.1's own help file and examples (2026-12-12).
 ;
 ; It installs into the user's own Programs folder with no admin rights, adds
-; a Start menu entry for the app (the windowed RealtimeSubtitles.exe), and
+; a Start menu entry for the app (the windowed EasyAcross.exe), and
 ; ships an uninstaller. Uninstalling removes the program, its downloaded
 ; models and the test slice Test my PC downloaded; the save folder, the
 ; user's settings and PC-test recordings stay: they are the user's. In a
@@ -18,24 +18,25 @@
 #endif
 
 [Setup]
-; Fixed for good: later versions find and replace this install by it.
+; Fixed for good: later versions find and replace this install by it. It keeps the tool's old name
+; (docs/rename-easyacross.md F5), and an update stays in the folder the earlier version is in.
 AppId=RealtimeSubtitles-c22f767b-eb27-43df-ae92-05e4c2becd3b
-AppName=Realtime Subtitles
+AppName=EasyAcross
 AppVersion={#AppVersion}
 AppPublisher=Josh-Chung
 AppPublisherURL=https://github.com/Josh-Chung/realtime-subtitle-tool
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\Realtime Subtitles
+DefaultDirName={autopf}\EasyAcross
 DisableProgramGroupPage=yes
-UninstallDisplayName=Realtime Subtitles
-UninstallDisplayIcon={app}\RealtimeSubtitles.exe
+UninstallDisplayName=EasyAcross
+UninstallDisplayIcon={app}\EasyAcross.exe
 WizardStyle=modern dynamic
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\build\installer
-OutputBaseFilename=RealtimeSubtitles-Setup-{#AppVersion}
+OutputBaseFilename=EasyAcross-Setup-{#AppVersion}
 ; Setup speaks Windows' UI language (GetUserDefaultUILanguage, as the app's Follow Windows) when it is
 ; one of the three below, and English otherwise -- the first listed -- without asking (issue #5).
 LanguageDetectionMethod=uilanguage
@@ -47,18 +48,25 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "zh_Hans"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "zh_Hant"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
 
+[InstallDelete]
+; what 0.1.0 and 0.2.0 installed under the tool's old name, each by its exact name
+Type: files; Name: "{app}\RealtimeSubtitles.exe"
+Type: files; Name: "{app}\RealtimeSubtitles-cli.exe"
+Type: files; Name: "{autoprograms}\Realtime Subtitles.lnk"
+
 [Files]
-Source: "..\build\dist\RealtimeSubtitles\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\dist\EasyAcross\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.exe"
+Name: "{autoprograms}\EasyAcross"; Filename: "{app}\EasyAcross.exe"
 
 [Run]
-Filename: "{app}\RealtimeSubtitles.exe"; Description: "{cm:LaunchProgram,Realtime Subtitles}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\EasyAcross.exe"; Description: "{cm:LaunchProgram,EasyAcross}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; while the program is still there: only it knows the folder chosen in the settings, and which files are its own
-Filename: "{app}\RealtimeSubtitles-cli.exe"; Parameters: "--remove-models"; Flags: runhidden; RunOnceId: "RemoveModels"
+; while the program is still there: only it knows the folder chosen in the settings, and which files are its own.
+; An updated install also holds the old name's step; it shares this RunOnceId, so only the newest runs
+Filename: "{app}\EasyAcross-cli.exe"; Parameters: "--remove-models"; Flags: runhidden; RunOnceId: "RemoveModels"
 
 [Code]
 // The data folder, found as src/realtime_subtitles/infra/paths.py finds it:

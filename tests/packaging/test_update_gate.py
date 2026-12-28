@@ -16,7 +16,7 @@ VERSION = "0.2.0"
 def build(tmp_path):
     folder = tmp_path / "build"
     (folder / "_internal").mkdir(parents=True)
-    (folder / "RealtimeSubtitles.exe").write_text("", encoding="utf-8")
+    (folder / "EasyAcross.exe").write_text("", encoding="utf-8")
     (folder / "_internal" / "new.dll").write_text("", encoding="utf-8")
     return folder
 
@@ -29,9 +29,11 @@ def results(tmp_path):
         (folder / f"{step}_code.txt").write_text("0\n", encoding="utf-8")
     (folder / "checks.txt").write_text("\n".join(update_gate.EXPECTED) + "\n", encoding="utf-8")
     (folder / "app_folder.txt").write_text("C:\\App\n", encoding="utf-8")
-    (folder / "files.txt").write_text("C:\\App\\RealtimeSubtitles.exe\nC:\\App\\unins000.exe\nC:\\App\\_internal\\new.dll\n",
+    (folder / "files.txt").write_text("C:\\App\\EasyAcross.exe\nC:\\App\\unins000.exe\nC:\\App\\_internal\\new.dll\n",
                                       encoding="utf-8")
     (folder / "version.txt").write_text(f"    DisplayVersion    REG_SZ    {VERSION}\n", encoding="utf-8")
+    (folder / "start_menu.txt").write_text("EasyAcross.lnk\n", encoding="utf-8")
+    (folder / "installed_apps.txt").write_text("    DisplayName    REG_SZ    EasyAcross\n", encoding="utf-8")
     (folder / "new_settings.json").write_text(json.dumps(update_gate.CHOICES), encoding="utf-8")
     return folder
 
@@ -47,6 +49,11 @@ def test_an_update_that_kept_everything_passes(results, build):
     ("checks.txt", "\n".join(update_gate.EXPECTED).replace("start: running", "start: not running")),
     ("version.txt", "    DisplayVersion    REG_SZ    0.1.0"),
     ("files.txt", "C:\\App\\_internal\\old.dll"),
+    ("files.txt", "C:\\App\\EasyAcross.exe\nC:\\App\\RealtimeSubtitles.exe"),
+    ("start_menu.txt", "EasyAcross.lnk\nRealtime Subtitles.lnk"),
+    ("start_menu.txt", "Realtime Subtitles.lnk"),
+    ("installed_apps.txt", "    DisplayName    REG_SZ    EasyAcross\n    DisplayName    REG_SZ    Realtime Subtitles"),
+    ("checks.txt", "\n".join(update_gate.EXPECTED).replace("chosen models folder: removed", "chosen models folder: still there")),
     ("new_settings.json", "{}"),
 ])
 def test_an_update_that_lost_something_fails(results, build, name, text):
@@ -61,3 +68,9 @@ def test_the_old_version_is_installed_first_and_the_new_one_over_it_before_any_u
 
 def test_the_update_sandbox_has_no_network(tmp_path):
     assert "<Networking>Disable</Networking>" in update_gate.config(tmp_path, tmp_path, tmp_path)
+
+
+def test_the_old_app_is_open_under_its_old_name_and_the_new_one_starts_under_the_new_one():
+    before, after = update_gate.script("old.exe", "new.exe").split("new.exe", 1)
+    assert 'start "" "%APP%\\RealtimeSubtitles.exe"' in before and "EasyAcross" not in before
+    assert 'start "" "%APP%\\EasyAcross.exe"' in after

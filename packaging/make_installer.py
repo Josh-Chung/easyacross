@@ -7,7 +7,7 @@ Run it after the PyInstaller build:
 It reads the version from pyproject.toml, checks the build folder holds both
 programs and the third-party notices, finds Inno Setup's compiler (ISCC.exe
 on PATH, or in Inno Setup 7's per-user install folder), and writes
-build/installer/RealtimeSubtitles-Setup-<version>.exe. Standard library only.
+build/installer/EasyAcross-Setup-<version>.exe. Standard library only.
 """
 
 import os
@@ -19,8 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "packaging" / "realtime_subtitles.iss"
-BUILD = ROOT / "build" / "dist" / "RealtimeSubtitles"
-NEEDED = ("RealtimeSubtitles.exe", "RealtimeSubtitles-cli.exe", "THIRD-PARTY-NOTICES.txt")
+BUILD = ROOT / "build" / "dist" / "EasyAcross"
+NEEDED = ("EasyAcross.exe", "EasyAcross-cli.exe", "THIRD-PARTY-NOTICES.txt")
 COMPILER = "ISCC.exe"
 
 
@@ -47,7 +47,7 @@ def command(compiler: Path, app_version: str) -> list[str]:
 
 
 def installer_path(app_version: str) -> Path:
-    return ROOT / "build" / "installer" / f"RealtimeSubtitles-Setup-{app_version}.exe"
+    return ROOT / "build" / "installer" / f"EasyAcross-Setup-{app_version}.exe"
 
 
 def main() -> int:

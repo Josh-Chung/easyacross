@@ -36,7 +36,7 @@ import time
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-APP_NAME = "RealtimeSubtitles"
+APP_NAME = "EasyAcross"
 GATE_EXE = f"{APP_NAME}-cli.exe"  # the console program: the gate reads its output and its exit code
 SANDBOX_APP = r"C:\App"
 SANDBOX_MODEL = r"C:\Model"
@@ -152,7 +152,7 @@ def release_script(installer_name: str) -> str:
 
     spec = model_list.load_model_spec()
     encoder = f"{spec.key}\\{spec.path_of(Path(), 'encoder')}"
-    save_marker = r"%USERPROFILE%\Documents\Realtime Subtitles\kept-by-uninstall.txt"
+    save_marker = r"%USERPROFILE%\Documents\EasyAcross\kept-by-uninstall.txt"
     settings_marker = r"%APPDATA%\RealtimeSubtitles\kept-by-uninstall.txt"
     models = r"%LOCALAPPDATA%\RealtimeSubtitles\models"
 
@@ -163,7 +163,7 @@ def release_script(installer_name: str) -> str:
         "@echo off\n"
         "rem Written by packaging/sandbox_gate.py --release; runs inside Windows Sandbox.\n"
         f"set \"R={SANDBOX_RESULTS}\"\n"
-        'set "APP=%LOCALAPPDATA%\\Programs\\Realtime Subtitles"\n'
+        'set "APP=%LOCALAPPDATA%\\Programs\\EasyAcross"\n'
         "rem Whether this account runs elevated: net session works only then.\n"
         "net session > nul 2>&1\n"
         + record_exit_code(r"%R%\elevated.txt") + "\n"
@@ -187,16 +187,16 @@ def release_script(installer_name: str) -> str:
                   for name in ("install_code.txt", "installer_elevated.txt", "install.log"))
         + f'reg query "{UNINSTALL_KEY}" /v InstallLocation > %R%\\uninstall_key.txt 2>&1\n'
         "rem The user's own files: a saved transcript and the settings folder; uninstalling keeps both.\n"
-        'mkdir "%USERPROFILE%\\Documents\\Realtime Subtitles"\n'
+        'mkdir "%USERPROFILE%\\Documents\\EasyAcross"\n'
         f'> "{save_marker}" echo the user\'s file\n'
         'mkdir "%APPDATA%\\RealtimeSubtitles"\n'
         f'> "{settings_marker}" echo the user\'s file\n'
-        '"%APP%\\RealtimeSubtitles-cli.exe" --download-model > %R%\\download.txt 2>&1\n'
+        '"%APP%\\EasyAcross-cli.exe" --download-model > %R%\\download.txt 2>&1\n'
         + record_exit_code(r"%R%\download_code.txt") + "\n"
-        '"%APP%\\RealtimeSubtitles-cli.exe" --decode-wav "%APP%\\' + TEST_WAV + '"'
+        '"%APP%\\EasyAcross-cli.exe" --decode-wav "%APP%\\' + TEST_WAV + '"'
         " --out %R%\\decoded.txt > %R%\\stdout.txt 2> %R%\\stderr.txt\n"
         + record_exit_code(r"%R%\decode_code.txt") + "\n"
-        + f'"%APP%\\RealtimeSubtitles-cli.exe" --test-my-pc --minutes {GATE_MINUTES} > %R%\\test_my_pc.txt 2>&1\n'
+        + f'"%APP%\\EasyAcross-cli.exe" --test-my-pc --minutes {GATE_MINUTES} > %R%\\test_my_pc.txt 2>&1\n'
         + record_exit_code(r"%R%\test_my_pc_code.txt") + "\n"
         + 'if exist "%APP%\\THIRD-PARTY-NOTICES.txt" (> %R%\\notices.txt echo present) else (> %R%\\notices.txt echo missing)\n'
         + f'if exist "{models}\\{encoder}" (> %R%\\models_before.txt echo present)'

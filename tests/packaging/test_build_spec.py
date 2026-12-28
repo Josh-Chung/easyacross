@@ -24,7 +24,7 @@ def keywords(call: ast.Call) -> dict:
 
 def test_the_build_makes_a_windowed_app_and_a_console_program_for_the_command_line():
     programs = {keywords(call)["name"]: keywords(call)["console"] for call in calls("EXE")}
-    assert programs == {"RealtimeSubtitles": False, "RealtimeSubtitles-cli": True}
+    assert programs == {"EasyAcross": False, "EasyAcross-cli": True}
 
 
 def test_both_programs_land_in_one_folder_and_share_its_files():
@@ -71,4 +71,4 @@ def test_the_build_makes_the_notices_first_and_writes_them_beside_the_two_progra
     made, analysed, written = (source.find(text) for text in
                                ("notices.notices_text()", "a = Analysis(", "write_bytes(notice_text.encode"))
     assert -1 < made < analysed < written  # a gap stops the build before the slow part
-    assert "Path(DISTPATH) / \"RealtimeSubtitles\" / notices.NAME" in source
+    assert "Path(DISTPATH) / \"EasyAcross\" / notices.NAME" in source

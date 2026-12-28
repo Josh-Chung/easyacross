@@ -40,7 +40,7 @@ from realtime_subtitles.ui.language_menu import spoken_name
 from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
-CLI_PROGRAM = "RealtimeSubtitles-cli.exe"  # the build's console program (packaging/realtime_subtitles.spec)
+CLI_PROGRAM = "EasyAcross-cli.exe"  # the build's console program (packaging/realtime_subtitles.spec)
 STEPS = 1000  # the bar counts in thousandths of a run
 
 

@@ -19,7 +19,7 @@ from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.presets_menu import PresetsMenu
 
-APP_NAME = "Realtime Subtitles"
+APP_NAME = "EasyAcross"
 _ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
 
 

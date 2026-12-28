@@ -117,7 +117,7 @@ short proposal will go to their manager after the PRD is confirmed.
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29.**
 
 Path A (build), on `feature/rename-easyacross`: milestones M5 (the names
 shown, the save folder) and M6 (build, installer, update). Each test is seen
