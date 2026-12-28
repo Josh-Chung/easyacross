@@ -27,6 +27,7 @@ from realtime_subtitles.audio.convert import INPUT_1
 from realtime_subtitles.output.audio_file import AUDIO
 from realtime_subtitles.pipeline.coordinator import Coordinator, Line, SentenceClosed
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
+from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.stream_worker import StreamWorker
 
 STOP_WAIT_SECONDS = 5.0  # SE3: the longest Stop waits for pending translations
@@ -85,7 +86,8 @@ class Session:
 
     def __init__(self, plans: list[StreamPlan], ui: queue.Queue, open_sinks: Callable,
                  translate: Callable | None = None, echo_guard: EchoGuardSettings | None = EchoGuardSettings(),
-                 clean_up: bool = True, mute_microphone: bool = False, one_sentence: bool = True):
+                 clean_up: bool = True, mute_microphone: bool = False, one_sentence: bool = True,
+                 own_voice: OwnVoice | None = None):
         self._plans = plans
         self._ui = ui
         self._open_sinks = open_sinks  # () -> {name: sink} for the saving switches that are on now
@@ -94,6 +96,7 @@ class Session:
         self._clean_up = clean_up
         self._mute_microphone = mute_microphone  # CA6, off by default
         self._one_sentence = one_sentence  # one sentence per line; the user may switch it mid-session
+        self._own_voice = own_voice  # what reads lookups aloud, which no source may hear
         self._inbox: queue.Queue = queue.Queue()
         self._workers: dict[str, StreamWorker] = {}
         self._session_start = 0.0
@@ -129,7 +132,7 @@ class Session:
 
     def _worker(self, plan: StreamPlan) -> StreamWorker:
         return StreamWorker(plan.source, plan.open_device, plan.make_engine(), self._inbox, plan.input_channel, self._clean_up,
-                            tap=self._audio, one_sentence=self._one_sentence)
+                            tap=self._audio, one_sentence=self._one_sentence, own_voice=self._own_voice)
 
     @property
     def sources(self) -> list[str]:

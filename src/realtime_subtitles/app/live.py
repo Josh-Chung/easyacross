@@ -36,6 +36,7 @@ from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, TRANSLATED, Line
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
+from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
 from realtime_subtitles.recognition import models
@@ -126,7 +127,8 @@ class LiveSession:
     """
 
     def __init__(self, settings: dict, make_engine: MakeEngine, ui: queue.Queue, open_sinks: Callable = dict,
-                 provider=None, usage: Usage | None = None, release: Callable[[str], None] = lambda source: None):
+                 provider=None, usage: Usage | None = None, release: Callable[[str], None] = lambda source: None,
+                 own_voice: OwnVoice | None = None):
         """settings: this session's own copy, which the changes below are made in. release(source): that source,
         which is off, needs no model."""
         self._settings, self._make_engine, self._ui = settings, make_engine, ui
@@ -143,7 +145,7 @@ class LiveSession:
                                 translate=self._translator and self._translator.translate,
                                 echo_guard=echo_guard_from(settings), clean_up=settings["cleanup"]["repeats_and_fillers"],
                                 mute_microphone=settings["echo_guard"]["mute_microphone_while_pc_plays"],
-                                one_sentence=settings["lines"]["one_sentence_per_line"])
+                                one_sentence=settings["lines"]["one_sentence_per_line"], own_voice=own_voice)
 
     def _on_change(self, old, new) -> None:
         started = time.monotonic()

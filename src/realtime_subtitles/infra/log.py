@@ -15,7 +15,7 @@ LOGGER_NAME = "realtime_subtitles"
 
 KINDS = {
     "session_started", "session_stopped",
-    "listening", "busy", "disconnected", "falling_behind", "caught_up", "stopped", "loading", "ready",
+    "listening", "busy", "disconnected", "falling_behind", "caught_up", "stopped", "loading", "ready", "silenced",
     "devices_changed", "device_reopened", "device_watch_failed",
     "echo_dropped",
     "not_translated", "translation_warned", "translation_paused", "translation_resumed", "translation_switched", "key_rejected",

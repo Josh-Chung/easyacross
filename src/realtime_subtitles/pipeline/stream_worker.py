@@ -29,6 +29,10 @@ and F6): the open sentence closes as a line, and the new engine hears from
 the moment it is there. Until then nothing is recognized, but the device
 stays open and the audio file gets every sound.
 
+While the app reads a lookup aloud, silence takes the place of what the
+device gives, so its voice becomes no line and reaches no file, and the
+stream keeps its time (pipeline/own_voice.py).
+
 Everything leaves through one queue: RecognitionEvents and StreamNotices.
 While audio saving is on, the session's audio file (output/audio_file.py)
 gets the same 16 kHz audio the recognizer hears, silence included, each
@@ -50,6 +54,7 @@ from realtime_subtitles.audio.host import DevicesChanged
 from realtime_subtitles.audio.watchdog import silence_frames_needed
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
 from realtime_subtitles.pipeline.stumbles import CLEANED, remove_stumbles
 from realtime_subtitles.recognition.backlog import AudioBacklog
@@ -70,6 +75,7 @@ CAUGHT_UP = "caught_up"
 STOPPED = "stopped"
 LOADING = "loading"  # no engine yet, or no longer: its speech model is loading
 READY = "ready"  # the engine it was loading is there
+SILENCED = "silenced"  # it hears nothing while the app reads a lookup aloud
 
 
 def source_label(source: str) -> str:
@@ -89,6 +95,7 @@ def stream_message(kind: str, source: str) -> str:
         STOPPED: t("{source} stopped: recognition failed", source=name),
         LOADING: t("Loading the speech model..."),  # shown in the source's own row
         READY: t("{source}: the speech model is ready", source=name),
+        SILENCED: t("{source} paused while reading aloud", source=name),
     }[kind]
 
 
@@ -161,7 +168,7 @@ class StreamWorker:
 
     def __init__(self, source: str, open_device, engine: Engine | Future, out: queue.Queue,
                  input_channel: str = INPUT_1, clean_up: bool = True, retry_seconds: float = RETRY_SECONDS, tap=None,
-                 one_sentence: bool = True):
+                 one_sentence: bool = True, own_voice: OwnVoice | None = None):
         self._source = source
         self._open_device = open_device  # () -> an open CaptureStream; raises DeviceMissing or OSError
         self._engine = _coming(engine)
@@ -172,6 +179,8 @@ class StreamWorker:
         self._clean_up = clean_up
         self._retry_seconds = retry_seconds
         self._tap = tap  # the session's audio file, or None: tap.add(source, position, samples)
+        self._own_voice = own_voice or OwnVoice()  # with none given, one that never speaks
+        self._silenced = False  # the last read may have held the app's voice
         self._backlog = AudioBacklog(RECOGNIZER_RATE)
         self._stopping = threading.Event()
         self._threads: list[threading.Thread] = []
@@ -244,6 +253,17 @@ class StreamWorker:
     def _put_silence(self, count: int, position: int) -> int:
         return self._put(np.zeros(count, dtype=np.float32), position) if count > 0 else 0
 
+    def _without_own_voice(self, frames: np.ndarray) -> np.ndarray:
+        """What was just read, or as much silence if it may hold the app's voice. The first read after the voice may
+        still bring what the device had stored, so it is silence too."""
+        silenced = self._own_voice.may_be_heard(self._source)
+        if silenced and self._state == LISTENING:
+            self._set_state(SILENCED)
+        elif not silenced and self._state == SILENCED:
+            self._set_state(LISTENING)
+        before, self._silenced = self._silenced, silenced
+        return np.zeros_like(frames) if silenced or before else frames
+
     def _capture(self) -> None:
         written = round(self._joined_at * RECOGNIZER_RATE)  # 16 kHz samples, counted on the session's clock
         stream, resampler, retry_at = None, None, 0.0
@@ -263,7 +283,7 @@ class StreamWorker:
                     self._stopping.wait(POLL_SECONDS)
                     continue
                 try:
-                    frames = stream.read_ready()
+                    frames = self._without_own_voice(stream.read_ready())
                 except DevicesChanged:  # the host restarted PortAudio: open the device again now
                     _close_quietly(stream)
                     stream, retry_at, after_change = None, 0.0, True

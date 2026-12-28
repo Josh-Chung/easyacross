@@ -4,6 +4,7 @@
 "{source} disconnected" = "{source}已断开"
 "{source} is falling behind" = "{source}处理跟不上"
 "{source} has caught up" = "{source}已跟上"
+"{source} paused while reading aloud" = "朗读期间{source}暂停收听"
 "{source} stopped: recognition failed" = "{source}已停止：识别失败"
 "Saving the transcript applies from the next session." = "保存文字稿将从下一次会话开始生效。"
 "Saving audio applies from the next session." = "保存音频将从下一次会话开始生效。"
