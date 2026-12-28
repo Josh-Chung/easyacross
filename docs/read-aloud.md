@@ -111,7 +111,7 @@ Checked by tests in seconds, with a stand-in voice, except where said:
 ## Product requirements (PRD)
 
 **Status: confirmed by Josh, 2026-12-29; built, with the changes the build
-brought written in.**
+brought written in; tried by Josh with the packaged app the same day.**
 
 Path A (build), on `feature/read-aloud`, each test seen failing before its
 code.
