@@ -35,7 +35,7 @@ corrected in place.*
 
 | Key | Value | Last Updated | Updated By |
 |---|---|---|---|
-| Repository | Public on GitHub: https://github.com/Josh-Chung/realtime-subtitle-tool (remote `origin`, default branch `main`); GitHub secret scanning and push protection on | 2026-12-09 | User + Claude |
+| Repository | Public on GitHub: https://github.com/Josh-Chung/easyacross (`realtime-subtitle-tool` until 2026-12-29; GitHub redirects the old address, so no repository may take that name; remote `origin`, default branch `main`); GitHub secret scanning and push protection on | 2026-12-09 | User + Claude |
 | Commit identity | This repo commits as `Josh-Chung` with the GitHub noreply address (repo-local `user.email`); the global git email is never used here | 2026-12-09 | Claude |
 | Privacy guard | `scripts/hooks/pre-commit`, turned on per clone with `git config core.hooksPath scripts/hooks`; extra private strings go in the untracked `.git/info/private-patterns`. The same setting turns on `scripts/hooks/pre-push`, which refuses to delete `main` or drop commits from it | 2026-12-28 | Claude |
 | Dev PC | Windows 11 Pro (build 26300), Intel Core i7-8550U with 8 logical cores (the spec's design target), 15.9 GB RAM, about 12.9 GB free on C: after the Step 1 installs (15 GB before) | 2026-12-09 | Claude |

@@ -28,7 +28,7 @@ EasyAcross（易达意）为电脑播放的所有声音和麦克风听到的声�
 ## 1. 安装
 
 1. 从项目的
-   [Releases 页面](https://github.com/Josh-Chung/realtime-subtitle-tool/releases)
+   [Releases 页面](https://github.com/Josh-Chung/easyacross/releases)
    下载 `EasyAcross-Setup-<版本号>.exe`，或者使用分享这个软件的人发给你的安装文件。如果浏览器提示这个文件不常被下载，选择保留它。
 2. 双击这个文件。Windows 会显示"Windows 已保护你的电脑"（英文系统显示 "Windows protected your PC"），因为安装程序没有数字签名（第 1 版不做代码签名）。点击 **更多信息**（More info），再点击 **仍要运行**（Run anyway）。只对来源可信的文件这样做。
 3. 安装不需要管理员权限：它只为你一个人安装，装在你自己的文件夹（`%LOCALAPPDATA%\Programs\EasyAcross`）里，并在开始菜单里添加 **EasyAcross**。

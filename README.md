@@ -6,7 +6,7 @@ translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
 > **Status: version 0.2.0 is released**
-> ([download](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.2.0),
+> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.0),
 > 2026-12-27). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
@@ -109,10 +109,10 @@ tested rule during the build:
 | M3 | Live pipeline: two streams, sessions, device changes, echo guard | Done (2026-12-10) |
 | M4 | Translation: the Microsoft provider, the Claude and OpenAI-compatible connectors, quota | Done (2026-12-10) |
 | M5 | Subtitle window, tray, settings and saved files | Done (2026-12-12) |
-| M6 | Release: installer, first-run model download, Test my PC | Done (2026-12-13): the third-party notices, the first-run model download, the installer (no admin rights) and Test my PC (its public test slice published as the release `test-slice-1`) pass the clean-Sandbox release test; the [guide for friends](docs/friends-readme.md) covers the unsigned installer. Released as [v0.1.0](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.1.0) (2026-12-13) |
+| M6 | Release: installer, first-run model download, Test my PC | Done (2026-12-13): the third-party notices, the first-run model download, the installer (no admin rights) and Test my PC (its public test slice published as the release `test-slice-1`) pass the clean-Sandbox release test; the [guide for friends](docs/friends-readme.md) covers the unsigned installer. Released as [v0.1.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.1.0) (2026-12-13) |
 
-After version 1, more languages ([issue #2](https://github.com/Josh-Chung/realtime-subtitle-tool/issues/2)):
-released in [v0.2.0](https://github.com/Josh-Chung/realtime-subtitle-tool/releases/tag/v0.2.0) (2026-12-27).
+After version 1, more languages ([issue #2](https://github.com/Josh-Chung/easyacross/issues/2)):
+released in [v0.2.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.0) (2026-12-27).
 
 Left out of version 1 on purpose: karaoke word timing, auto-update, code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.

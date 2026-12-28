@@ -33,7 +33,7 @@ Each task below fits on one screen:
 ## 1. Install
 
 1. Download `EasyAcross-Setup-<version>.exe` from the project's
-   [Releases page](https://github.com/Josh-Chung/realtime-subtitle-tool/releases),
+   [Releases page](https://github.com/Josh-Chung/easyacross/releases),
    or use the copy the person who shared the app gave you. If your browser
    says the file is not commonly downloaded, choose to keep it.
 2. Double-click the file. Windows shows **"Windows protected your PC"**,
