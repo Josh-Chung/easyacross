@@ -73,7 +73,7 @@ class GeneralPage(Page):
                                  "history. Never in a terminal.")))
         self.tell_pushed_out_box = QCheckBox(t("Tell me when a copy pushes out a clipboard history entry"))
         self.full_row(self.tell_pushed_out_box)
-        self.read_slowly_box = QCheckBox(t("Read lookups aloud slowly"))
+        self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
         self.full_row(self.read_slowly_box)
 
         self.group(t("Start-up"))

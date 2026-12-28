@@ -20,4 +20,4 @@
 "Read it by copying when a program cannot share its selection" = "程序无法提供选中的文字时，通过复制读取"
 "The text is on the clipboard for a moment, where programs that watch the clipboard can see it; then your clipboard is put back and the copy removed from clipboard history. Never in a terminal." = "文字会在剪贴板上停留片刻，监视剪贴板的程序可以看到它；之后你的剪贴板会恢复原样，复制的内容也会从剪贴板历史记录中删除。终端中从不复制。"
 "Tell me when a copy pushes out a clipboard history entry" = "复制挤出剪贴板历史记录中的项目时提醒我"
-"Read lookups aloud slowly" = "慢速朗读划词内容"
+"Read aloud slowly" = "慢速朗读"
