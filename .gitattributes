@@ -1,3 +1,6 @@
+# Text is LF in every checkout, Windows included; binary files stay untouched.
+* text=auto eol=lf
+
 # Git hooks and shell scripts must keep LF line endings to run in Git Bash
 scripts/hooks/* text eol=lf
 *.sh text eol=lf
