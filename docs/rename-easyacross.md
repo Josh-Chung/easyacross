@@ -7,7 +7,7 @@ for later.
 
 ## User requirements (URD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29.**
 
 ### The need
 
@@ -63,7 +63,8 @@ searched; that comes first if the tool is ever sold.
    on working through GitHub's redirect, for the older versions too. No new
    repository may ever take the old name, because that ends the redirect.
 8. **The guides tell friends once** that Realtime Subtitles is now EasyAcross,
-   and that a taskbar pin to the old app has to be made again.
+   and that a taskbar pin to the old app has to be made again, and the tray
+   icon shown again if Windows hides it.
 9. **History keeps the old name:** past releases, test reports and archived
    decisions are not rewritten.
 
@@ -113,3 +114,119 @@ translation changes, so no PC test.
 The instruction files name the project "Realtime Subtitle Tool" and give the
 old save folder as a first build's default. Agents may not edit them, so a
 short proposal will go to their manager after the PRD is confirmed.
+
+## Product requirements (PRD)
+
+**Status: waiting for Josh's review.**
+
+Path A (build), on `feature/rename-easyacross`: milestones M5 (the names
+shown, the save folder) and M6 (build, installer, update). Each test is seen
+failing before its code.
+
+### Features
+
+**F1. The name on screen** (`ui/tray.py`, `packaging/notices.py`)
+
+- `APP_NAME` becomes `EasyAcross`; every window title, the tray's tooltip and
+  its notices already take it from there.
+- The third-party notices file starts with the new name.
+
+**F2. The save folder** (`config/defaults.toml`, `infra/settings.py`)
+
+- The default becomes `{Documents}\EasyAcross`.
+- The settings file's version goes from 2 to 3. One from an earlier version,
+  with no save folder chosen, is read as if `{Documents}\Realtime Subtitles`
+  had been picked, and the next save writes that down. This is how the
+  languages were kept in version 2.
+- Those users see the folder's path in Settings instead of "Default folder".
+  **Default folder**, or a reset, then gives `Documents\EasyAcross`: a
+  choice they make themselves.
+- Someone who never changed a setting has no settings file and gets the new
+  folder. Saving is off by default, so the tool had saved nothing for them.
+
+**F3. The programs** (`packaging/realtime_subtitles.spec`,
+`packaging/make_installer.py`, `ui/test_my_pc_window.py`)
+
+- `EasyAcross.exe`, `EasyAcross-cli.exe`, in `build/dist/EasyAcross`.
+- The spec, the installer script and the Python package keep their file names:
+  only developers see them.
+
+**F4. The installer** (`packaging/realtime_subtitles.iss`)
+
+- New: the app's name, the Start menu entry, the name in the list of
+  installed apps, the web address, `EasyAcross-Setup-<version>.exe`, and
+  `Programs\EasyAcross` as a new install's folder.
+- **Unchanged: `AppId`,** by which it finds and replaces the old version. An
+  update stays in the folder the old one is in, so for today's users that
+  folder keeps its old name.
+- **An update deletes three things by their exact names:** the two old program
+  files and the old Start menu entry. Nothing is deleted by a pattern.
+- **The old uninstall step must not run beside the new one.** Both call the
+  app to remove its models, and the old one names a program that is gone. They
+  share one `RunOnceId`, which is there so that a step runs only once; the
+  Sandbox checks it with a models folder the user chose.
+
+**F5. The hidden addresses stay** (`infra/paths.py`, `translation/keys.py`)
+
+- No change to the code, except one line in each saying why the name is old.
+- A test holds the four addresses at what 0.2.0 used, so a later tidy-up
+  cannot break an update without failing.
+
+**F6. The repository**
+
+- Josh approves the rename when F1-F5 pass; until then nothing on GitHub
+  changes. Then: the rename, this PC's `origin`, and every link in the
+  README, the guides, `llms.txt`, the installer and Test my PC's recording.
+- Checked from outside after it: the old addresses of the page, the 0.2.0
+  installer and the recording's three files still answer, and the files match
+  their SHA-256 pins.
+
+**F7. Docs**
+
+- The README, both friends' guides, `docs/requirements.md` row 14, and this
+  page. The guides gain a short "Was Realtime Subtitles" note: install over
+  the old version, pin it again, show the tray icon again, and the folders
+  that keep the old name.
+- Past releases, test reports, archived decisions and older feature documents
+  stay as written.
+- A proposal to the instruction files' manager: the project's name and the
+  first build's save folder.
+
+### The checks each gate gains
+
+- **M5:** no text shown in any of the three languages has the old name, apart
+  from folder paths; the save folder for a file of version 1, 2 and 3, with
+  and without a folder chosen, and after a reset; the four addresses.
+- **M6, tests in seconds:** the spec, the installer script and
+  `make_installer.py` agree on every name; the old files are deleted by exact
+  name; the uninstall step's `RunOnceId` is unchanged.
+- **M6, in the Sandbox** (`packaging/update_gate.py`), once from 0.1.0 and
+  once from 0.2.0, with the old app still open: today's checks, and one Start
+  menu entry, one installed app, no old program file, the save folder still
+  `Documents\Realtime Subtitles`.
+- **The release check** (`packaging/sandbox_gate.py --release`) runs as
+  before on the new names.
+- **The full test suite,** in its five parts.
+
+### Impact
+
+- **PC test:** none; recognition does not change.
+- **Boundaries touched: none.** B1: the disk scan and the key scan run
+  unchanged, on the same folders.
+- **Targets changed: none.**
+
+### Tests start from
+
+- A settings file as 0.1.0 wrote it (`update_gate.py` has one), and one as
+  0.2.0 writes it.
+- The released 0.1.0 and 0.2.0 installers, from GitHub.
+- The three wording catalogs, read whole.
+
+### Order
+
+1. F5's test first, so nothing after it can move an address.
+2. F2, then F1, F3 and F4, each with its tests.
+3. The full suite, the build, and the update in the Sandbox.
+4. Josh looks at the built app, and approves the merge and F6.
+5. F6, F7, the release check on the renamed repository.
+6. Version 0.3.0: Josh approves the release.
