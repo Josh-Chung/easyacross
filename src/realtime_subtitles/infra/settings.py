@@ -10,6 +10,8 @@ The file says which version of it this is. One without a version is from
 before the languages could be chosen (issue #2): its user goes on with
 Chinese and English, whatever language Windows speaks, so an update changes
 nothing for them. A new user has no file, and starts from Windows' language.
+One before version 3 is from before the tool was called EasyAcross: with no
+save folder chosen, its user goes on saving in the folder of that time.
 """
 
 import copy
@@ -23,8 +25,9 @@ from typing import Callable
 from realtime_subtitles.infra.paths import settings_root
 
 USER_FILE = "settings.json"
-VERSION = 2  # the user file's: 2 since the [languages] section
+VERSION = 3  # the user file's: 2 since the [languages] section, 3 since the name EasyAcross
 _BEFORE_LANGUAGES = {"translate_into": "zh-Hans", "second": "en", "pc_audio": "en_zh", "microphone": "en_zh"}
+_BEFORE_EASYACROSS = {"path": r"{Documents}\Realtime Subtitles"}
 
 
 def _defaults_path() -> Path:
@@ -53,8 +56,11 @@ def _user_choices(path: Path) -> dict:
     if not isinstance(choices, dict):
         return {}
     choices = {section: values for section, values in choices.items() if isinstance(values, dict)}
-    if "version" not in choices.get("settings_file", {}):
+    stamp = choices.get("settings_file", {})
+    if "version" not in stamp:
         choices["languages"] = {**_BEFORE_LANGUAGES, **choices.get("languages", {})}
+    if not isinstance(stamp.get("version"), int) or stamp["version"] < 3:
+        choices["save_folder"] = {**_BEFORE_EASYACROSS, **choices.get("save_folder", {})}
     return choices
 
 

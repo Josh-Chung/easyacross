@@ -8,6 +8,8 @@ a folder chosen in the settings (recognition/models.py).
 
 Each user's own settings and usage counts go to %APPDATA%\RealtimeSubtitles,
 small files that RTS_DATA_DIR does not move.
+
+Both keep the tool's old name, so an update finds them (docs/rename-easyacross.md F5).
 """
 
 import os

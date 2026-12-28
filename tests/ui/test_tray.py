@@ -111,5 +111,5 @@ def test_clicking_the_icon_brings_the_window_back(tray):
 
 
 def test_the_icon_is_drawn_and_named(tray):
-    assert not tray.icon.icon().isNull() and tray.icon.toolTip() == "Realtime Subtitles"
+    assert not tray.icon.icon().isNull() and tray.icon.toolTip() == "EasyAcross"
     assert tray.icon.contextMenu() is tray.menu

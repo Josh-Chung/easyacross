@@ -77,7 +77,7 @@ def test_every_third_party_part_qt_lists_for_the_shipped_modules_is_in_the_notic
 
 
 def test_the_notices_start_with_their_contents_and_end_with_a_newline(shipped):
-    assert shipped.startswith("Realtime Subtitles -- third-party notices\n")
+    assert shipped.startswith("EasyAcross -- third-party notices\n")
     assert all(f"\n{title}\n" in shipped for title in ("1. Python packages (the lock file, requirements.txt)",
                                                         "4. Models the app downloads (not bundled)"))
     assert shipped.endswith("\n") and not shipped.endswith("\n\n")

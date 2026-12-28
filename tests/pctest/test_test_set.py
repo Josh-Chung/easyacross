@@ -32,7 +32,7 @@ import wave
 
 from realtime_subtitles.pctest import test_set
 
-REPOSITORY_RELEASES = "https://github.com/Josh-Chung/realtime-subtitle-tool/releases/download/"
+REPOSITORY_RELEASES = "https://github.com/Josh-Chung/easyacross/releases/download/"
 
 
 def test_the_slice_is_pinned_with_its_credit_and_comes_from_the_project_s_own_release():

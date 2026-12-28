@@ -40,6 +40,53 @@ def test_a_file_from_before_issue_2_keeps_chinese_and_english_and_a_new_user_fol
     assert load_settings(new)["languages"] == load_defaults()["languages"]
 
 
+OLD_SAVE_FOLDER = r"{Documents}\Realtime Subtitles"
+
+
+@pytest.mark.parametrize("stamp", [{}, {"settings_file": {"version": 2}}])
+def test_whoever_had_the_app_before_its_new_name_goes_on_saving_where_they_did(tmp_path, stamp):
+    """Versions 0.1.0 (no version in the file) and 0.2.0 (version 2), with no folder chosen (rename PRD F2)."""
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}, **stamp}), encoding="utf-8")
+    assert load_settings(path)["save_folder"]["path"] == OLD_SAVE_FOLDER
+    save_setting("window", "locked", False, path)  # their next change writes it down
+    assert json.loads(path.read_text(encoding="utf-8"))["save_folder"] == {"path": OLD_SAVE_FOLDER}
+    assert load_settings(path)["save_folder"]["path"] == OLD_SAVE_FOLDER
+
+
+def test_a_save_folder_chosen_before_the_new_name_stays(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"save_folder": {"path": r"E:\字幕"}, "settings_file": {"version": 2}}), encoding="utf-8")
+    assert load_settings(path)["save_folder"]["path"] == r"E:\字幕"
+
+
+def test_a_new_user_saves_in_the_folder_with_the_new_name_also_after_their_first_change(tmp_path):
+    path = tmp_path / "settings.json"
+    save_setting("window", "locked", True, path)
+    assert load_settings(path)["save_folder"] == load_defaults()["save_folder"]
+
+
+def test_after_a_reset_an_earlier_user_saves_where_a_new_one_does(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}, "settings_file": {"version": 2}}), encoding="utf-8")
+    forget_choices(lambda section, key: True, path)
+    assert load_settings(path)["save_folder"] == load_defaults()["save_folder"]
+
+
+def test_a_file_of_version_2_keeps_its_own_languages(tmp_path):
+    """Only a file from before issue #2 means Chinese and English."""
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}, "settings_file": {"version": 2}}), encoding="utf-8")
+    assert load_settings(path)["languages"] == load_defaults()["languages"]
+
+
+@pytest.mark.parametrize("version", ["2", None, [2]])
+def test_a_version_that_is_not_a_number_does_not_stop_the_app(tmp_path, version):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"window": {"locked": True}, "settings_file": {"version": version}}), encoding="utf-8")
+    assert load_settings(path)["window"]["locked"] is True
+
+
 def test_a_section_the_defaults_do_not_have_is_kept(tmp_path):
     path = tmp_path / "settings.json"
     save_setting("window_positions", "1920x1080@0,0*1.25", [100, 800, 1200, 180], path)

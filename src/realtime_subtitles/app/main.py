@@ -8,8 +8,8 @@ a few seconds and counts their frames (the milestone M1 gate on the PC).
 --test-my-pc runs Test my PC (RE6): how well this PC keeps up, and what to
 change; its window runs the same command, hidden.
 With no command, the desktop app opens (app/gui.py). In the build,
-RealtimeSubtitles.exe opens the app with no console window, and
-RealtimeSubtitles-cli.exe runs the commands in a console.
+EasyAcross.exe opens the app with no console window, and
+EasyAcross-cli.exe runs the commands in a console.
 """
 
 import argparse

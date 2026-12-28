@@ -231,9 +231,9 @@ def notices_text(lock: Path = LOCK, record: Path = RECORD, models: Path = MODELS
         ("5. Test data the app downloads (not bundled)", test_data_entries(test_slice)),
     ]
     head = [
-        "Realtime Subtitles -- third-party notices",
+        "EasyAcross -- third-party notices",
         "",
-        "Realtime Subtitles (MIT License) includes, or downloads on first use, the",
+        "EasyAcross (MIT License) includes, or downloads on first use, the",
         "software and data below. Each entry gives its name, version, license and",
         "source, then its license texts as their authors published them.",
         "",

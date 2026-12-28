@@ -1,4 +1,4 @@
-# PyInstaller one-folder build of Realtime Subtitles (packaging-and-release.md PK1).
+# PyInstaller one-folder build of EasyAcross (packaging-and-release.md PK1).
 #
 # Build from the repository root, with the locked requirements installed:
 #   .venv/Scripts/pyinstaller --noconfirm --distpath build/dist --workpath build/work packaging/realtime_subtitles.spec
@@ -67,7 +67,7 @@ app = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="RealtimeSubtitles",
+    name="EasyAcross",
     console=False,
     upx=False,
 )
@@ -76,7 +76,7 @@ cli = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="RealtimeSubtitles-cli",
+    name="EasyAcross-cli",
     console=True,
     upx=False,
 )
@@ -84,5 +84,5 @@ cli = EXE(
 # draws with Qt's painter only and never loads it (Josh, 2026-12-12).
 LEFT_OUT = {"opengl32sw.dll"}
 binaries = [binary for binary in a.binaries if Path(binary[0]).name.lower() not in LEFT_OUT]
-coll = COLLECT(app, cli, binaries, a.datas, name="RealtimeSubtitles", upx=False)
-(Path(DISTPATH) / "RealtimeSubtitles" / notices.NAME).write_bytes(notice_text.encode("utf-8"))
+coll = COLLECT(app, cli, binaries, a.datas, name="EasyAcross", upx=False)
+(Path(DISTPATH) / "EasyAcross" / notices.NAME).write_bytes(notice_text.encode("utf-8"))
