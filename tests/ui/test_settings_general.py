@@ -159,3 +159,11 @@ def test_telling_a_pushed_out_entry_is_a_switch_the_popup_can_turn_off(page):
     assert page.changes == [("lookups", "tell_pushed_out", False)]
     page.reflect("lookups", "tell_pushed_out", True)
     assert page.tell_pushed_out_box.isChecked() and len(page.changes) == 1
+
+
+def test_reading_slowly_is_the_switch_of_the_popup_too(page):
+    assert not page.read_slowly_box.isChecked()
+    page.read_slowly_box.setChecked(True)
+    assert page.changes == [("lookups", "read_slowly", True)]
+    page.reflect("lookups", "read_slowly", False)  # clicked in the popup
+    assert not page.read_slowly_box.isChecked() and len(page.changes) == 1

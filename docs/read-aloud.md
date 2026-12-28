@@ -184,8 +184,8 @@ the reading instead. The microphone is silenced for every reading.
   window (`ui/lookup_history.py`): one part, used by both. A reading one shows a stop sign, and its name changes with it.
 - **Slow,** a switch in the bottom row of both windows, kept as one setting
   (`lookups.read_slowly`, off): rate 0.7. Changed in one, it changes in the
-  other. A change applies from the next
-  reading.
+  other. It is on Settings, General too, where Restore defaults can put it
+  back. A change applies from the next reading.
 - Gray, with the reason on pointing and for screen readers: "Windows has no
   {language} voice. If it offers one, you can add it in Windows Settings: Time &
   language, Speech." The speaker is crossed out too, so gray is not the only sign.
