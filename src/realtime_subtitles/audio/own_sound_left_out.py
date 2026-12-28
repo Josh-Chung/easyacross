@@ -39,6 +39,7 @@ VT_BLOB = 65
 HOLD = 10_000_000  # 1 s in Windows' 100 ns units: a busy PC may come back late
 START_SECONDS = 2.0  # Windows' longest answer waited for
 POLL_SECONDS = 0.005
+WARM_SECONDS = 0.05  # it begins with about 30 ms of silence, whatever plays (measured 2026-12-29)
 
 
 class _Format(ctypes.Structure):
@@ -139,7 +140,7 @@ def _activate():
 
 
 class OwnSoundLeftOut:
-    """Starts at once, on its own thread; ready once it captures, failed ("": it has not) if it cannot."""
+    """Starts at once, on its own thread; ready once it gives sound, failed ("": it has not) if it cannot."""
 
     def __init__(self, device: AudioDevice):
         """device: the output PC audio is captured from, for its rate and channels."""
@@ -176,15 +177,17 @@ class OwnSoundLeftOut:
         capture = ctypes.cast(service, POINTER(_ICapture))  # takes over the reference GetService made
         client.Start()
         try:
-            self.ready = True
+            warming = round(WARM_SECONDS * self.device.sample_rate)  # frames
             while not self._closing.is_set():
-                self._take(capture, channels)
+                warming -= self._take(capture, channels)
+                self.ready = warming <= 0
                 time.sleep(POLL_SECONDS)
         finally:
             client.Stop()
 
-    def _take(self, capture, channels: int) -> None:
-        waiting = ctypes.c_uint32()
+    def _take(self, capture, channels: int) -> int:
+        """Everything that waits; returns how many frames."""
+        waiting, taken = ctypes.c_uint32(), 0
         capture.GetNextPacketSize(byref(waiting))
         while waiting.value:
             data, frames, flags = ctypes.c_void_p(), ctypes.c_uint32(), wintypes.DWORD()
@@ -195,4 +198,6 @@ class OwnSoundLeftOut:
             capture.ReleaseBuffer(frames.value)
             with self._lock:
                 self._come.append(samples)
+            taken += frames.value
             capture.GetNextPacketSize(byref(waiting))
+        return taken
