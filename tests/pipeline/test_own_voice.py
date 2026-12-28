@@ -10,6 +10,7 @@ from realtime_subtitles.app import live as live_module
 from realtime_subtitles.audio.devices import INPUT, LOOPBACK, AudioDevice, DeviceMissing
 from realtime_subtitles.audio.host import DevicesChanged
 from realtime_subtitles.infra.settings import load_defaults
+from realtime_subtitles.pipeline import stream_worker
 from realtime_subtitles.pipeline.own_voice import ECHO_SECONDS, OwnVoice
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import DISCONNECTED, LISTENING, SILENCED, StreamNotice, StreamWorker
@@ -56,8 +57,15 @@ class DeafEngine:
 
 
 class Tap:
+    """What a source hands on once its device is open. On a busy PC its thread begins late, and it hands on silence for
+    that time first, so the files keep their time: that part is no part of a script (seen 2026-12-29)."""
+
     def __init__(self):
         self.pieces = []
+
+    def opens(self, stream):
+        self.pieces.clear()
+        return stream
 
     def add(self, source, position, samples):
         self.pieces.append((position, samples.copy()))
@@ -65,7 +73,7 @@ class Tap:
 
 def heard_packets(tap: Tap, count: int) -> list[bool]:
     """For each packet of the session: whether any of its sound was handed on. Every piece must be in its place."""
-    sound, expected = [], 0
+    sound, expected = [], tap.pieces[0][0]
     for position, samples in tap.pieces:
         assert position == expected, "the files' time is off"
         expected += samples.size
@@ -77,7 +85,7 @@ def heard_packets(tap: Tap, count: int) -> list[bool]:
 def run_script(source: str, voice: OwnVoice, steps: dict, packets: int = 12) -> tuple[Tap, DeafEngine, list]:
     tap, engine, out = Tap(), DeafEngine(), queue.Queue()
     stream = ScriptedStream(source, steps, packets)
-    worker = StreamWorker(source, lambda: stream, engine, out, tap=tap, own_voice=voice)
+    worker = StreamWorker(source, lambda: tap.opens(stream), engine, out, tap=tap, own_voice=voice)
     worker.start(time.monotonic())
     deadline = time.monotonic() + 10.0
     while stream.given < packets and time.monotonic() < deadline:
@@ -92,6 +100,12 @@ def no_echo(monkeypatch):
     """No wait for the echo, so a script says exactly which read is which."""
     monkeypatch.setitem(ECHO_SECONDS, PC_AUDIO, 0.0)
     monkeypatch.setitem(ECHO_SECONDS, MICROPHONE, 0.0)
+
+
+@pytest.fixture
+def no_clock(monkeypatch):
+    """A script plays faster than the clock, so the clock's correction, which has its own tests, stays out of it."""
+    monkeypatch.setattr(stream_worker, "on_the_clock", lambda samples, written, elapsed: samples)
 
 
 @pytest.mark.parametrize("source", [PC_AUDIO, MICROPHONE])
@@ -256,7 +270,7 @@ def two_ways(voice, steps, others, packets=20) -> tuple[Tap, list, list]:
 
     script = ScriptedStream(PC_AUDIO, steps, packets)
     stream = TwoWays(script, voice, open_other)
-    worker = StreamWorker(PC_AUDIO, lambda: stream, DeafEngine(), out, tap=tap, own_voice=voice)
+    worker = StreamWorker(PC_AUDIO, lambda: tap.opens(stream), DeafEngine(), out, tap=tap, own_voice=voice)
     worker.start(time.monotonic())
     deadline = time.monotonic() + 10.0
     while script.given < packets and time.monotonic() < deadline:
@@ -265,14 +279,14 @@ def two_ways(voice, steps, others, packets=20) -> tuple[Tap, list, list]:
     return tap, opened, [item.kind for item in out.queue if isinstance(item, StreamNotice)]
 
 
-def test_pc_audio_goes_on_without_the_voice_and_shows_no_mark(no_echo):
+def test_pc_audio_goes_on_without_the_voice_and_shows_no_mark(no_echo, no_clock):
     voice = OwnVoice()
     tap, [other], kinds = two_ways(voice, {4: voice.coming, 8: voice.speaks, 14: voice.ended}, [FakeOtherWay()])
     assert levels(tap) == [LEVEL, OTHERS, LEVEL] and other.closed
     assert kinds == [LISTENING]
 
 
-def test_the_other_way_not_ready_yet_is_silence_never_the_voice(no_echo):
+def test_the_other_way_not_ready_yet_is_silence_never_the_voice(no_echo, no_clock):
     voice, late = OwnVoice(), FakeOtherWay(ready=False)
 
     def ready():
@@ -283,7 +297,7 @@ def test_the_other_way_not_ready_yet_is_silence_never_the_voice(no_echo):
     assert kinds == [LISTENING, SILENCED, LISTENING]
 
 
-def test_a_way_that_fails_midway_is_silence_until_the_voice_ends_and_is_tried_again_next_time(no_echo):
+def test_a_way_that_fails_midway_is_silence_until_the_voice_ends_and_is_tried_again_next_time(no_echo, no_clock):
     voice, broken, good = OwnVoice(), FakeOtherWay(), FakeOtherWay()
 
     def fail():
