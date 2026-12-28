@@ -46,7 +46,8 @@ searched; that comes first if the tool is ever sold.
    the program files (`EasyAcross.exe`, `EasyAcross-cli.exe`), the notices
    file, the README and both friends' guides.
 2. **It is written the same in all three interface languages,** as the old
-   name was.
+   name was. The Chinese guide introduces it once as **EasyAcross（易达意）**
+   (Josh, 2026-12-29).
 3. **Installing it over 0.1.0 or 0.2.0 is an ordinary update.** Settings,
    presets, keys, the month's usage count, speech models, saved files and
    Test my PC's results are all still there and in use. Nothing is downloaded
@@ -92,8 +93,10 @@ in seconds, the last two in a clean Windows Sandbox and on GitHub:
 
 ### Open points (Claude's defaults; change any at review)
 
-1. **No Chinese name.** The app shows EasyAcross in Chinese too. One can be
-   added later.
+1. **The Chinese name is 易达意** (Josh, 2026-12-29): 易 is easy, and 达意 is
+   to get one's meaning across. The app, the installer and the Start menu show
+   EasyAcross in Chinese too, so there is one name to look for. 易客 was
+   dropped: customer-management apps use it.
 2. **The icon stays.** A new one would be its own small task.
 3. **It is released as 0.3.0,** with the two fixes made since 0.2.0. Read
    aloud and OCR lookup follow in later versions.
@@ -186,7 +189,8 @@ failing before its code.
 - The README, both friends' guides, `docs/requirements.md` row 14, and this
   page. The guides gain a short "Was Realtime Subtitles" note: install over
   the old version, pin it again, show the tray icon again, and the folders
-  that keep the old name.
+  that keep the old name. The Chinese guide's title and first line carry
+  易达意.
 - Past releases, test reports, archived decisions and older feature documents
   stay as written.
 - A proposal to the instruction files' manager: the project's name and the
