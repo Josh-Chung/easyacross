@@ -45,7 +45,7 @@ def open_sinks(settings: dict, notify, default_folder: Path) -> dict:
     return sinks
 
 
-def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, usage: Usage | None):
+def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, usage: Usage | None, own_voice=None):
     """new_session(settings, tell) for the controller: one LiveSession, its translator chosen now. It is made only
     while the speech model of every source that is on is on this PC; loading one is never waited for.
 
@@ -64,7 +64,7 @@ def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, u
         if provider is None:
             tell(f"{problem} Original subtitles continue without translation.")
         return LiveSession(settings, speech.engine, ui, open_sinks=partial(open_sinks, settings, ui.put, default_folder),
-                           provider=provider, usage=usage, release=speech.release)
+                           provider=provider, usage=usage, release=speech.release, own_voice=own_voice)
 
     return new_session
 
@@ -130,7 +130,7 @@ class LookupLink:
 
         program_keeps = (READING, ASK_COPY, COPYING)
         if state.kind == TRANSLATED and self._history is not None:
-            self._history.add(state.text, state.translation)
+            self._history.add(state.text, state.translation, state.language, state.into)
         if state.kind == READING:
             self._popup.open_at(self._pointer())
         if state.kind in program_keeps:
@@ -182,11 +182,13 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.app.lookups import Lookups
     from realtime_subtitles.app.preset_actions import PresetActions
     from realtime_subtitles.app.presets import Presets
+    from realtime_subtitles.app.read_aloud import ReadAloud
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.presets_file import presets_path
     from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting
     from realtime_subtitles.lookup.history import LookupHistory
+    from realtime_subtitles.pipeline.own_voice import OwnVoice
     from realtime_subtitles.ui import theme
     from realtime_subtitles.ui.hotkeys import HotkeyHost
     from realtime_subtitles.ui.lookup_history import LookupHistoryWindow
@@ -214,20 +216,30 @@ def run_app(argv: list[str] | None = None) -> int:
     tray, hotkeys, ui = Tray(), HotkeyHost(), queue.Queue()
     default_folder = resolve(load_defaults()["save_folder"]["path"])
     usage = Usage(usage_file())  # one for the whole app: sessions and lookups count into it (#7)
+    own_voice = OwnVoice()  # one for the whole app: every session keeps from hearing it (docs/read-aloud.md)
+    aloud = ReadAloud(own_voice, settings["lookups"]["read_slowly"])
     speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
-    controller = Controller(settings, session_maker(ui, speech, default_folder, usage), save_setting,
+    controller = Controller(settings, session_maker(ui, speech, default_folder, usage, own_voice), save_setting,
                             window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices,
                             save_many=save_choices)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
-    popup = LookupPopup(give_back=lambda: link.give_back())
-    history_window = LookupHistoryWindow()
+    popup = LookupPopup(give_back=lambda: link.give_back(), aloud=aloud)
+    history_window = LookupHistoryWindow(aloud=aloud)
     history = LookupHistory(changed=lambda: history_window.show_lookups(history.lookups()))  # memory only (B1)
     history_window.clear_asked.connect(history.clear)
     history_window.set_saving(settings["lookups"]["save"])
     controller.setting_changed.connect(lambda section, key, value: history_window.set_saving(value)
                                        if (section, key) == ("lookups", "save") else None)
+    aloud.slowly_asked.connect(lambda on: controller.apply_setting("lookups", "read_slowly", on))
+    controller.setting_changed.connect(lambda section, key, value: aloud.set_slowly(value)
+                                       if (section, key) == ("lookups", "read_slowly") else None)
+    controller.lookup_asked.connect(aloud.stop)  # a new lookup: whatever was being read stops
+    for shows_texts in (controller.lookup_asked, tray.open_lookups):
+        shows_texts.connect(aloud.look_for_voices)
+    aloud.failed.connect(controller.message)
+    controller.finished.connect(aloud.close)
     tray.open_lookups.connect(lambda: history_window.open(history.lookups()))
     link = LookupLink(lookups, popup, history=history)
     controller.lookup_asked.connect(link.look_up)

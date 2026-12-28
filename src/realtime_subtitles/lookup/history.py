@@ -22,6 +22,8 @@ class Lookup:
     time: datetime  # as its translation came
     text: str
     translation: str
+    language: str = ""  # the one text is in, "": not known; both only to read them aloud
+    into: str = ""  # the one translation is in
 
 
 class LookupHistory:
@@ -31,9 +33,9 @@ class LookupHistory:
         self._lookups: deque[Lookup] = deque(maxlen=HISTORY_SIZE)
         self._changed, self._now = changed, now
 
-    def add(self, text: str, translation: str) -> None:
+    def add(self, text: str, translation: str, language: str = "", into: str = "") -> None:
         """Keep a lookup as the newest; past HISTORY_SIZE, the oldest is forgotten."""
-        self._lookups.appendleft(Lookup(self._now(), text, translation))
+        self._lookups.appendleft(Lookup(self._now(), text, translation, language, into))
         self._changed()
 
     def lookups(self) -> list[Lookup]:

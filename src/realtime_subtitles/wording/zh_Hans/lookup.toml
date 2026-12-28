@@ -38,3 +38,12 @@
 "No lookups yet." = "还没有划词记录。"
 "Clear" = "清除"
 "Choose a second language" = "选择第二语言"
+
+# Reading aloud (ui/read_aloud_buttons.py, app/read_aloud.py)
+"Read the selected text aloud" = "朗读选中的文字"
+"Read the translation aloud" = "朗读译文"
+"Stop reading" = "停止朗读"
+"Windows has no {language} voice. If it offers one, you can add it in Windows Settings: Time & language, Speech." = "Windows 没有{language}语音。如果 Windows 提供，可以在 Windows 设置中添加：时间和语言 → 语音。"
+"reading aloud|Slow" = "慢速"
+"Read aloud more slowly" = "放慢朗读速度"
+"Could not read it aloud." = "无法朗读。"

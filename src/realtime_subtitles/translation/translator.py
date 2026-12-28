@@ -44,7 +44,7 @@ import queue
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from realtime_subtitles.infra.log import log_event
@@ -82,9 +82,7 @@ class TranslationNotice:
 class Answer:
     text: str  # "": it needed no translation
     into: str  # the language it went into; "": none
-
-
-NOTHING_NEEDED = Answer("", "")
+    found: str = field(default="", compare=False)  # the language the text is in, where the provider is sure of it
 
 
 @dataclass(frozen=True)
@@ -217,6 +215,10 @@ class Translator:
             self._detected[job.source] = answer.detected
         return request.targets.for_language(answer.detected)
 
+    @staticmethod
+    def _found(request: TranslationRequest, answer: ProviderReply) -> str:
+        return request.source or (answer.detected if answer.score >= SURE else "")
+
     def _answer(self, job: _Job) -> Answer | None:
         provider = self._current()  # one provider for all of a line's attempts
         error, made = "out_of_time", 0
@@ -238,9 +240,9 @@ class Translator:
                 self._answered(provider, answer)
                 into = self._right_way(job, request, answer)
                 if not into:
-                    return NOTHING_NEEDED
+                    return Answer("", "", self._found(request, answer))
                 if into == request.target or answer.into is not None:
-                    return Answer(answer.text, into) if answer.text else None
+                    return Answer(answer.text, into, self._found(request, answer)) if answer.text else None
                 request, turned, error = replace(request, source=answer.detected, target=into), True, "wrong_way"
             except QuotaExceeded as refused:
                 error = type(refused).__name__

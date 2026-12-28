@@ -125,6 +125,8 @@ lookup = "Ctrl+Alt+T"  # issue #7: translates the text selected in any program; 
 copy_to_read = "ask"
 save = false
 tell_pushed_out = true
+# docs/read-aloud.md F3: the Slow switch of the popup and the history window
+read_slowly = false
 
 [transcript]
 # TF1-TF2: off by default; when on, plain text on and SRT off

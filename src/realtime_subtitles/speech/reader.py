@@ -49,12 +49,13 @@ class Reader:
 
     def __init__(self, own_voice: OwnVoice, changed: Callable[[Hashable | None], None], failed: Callable[[], None],
                  voices=None, open_player: Callable[[Sound], WaveOut] = WaveOut):
-        """changed(key): that text is being read; changed(None): none is."""
+        """changed(key): that text is being read; changed(None): none is. A caller that hears of it later looks at key."""
         self._own_voice, self._changed, self._failed = own_voice, changed, failed
         self._voices, self._open_player = voices or WindowsVoices(), open_player
         self.voices_changed: Callable[[], None] = lambda: None
         self._installed: tuple[list[Voice], str] = ([], "")
         self._lock = threading.Lock()
+        self.key: Hashable | None = None  # the text being read now
         self._stop: threading.Event | None = None  # the newest reading's, while it runs
         self._thread: threading.Thread | None = None
 
@@ -84,8 +85,9 @@ class Reader:
             before, self._stop = self._thread, stop
             self._thread = threading.Thread(target=self._run, args=(before, stop, text, language, slowly),
                                             name="read-aloud", daemon=True)
-            self._changed(key)
+            self.key = key
             self._thread.start()
+        self._changed(key)
 
     def stop(self) -> None:
         """Stop what is being read, if anything is."""
@@ -113,8 +115,9 @@ class Reader:
         with self._lock:
             newest = self._stop is stop
             if newest:
-                self._stop = None
-                self._changed(None)
+                self._stop = self.key = None
+        if newest:
+            self._changed(None)
         if outcome == FAILED:
             self._failed()
 

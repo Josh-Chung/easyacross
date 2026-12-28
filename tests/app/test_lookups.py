@@ -729,3 +729,20 @@ def test_a_language_picked_for_an_older_lookup_changes_nothing(make_lookups):
     shown_until(shown, TRANSLATED)
     flow.choose_language(old.number, "ja")
     assert kept == [] and sent(provider) == ["one", "two"]
+
+
+@pytest.mark.parametrize(("text", "reply", "language"), [
+    ("bonjour", ProviderReply("你好", detected="fr", score=1.0), "fr"),
+    ("bonjour", ProviderReply("你好"), "en"),  # a paid translator does not say: by its letters
+    ("東京に行きます", ProviderReply("我去东京", detected="zh-Hans", score=0.4), "ja"),  # not sure: by its letters
+])
+def test_a_lookup_says_which_language_its_text_is_in(make_lookups, text, reply, language):
+    flow, shown, _, _ = make_lookups(text, provider=StubProvider(lambda request, timeout, attempt: reply))
+    flow.look_up()
+    assert shown_until(shown, TRANSLATED)[-1].language == language
+
+
+def test_a_text_with_no_translation_still_says_its_language(make_lookups):
+    flow, shown, _, _ = make_lookups("look this up", problem="No key.")
+    flow.look_up()
+    assert shown_until(shown, NO_TRANSLATOR)[-1].language == "en"

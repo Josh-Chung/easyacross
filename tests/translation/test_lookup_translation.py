@@ -112,3 +112,18 @@ def test_chinese_text_of_a_chinese_user_is_tried_in_the_second_language_first():
 def test_a_lookup_that_could_be_either_or_has_no_second_language_is_tried_in_yours():
     assert lookup_target("OK 好", Targets("zh-Hans", "en")) == "zh-Hans"  # one English word, one Chinese character
     assert lookup_target("这个词什么意思", Targets("zh-Hans")) == "zh-Hans"
+def test_a_lookup_s_answer_names_the_language_its_text_was_found_in(make_translator):
+    """Read aloud (docs/read-aloud.md F4): only where the provider is sure."""
+    def found(language, score):
+        return lambda request, timeout, attempt: ProviderReply("x", detected=language, score=score)
+
+    asked = TranslationRequest("bonjour", "", "zh-Hans", lookup=True, targets=Targets("zh-Hans"))
+    assert answer_to(make_translator(StubProvider(found("fr", 1.0))), asked).found == "fr"
+    assert answer_to(make_translator(StubProvider(found("fr", 0.5))), asked).found == ""
+    already = answer_to(make_translator(StubProvider(found("zh-Hans", 1.0))), asked)
+    assert (already.text, already.found) == ("", "zh-Hans")
+    turned = answer_to(make_translator(StubProvider(
+        lambda request, timeout, attempt: ProviderReply("y") if request.source else ProviderReply(
+            "x", detected="zh-Hans", score=1.0))), TranslationRequest("查", "", "zh-Hans", lookup=True,
+                                                                     targets=Targets("zh-Hans", "en")))
+    assert (turned.into, turned.found) == ("en", "zh-Hans")
