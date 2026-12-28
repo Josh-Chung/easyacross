@@ -234,3 +234,22 @@ failing before its code.
 4. Josh looks at the built app, and approves the merge and F6.
 5. F6, F7, the release check on the renamed repository.
 6. Version 0.3.0: Josh approves the release.
+
+## Results (2026-12-29)
+
+Steps 1-3 of the order above, on `feature/rename-easyacross`, on Josh's PC.
+
+| Check | Rung | Result |
+|---|---|---|
+| The full test suite, in its five parts | A-check | PASS: 2,258 of 2,258 |
+| The new tests, seen failing before the code | A-check | 21 failed, then passed. The test of the kept addresses passed from the start, as it guards what must not change |
+| Update from 0.1.0 in a clean Sandbox, the old app open | A-check | PASS: "Start menu entries: ['EasyAcross']; installed apps: ['EasyAcross']", "files left from the old version: 0", "key: kept", "save folder: {Documents}\Realtime Subtitles" |
+| Update from 0.2.0, the same way | A-check | PASS, with the same lines |
+| Uninstalling after the update | A-check | PASS: the models leave a folder the user chose, and the user's own file there stays |
+
+The installers used were the released ones (their SHA-256 match GitHub's).
+After a silent update the app does not start again by itself.
+
+**Not run yet:** the release check with the network on
+(`packaging/sandbox_gate.py --release`), and the old addresses after the
+repository's rename (F6). Both wait for Josh.
