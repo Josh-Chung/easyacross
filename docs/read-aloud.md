@@ -158,9 +158,9 @@ the reading instead. The microphone is silenced for every reading.
   `winrt-Windows.Media.SpeechSynthesis` (4!10.0.28000.3231, MIT, PyPI,
   2026-12-12), from the family the app already uses. Its license is recorded
   before it is added (B5).
-- The voice for a language: Windows' default voice if it speaks that language,
-  else the first that matches the region, else the first that matches the
-  language. Simplified and Traditional Chinese each prefer their own region,
+- The voice for a language: one of the region the language names (Canadian
+  French), else Windows' default voice if it speaks that language, else the
+  first that does. Simplified and Traditional Chinese each prefer their own region,
   and take the other when it is the only one. Cantonese takes only a Cantonese
   voice.
 - The list is read again each time the popup or the history shows a text, so an added voice

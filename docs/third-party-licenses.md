@@ -52,6 +52,7 @@ pin the exact versions; when a version changes, re-check its row.
 | typing-inspection | 0.4.5 | MIT (PyPI, read 2026-12-10) | Needed by pydantic |
 | winrt-runtime | 4.2.1 | MIT (PyPI license expression, read 2026-12-19) | Python's WinRT bindings (pywinrt), for reading by copying (#7 F1): the tool deletes its own copy from Windows' clipboard history (`Clipboard.GetHistoryItemsAsync`, `DeleteItemFromHistory`); the runtime the namespace packages below build on |
 | winrt-Windows.ApplicationModel.DataTransfer | 4!10.0.28000.3231 | MIT (PyPI license expression, read 2026-12-19) | Python's WinRT bindings (pywinrt), for reading by copying (#7 F1): the tool deletes its own copy from Windows' clipboard history (`Clipboard.GetHistoryItemsAsync`, `DeleteItemFromHistory`); the clipboard and its history |
+| winrt-Windows.Media.SpeechSynthesis | 4!10.0.28000.3231 | MIT (PyPI license field, read 2026-12-29) | Python's WinRT bindings (pywinrt), for reading a lookup aloud (docs/read-aloud.md F1): the voices of Windows itself, none of them bundled |
 | winrt-Windows.Foundation | 4!10.0.28000.3231 | MIT (PyPI license expression, read 2026-12-19) | Needed by winrt-Windows.ApplicationModel.DataTransfer |
 | winrt-Windows.Foundation.Collections | 4!10.0.28000.3231 | MIT (PyPI license expression, read 2026-12-19) | Needed by winrt-Windows.ApplicationModel.DataTransfer |
 | winrt-Windows.Storage.Streams | 4!10.0.28000.3231 | MIT (PyPI license expression, read 2026-12-19) | Needed by winrt-Windows.ApplicationModel.DataTransfer |
