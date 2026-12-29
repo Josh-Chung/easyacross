@@ -258,6 +258,8 @@ likely the antivirus check. So the window never waits for it (F1).
   reviewing.
 - Every new window and state in the check for English left in Chinese.
 
+**Released in 0.5.0** (2026-12-30).
+
 ### Boundaries and targets
 
 - **B1:** touched, not widened (see the URD). **B2-B6:** not touched; no new

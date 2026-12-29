@@ -5,9 +5,9 @@ your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
-> **Status: version 0.4.0 is released**
-> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.4.0),
-> 2026-12-29). The specification, the default settings, the project setup,
+> **Status: version 0.5.0 is released**
+> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.5.0),
+> 2026-12-30). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
 > milestone M3 (the live pipeline), milestone M4 (translation), milestone M5
@@ -15,6 +15,10 @@ sentence, and 14 more languages, and translates into any of 154.
 > installer, the first-run download, Test my PC and the guide for friends)
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
+
+> **New in 0.5.0:** learn what you look up ([lookup study](docs/lookup-study.md)):
+> **Lookups...** shows your earlier days, with search; star a lookup, and it comes
+> back for review when you are about to forget it.
 
 > **New in 0.4.0:** hear a looked-up text and its translation
 > ([read aloud](docs/read-aloud.md)), and look up text you cannot select, such
@@ -127,7 +131,9 @@ released in [v0.2.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.
 ([PRD](docs/rename-easyacross.md)): released in
 [v0.3.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.3.0) (2026-12-29). Read aloud
 ([PRD](docs/read-aloud.md)) and screen lookup ([PRD](docs/screen-lookup.md)): released in
-[v0.4.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.4.0) (2026-12-29).
+[v0.4.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.4.0) (2026-12-29). Lookup study
+([PRD](docs/lookup-study.md)): released in
+[v0.5.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.5.0) (2026-12-30).
 
 Left out of version 1 on purpose: karaoke word timing, auto-update, code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.
