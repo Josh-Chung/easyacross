@@ -67,6 +67,11 @@ class SavedLookups:
         self._read = {path: kept for path, kept in self._read.items() if path in known}
         return _newest_first(lookups)
 
+    @property
+    def files(self) -> int:
+        """How many files the last read() went through."""
+        return len(self._read)
+
     def _file(self, path: Path, day: date) -> list[Lookup]:
         try:
             now = path.stat()
@@ -78,6 +83,16 @@ class SavedLookups:
             self._read.pop(path, None)
             return []
         return self._read[path][1]
+
+
+def matching(lookups: list[Lookup], words: str) -> list[Lookup]:
+    """Those whose text or translation holds words; capitals, spaces and line breaks make no difference."""
+    wanted = _plain(words)
+    return [one for one in lookups if wanted in _plain(one.text) or wanted in _plain(one.translation)] if wanted else lookups
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.casefold().split())
 
 
 def _newest_first(lookups: list[Lookup]) -> list[Lookup]:

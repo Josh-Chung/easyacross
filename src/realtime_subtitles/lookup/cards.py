@@ -82,6 +82,7 @@ class Cards:
     def __init__(self, folder: Path, today: Callable[[], date] = date.today, damaged: Callable[[], None] = lambda: None):
         self._folder, self._today, self._damaged = folder, today, damaged
         self._cards: dict[str, Card] | None = None  # not read yet
+        self._unstarred: dict[str, Card] = {}  # in memory: a star taken away by a slip comes back with its dates
 
     def all(self) -> list[Card]:
         """Every card, the newest star first."""
@@ -95,14 +96,15 @@ class Cards:
         """A new card, due today; a text that has one keeps its dates and gets this translation."""
         text, translation = masked(text, hidden), masked(translation, hidden)
         today, cards = self._today(), dict(self._loaded())
-        card = cards.get(_key(text)) or Card(text, translation, language, into, starred=today, due=today)
+        card = cards.get(_key(text)) or self._unstarred.get(_key(text)) or Card(text, translation, language, into, starred=today, due=today)
         cards[_key(text)] = replace(card, translation=translation, language=language, into=into)
         self._keep(cards)
 
     def unstar(self, text: str, hidden: tuple[str, ...] = ()) -> None:
         cards = dict(self._loaded())
-        if cards.pop(_key(masked(text, hidden)), None):
+        if card := cards.pop(_key(masked(text, hidden)), None):
             self._keep(cards)
+            self._unstarred[_key(card.text)] = card
 
     def due(self) -> list[Card]:
         """The cards to review today, the longest overdue first."""
@@ -121,7 +123,7 @@ class Cards:
         """Every card is deleted from the disk, the copy and what was set aside too."""
         for path in (self._folder / FILE, self._folder / COPY, *self._folder.glob(DAMAGED.format(number="*"))):
             path.unlink(missing_ok=True)
-        self._cards = {}
+        self._cards, self._unstarred = {}, {}
 
     def _loaded(self) -> dict[str, Card]:
         if self._cards is None:

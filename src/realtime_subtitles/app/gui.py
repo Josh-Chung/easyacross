@@ -154,7 +154,7 @@ class LookupLink:
 
         program_keeps = (READING, ASK_COPY, COPYING)
         if state.kind == TRANSLATED and self._history is not None:
-            self._history.add(state.text, state.translation, state.language, state.into)
+            self._history.add(state.text, state.translation, state.language, state.into, state.hidden)
         if state.kind == READING:
             self._popup.open_at(self._pointer(), self._box)
         if state.kind in program_keeps:
@@ -203,6 +203,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QApplication
 
     from realtime_subtitles.app.controller import Controller
+    from realtime_subtitles.app.lookup_study import LookupStudy
     from realtime_subtitles.app.lookups import Lookups
     from realtime_subtitles.app.preset_actions import PresetActions
     from realtime_subtitles.app.presets import Presets
@@ -211,7 +212,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.presets_file import presets_path
-    from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting
+    from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting, user_settings_path
     from realtime_subtitles.lookup.history import LookupHistory
     from realtime_subtitles.pipeline.own_voice import OwnVoice
     from realtime_subtitles.ui import theme
@@ -252,14 +253,17 @@ def run_app(argv: list[str] | None = None) -> int:
     lookups = Lookups(settings, ui.put, usage, notify=ui.put, read_picture=screen_text.read,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
+    history = LookupHistory(changed=lambda: study.lookups_changed.emit())  # memory only (B1)
+    study = LookupStudy(settings, history, default_folder, user_settings_path().parent)  # docs/lookup-study.md
+    study.turn_on_asked.connect(lambda: controller.apply_setting("lookups", "save", True))
+    controller.setting_changed.connect(study.setting_changed)
+    study.failed.connect(controller.message)
     popup = LookupPopup(give_back=lambda: link.give_back(), aloud=aloud,
-                        screen_hotkey=lambda: settings["hotkeys"]["screen_lookup"])
-    history_window = LookupHistoryWindow(aloud=aloud)
-    history = LookupHistory(changed=lambda: history_window.show_lookups(history.lookups()))  # memory only (B1)
+                        screen_hotkey=lambda: settings["hotkeys"]["screen_lookup"], study=study)
+    history_window = LookupHistoryWindow(aloud=aloud, study=study)
+    study.lookups_changed.connect(lambda: history_window.show_lookups(study.lookups()))
+    history_window.folder_asked.connect(controller.open_save_folder)
     history_window.clear_asked.connect(history.clear)
-    history_window.set_saving(settings["lookups"]["save"])
-    controller.setting_changed.connect(lambda section, key, value: history_window.set_saving(value)
-                                       if (section, key) == ("lookups", "save") else None)
     aloud.slowly_asked.connect(lambda on: controller.apply_setting("lookups", "read_slowly", on))
     controller.setting_changed.connect(lambda section, key, value: aloud.set_slowly(value)
                                        if (section, key) == ("lookups", "read_slowly") else None)
@@ -269,7 +273,8 @@ def run_app(argv: list[str] | None = None) -> int:
         shows_texts.connect(aloud.look_for_voices)
     aloud.failed.connect(controller.message)
     controller.finished.connect(aloud.close)
-    tray.open_lookups.connect(lambda: history_window.open(history.lookups()))
+    tray.open_lookups.connect(study.load)
+    tray.open_lookups.connect(lambda: history_window.open(study.lookups()))
     link = LookupLink(lookups, popup, history=history)
     controller.lookup_asked.connect(link.look_up)
     screen_box = ScreenBox()

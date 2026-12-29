@@ -17,6 +17,7 @@ applied and reported by contrast_problems(), never refused.
 import re
 import tomllib
 from dataclasses import dataclass
+from functools import cache
 from importlib import resources
 
 from realtime_subtitles.infra.wording import t
@@ -58,6 +59,7 @@ def theme_name(theme: str) -> str:
             "high_contrast": t("High contrast")}[theme]
 
 
+@cache  # they ship with the app and never change while it runs; 100 lookups in a window ask 700 times
 def _read(name: str) -> dict:
     return tomllib.loads(resources.files(__package__).joinpath("themes", f"{name}.toml").read_text(encoding="utf-8"))
 

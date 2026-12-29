@@ -26,11 +26,13 @@ choice translates it again (issue #2, PRD F8). A lookup from the screen may hold
 letter: Edit turns its text into a field, and Translate looks the corrected text up
 (docs/screen-lookup.md F6); meanwhile a click elsewhere does not close the popup. It opens beside the box
 drawn on the screen, not over it, where there is room. A speaker button beside each text reads it aloud
-(docs/read-aloud.md). A pushed-out history entry is told with Don't tell me again.
+(docs/read-aloud.md). A star beside Copy makes the lookup a card to learn; while Save lookups is off it first asks,
+in the popup itself, since a question in front would close it (docs/lookup-study.md F3). A pushed-out history entry is told with Don't tell me again.
 """
 
 from ctypes import wintypes
 from dataclasses import replace
+from datetime import datetime
 from html import escape
 from typing import Callable
 
@@ -45,6 +47,7 @@ from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COP
 from realtime_subtitles.app.read_aloud import POPUP
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.clipboard_history import FAILED, REFUSED
+from realtime_subtitles.lookup.history import Lookup
 from realtime_subtitles.lookup.privacy import CARD, ID, KEY, PASSWORD
 from realtime_subtitles.translation.languages import languages, same_language
 from realtime_subtitles.ui import foreground, theme, tokens
@@ -52,6 +55,7 @@ from realtime_subtitles.ui.language_menu import language_name
 from realtime_subtitles.ui.long_text import LongText
 from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
+from realtime_subtitles.ui.star_button import StarButton, why_saving
 from realtime_subtitles.ui.tray import APP_NAME
 from realtime_subtitles.ui.typeface import font_for
 
@@ -66,6 +70,7 @@ def on_windows() -> bool:
 SELECTED_LINES, TRANSLATION_LINES = 6, 10  # a longer text scrolls, so the popup stays small enough to sit beside a box
 MOST_SHOWN = 20_000  # characters of a selection: a whole book would take seconds to lay out; the history has it all
 EDIT, CORRECT, BACK = "edit", "correct", "back"  # a screen lookup's own buttons
+SAVE_AND_STAR, NO_STAR = "save and star", "no star"  # the answers where a star needs saving
 SCREEN = "screen"  # draw a box instead, where a selection could not be had
 WAITING = "..."
 CUT = "…"
@@ -120,9 +125,10 @@ class LookupPopup(QFrame):
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
     def __init__(self, copy: Callable[[str], None] | None = None, give_back: Callable[[], None] | None = None,
-                 aloud=None, screen_hotkey: Callable[[], str] = lambda: ""):
+                 aloud=None, screen_hotkey: Callable[[], str] = lambda: "", study=None):
         """aloud: the app's ReadAloud; without one, no speaker button shows. screen_hotkey: the hotkey that reads
-        text from the screen, told where a selection could not be had."""
+        text from the screen, told where a selection could not be had. study: the app's LookupStudy; without one, no
+        star shows."""
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("lookupPopup")
@@ -133,6 +139,10 @@ class LookupPopup(QFrame):
         self._give_back = give_back or (lambda: None)
         self._aloud = aloud
         self._screen_hotkey = screen_hotkey
+        self._study = study
+        self.star = StarButton(study)
+        self.star.needs_saving.connect(self._ask_saving)
+        self.asking_saving = False
         self._number, self._translated, self._pointer, self._was_active = 0, "", None, False
         self._clear: QRect | None = None  # the box drawn on the screen, to stay beside
         self._holds_keyboard = False  # given it by take_keyboard: until then a click on the popup does not take it
@@ -170,12 +180,14 @@ class LookupPopup(QFrame):
                             (TRANSLATE_ANYWAY, t("Translate anyway")), (COPY_YES, t("Read it by copying")),
                             (SCREEN, t("Read it from the screen")), (COPY_ALWAYS, t("Always read it by copying")), (COPY_NO, t("Don't copy")),
                             (CANCEL, t("Cancel")),
+                            (SAVE_AND_STAR, t("Turn on and star")), (NO_STAR, t("Cancel")),
                             ("switch", t("Switch translator...")), ("quiet", t("Don't tell me again"))):
             button = QPushButton(label)
             button.setFont(settings_font("body"))
             row.addWidget(button)
             self._buttons[name] = button
             if name == "copy":
+                row.addWidget(self.star)
                 row.addWidget(self._language_list())
         self.slow = SlowSwitch(aloud)
         row.addWidget(self.slow)
@@ -192,6 +204,8 @@ class LookupPopup(QFrame):
         self._buttons[EDIT].clicked.connect(self.edit)
         self._buttons[CORRECT].clicked.connect(self._correct)
         self._buttons[BACK].clicked.connect(self._stop_editing)
+        self._buttons[SAVE_AND_STAR].clicked.connect(self._save_and_star)
+        self._buttons[NO_STAR].clicked.connect(self._stop_editing)
 
     def _language_list(self) -> SearchChoice:
         self.language = SearchChoice()
@@ -243,7 +257,7 @@ class LookupPopup(QFrame):
     def show_state(self, state: LookupState) -> None:
         """Show one step of the newest lookup: its text, its translation or "...", its message and its buttons."""
         self._state, self._number, self._translated = state, state.number, state.translation
-        self.editing = False
+        self.editing = self.asking_saving = False
         self.editor.hide()
         self.selected.show_text(self._selected_html(state), font_for(state.text, settings_font("help")))
         self.selected.setHidden(not state.text)
@@ -266,6 +280,8 @@ class LookupPopup(QFrame):
         for name, button in self._buttons.items():
             button.setHidden(name not in shown)
         self._show_language(state)
+        self.star.offer(Lookup(datetime.now(), state.text, state.translation, state.language, state.into, state.hidden)
+                        if state.kind == TRANSLATED else None)
         self._offer_reading(state)
         self._fit()
 
@@ -273,7 +289,7 @@ class LookupPopup(QFrame):
         """The screen's text as a field, whole, to correct what was misread."""
         self.editing = True
         self.selected.hide()
-        for button in (self.read_selected, self.read_translation, self.slow, self.language):
+        for button in (self.read_selected, self.read_translation, self.slow, self.language, self.star):
             button.hide()
         if self._aloud is not None:
             self._aloud.stop(POPUP)
@@ -293,6 +309,20 @@ class LookupPopup(QFrame):
     def _correct(self) -> None:
         if text := self.editor.toPlainText().strip():
             self.corrected.emit(self._number, text)
+
+    def _ask_saving(self, lookup: Lookup) -> None:
+        """A star while Save lookups is off: why it needs saving, and nothing kept without the user's yes."""
+        self.asking_saving, self._to_star = True, lookup
+        self.message.say(why_saving())
+        for widget in (self.star, self.language, self.slow, self._notes_box):
+            widget.hide()
+        for name, button in self._buttons.items():
+            button.setHidden(name not in (SAVE_AND_STAR, NO_STAR))
+        self._fit()
+
+    def _save_and_star(self) -> None:
+        self._study.turn_on_and_star(self._to_star)
+        self._stop_editing()
 
     def _stop_editing(self) -> None:
         """Back to the lookup as it was."""
@@ -432,7 +462,7 @@ class LookupPopup(QFrame):
     def keyPressEvent(self, event) -> None:
         """Esc closes the popup, as Cancel does; while editing, it goes back, and Ctrl+Enter translates."""
         if event.key() == Qt.Key.Key_Escape:
-            self._stop_editing() if self.editing else self._dismiss()
+            self._stop_editing() if self.editing or self.asking_saving else self._dismiss()
         elif self.editing and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) \
                 and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self._correct()
