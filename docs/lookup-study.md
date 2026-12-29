@@ -8,7 +8,7 @@ chose the widest of three forms: look back, search, and study.
 
 ## User requirements (URD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29,** with the five open points as they are.
 
 ### The need
 
@@ -120,3 +120,135 @@ can come later if using it shows the need.
   saving switch is on, now in two places. The no-trace scan gets the new file.
 - **B2-B6:** not touched. **Performance targets changed:** none. Speech
   recognition is unchanged, so no PC test.
+
+## Product requirements (PRD)
+
+**Status: waiting for Josh's review.**
+
+### What was measured (Josh's PC, 2026-12-29)
+
+10,037 made-up lookups in 365 daily files:
+
+| Step | Time |
+|---|---|
+| Reading and splitting every file, the first time | 2.8 s |
+| The same again | 0.15 s, of it 0.01 s splitting |
+| The newest 100 lookups, files read before | 0.002 s |
+| Asking every file's size and time | 0.005 s |
+| A search through all of them | 0.002 s |
+| Showing 100 lookups in the window | 0.02-0.03 s |
+
+The first reading is slow because each file is opened for the first time, most
+likely the antivirus check. So the window never waits for it (F1).
+
+### Features
+
+**F1. Earlier days** (`lookup/saved_lookups.py`, Qt-free)
+
+- Reads `lookups_YYYY-MM-DD.txt` in the save folder and in the default one,
+  where lookups go when the chosen folder is missing (SF3). Files are only read.
+- It runs on a thread of its own, newest file first. The window opens with this
+  run's lookups at once; earlier days arrive as they are read. A file is read
+  again only when its size or time changed.
+- An entry is a time, a text, a translation and an empty line. What does not fit
+  that, after a user's own edit, is passed over, and the entries around it show.
+- This run's lookups come from memory, whole and with their languages; from the
+  files come only those older than the app's start. So none shows twice.
+  Memory keeps 1,000 of a run in place of 100.
+- The files do not say which language a text is in, so the speaker guesses from
+  its letters (`speech/writing.py`), as it does with a paid translator.
+
+**F2. The window** (`ui/lookup_history.py`)
+
+- From top to bottom: a search box and **Starred only**; the cards due and
+  **Review**; the lookups under their dates (Today, Yesterday, then the date);
+  the buttons.
+- It shows 100 lookups, and **Show more** adds 100.
+- Search is over the text and the translation of every saved lookup, a moment
+  (0.15 s) after the last key. Nothing found says so.
+- **Starred only** lists the cards, also those whose daily file is gone, so any
+  star can be taken away.
+- With **Save lookups** off, the window is as it is today, but for the search box
+  and the stars.
+
+**F3. Stars** (`ui/star_button.py`; popup and window)
+
+- A star shape, an outline when off and filled when on, so it is not told by
+  color alone, with a name for screen readers. In the popup it sits beside
+  **Copy** once there is a translation.
+- With **Save lookups** off, a click says what a star needs: "A starred lookup is
+  kept on this PC, so it needs Save lookups, which also adds each lookup to a
+  daily file.", with **Turn on and star** and **Cancel**. Only that click turns
+  it on.
+
+**F4. Cards** (`lookup/cards.py`, Qt-free)
+
+- A card holds the text, its translation, their languages, the day it was starred,
+  its step and the day it is due. A private part the user hid is `[hidden]`.
+- Two texts are the same card when they differ only in spaces and line breaks. A
+  newer translation of it, such as into another language, takes the old one's
+  place; its dates stay.
+- A new card is due the same day, so a first review can begin at once. **Got it**
+  moves it on by 1, 3, 7, 14 and 30 days; the next **Got it** after those makes
+  it learned. **Again** makes it due tomorrow, from the first step.
+- Kept in `lookup_cards.json` beside the settings, written whole to a new file
+  that then takes the old one's place, after every star and answer. The version
+  before is kept as `lookup_cards.bak`. A damaged file is renamed, never deleted;
+  the copy is used, and a notice says so.
+- Uninstalling keeps it, as it keeps the settings. Resetting the settings does
+  not touch it.
+
+**F5. Review** (`ui/card_review.py`)
+
+- In the same window, in the list's place, with **Back**. Up to 20 due cards, the
+  longest overdue first.
+- The text, its speaker and **Show translation** (Space). Then the translation, its
+  speaker, **Again** (1) and **Got it** (2). "3 of 12" shows how far it is.
+- **Again** puts the card at the end of this review, once. Closing the window or
+  **Back** ends the review; the answers are already kept.
+- At the end: how many were **Got it** and how many **Again**, and **Review** again
+  while more are due.
+- **Forget all cards**, under **Starred only**, asks first, with **Cancel** as the
+  safe answer.
+
+**F6. Words and logs**
+
+- English, Simplified and Traditional Chinese, following the term list.
+- The log gets how many files and lookups were read and the time, and that the
+  cards file was damaged. Never a text, a search or an answer.
+
+### Known limits
+
+- After the save folder is changed, only the new folder's lookups and the default
+  folder's show; the old files are still where they were.
+- A French or Spanish text from an earlier day is read with an English voice; a
+  starred one keeps its language.
+- A lookup made before **Save lookups** was turned on is not in a daily file;
+  starred, it still becomes a card.
+
+### Order of work
+
+1. F1 and F4, with their tests: files, dates, damage.
+2. F2 and F3.
+3. F5 and F6.
+4. Guides, README, data flow, the no-trace scan; then Josh tries it.
+
+### Checks
+
+- Each URD success criterion, in the suite; the times on 10,000 made-up lookups.
+- The schedule with a made-up clock, across a month's end, a year's end and a
+  clock set back.
+- The app closed by force while a card is written: the cards are the old ones or
+  the new ones, never none.
+- The no-trace scan: with saving off, no text on the disk after a click on a star
+  and **Cancel**; with it on, only in the daily file and the cards; the hidden
+  part in neither.
+- Daily files byte for byte the same after opening, searching, starring and
+  reviewing.
+- Every new window and state in the check for English left in Chinese.
+
+### Boundaries and targets
+
+- **B1:** touched, not widened (see the URD). **B2-B6:** not touched; no new
+  package or model.
+- **Performance targets changed:** none. No PC test.
