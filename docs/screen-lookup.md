@@ -217,6 +217,10 @@ The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
   goes back to the lookup as it was. While editing, a click elsewhere does not
   close the popup, so a correction is not lost.
 - The corrected lookup is a new entry in the history and the saved file.
+- **After Josh's first try (2026-12-29):** a text too long for the popup scrolls
+  instead of being cut, so a mistake far down can be found; and the popup opens
+  beside the box, not over it -- below, above, right or left, the first side
+  with room. Where no side has room, it covers as little of the box as it can.
 
 **F7. Words and logs**
 

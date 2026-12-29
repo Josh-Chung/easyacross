@@ -27,8 +27,8 @@ def make(qapp):
 
     def make(*screens):
         box = ScreenBox(lambda: list(screens))
-        box.got, box.cancels = [], []
-        box.picked.connect(box.got.append)
+        box.got, box.places, box.cancels = [], [], []
+        box.picked.connect(lambda picture, place: (box.got.append(picture), box.places.append(place)))
         box.cancelled.connect(lambda: box.cancels.append(True))
         made.append(box)
         box.open()
@@ -54,6 +54,7 @@ def test_the_box_is_cut_from_the_right_screen_in_its_own_pixels(make, scale, bac
     [picture] = box.got
     assert picture.shape == (round(30 * scale), round(80 * scale), 3)
     assert (picture == (255, 0, 0)).all()  # blue, green, red: all of it the second screen's mark
+    assert box.places == [MARK.translated(300, 0)]  # on the second screen, for the popup to stay beside
     assert box.stills == [] and box.cancels == []
 
 

@@ -350,6 +350,7 @@ the popup shows the text and its translation. **Esc** or a right-click cancels.
   the hotkey again.
 - The text is read on your PC. The picture never leaves it and is never
   saved; only the text is sent, after the same check for private parts.
+- The popup opens beside your box, where there is room. A long text scrolls.
 - **Edit** in the popup corrects a misread letter: change the text, then click
   **Translate** or press **Ctrl+Enter**.
 - It reads printed English and Chinese; handwriting is not supported. "No text

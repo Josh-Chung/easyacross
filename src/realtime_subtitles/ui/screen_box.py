@@ -40,7 +40,7 @@ def in_pixels(box: QRect, shown: tuple[int, int], picture: tuple[int, int]) -> Q
 class _Still(QWidget):
     """One screen's picture, and the box being drawn on it."""
 
-    picked = Signal(object)  # the box's picture, a QImage
+    picked = Signal(object, object)  # the box's picture, a QImage, and its place on the screen, a QRect
     cancelled = Signal()
 
     def __init__(self, picture: QPixmap, place: QRect):
@@ -76,7 +76,7 @@ class _Still(QWidget):
         if min(part.width(), part.height()) < SMALLEST:
             self.cancelled.emit()
         else:
-            self.picked.emit(self._picture.toImage().copy(part))
+            self.picked.emit(self._picture.toImage().copy(part), self.box.translated(self.geometry().topLeft()))
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
@@ -126,7 +126,7 @@ def capture_screens() -> list[tuple[QPixmap, QRect]]:
 class ScreenBox(QObject):
     """open() freezes the screens; picked or cancelled comes once for each."""
 
-    picked = Signal(object)  # the pixels in the box, as lookup/screen_reader.py takes them
+    picked = Signal(object, object)  # the box's pixels, as lookup/screen_reader.py takes them, and its place, a QRect
     cancelled = Signal()
 
     def __init__(self, capture: Callable[[], list[tuple[QPixmap, QRect]]] = capture_screens):
@@ -153,10 +153,10 @@ class ScreenBox(QObject):
             self._close()
             self.cancelled.emit()
 
-    def _picked(self, image: QImage) -> None:
+    def _picked(self, image: QImage, place: QRect) -> None:
         if self.stills:
             self._close()
-            self.picked.emit(pixels_of(image))
+            self.picked.emit(pixels_of(image), place)
 
     def _close(self) -> None:
         stills, self.stills = self.stills, []  # first: closing a still says cancelled

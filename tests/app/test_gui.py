@@ -132,8 +132,8 @@ class FakePopup:
         self.calls = []
         self.over = False  # whether the pointer is over the popup
 
-    def open_at(self, pointer):
-        self.calls.append(("open at", pointer))
+    def open_at(self, pointer, clear=None):
+        self.calls.append(("open at", pointer) if clear is None else ("open at", pointer, clear))
 
     def show_state(self, state):
         self.calls.append(("show", state.kind))

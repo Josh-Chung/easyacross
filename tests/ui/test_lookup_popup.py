@@ -6,7 +6,7 @@ from ctypes import wintypes
 import pytest
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QFontMetrics, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -143,15 +143,45 @@ def test_each_dead_end_says_what_happened_in_words(popup, state, words):
     assert words in popup.message.text() and buttons_shown(popup) == []
 
 
-def test_the_selected_text_shows_at_most_six_lines(popup):
-    ten_lines = "\n".join(f"line {n}" for n in range(1, 11))
-    kept = lookup_popup.first_lines(ten_lines, popup.selected.font(), measure())
-    assert kept == "\n".join(f"line {n}" for n in range(1, 7)) + "…"
+def test_a_long_text_and_a_long_translation_are_whole_and_scroll(popup):
+    """Josh, 2026-12-29: the hidden part of a long text may hold the mistake to correct."""
+    text, translation = ("\n".join(f"{word} {n}" for n in range(1, 61)) for word in ("line", "行"))
+    popup.show_state(LookupState(1, TRANSLATED, text, translation, "zh-Hans"))
+    for shown, last, lines in ((popup.selected, "line 60", 6), (popup.translation, "行 60", 10)):
+        assert last in shown.text() and shown.scrolls()
+        assert shown.height() <= QFontMetrics(shown.label.font()).lineSpacing() * lines < shown.label.height()
+        bar = shown.verticalScrollBar()
+        popup.show()
+        QTest.qWait(1)
+        assert bar.maximum() == shown.label.height() - shown.viewport().height()  # to the very last line
+        bar.setValue(bar.maximum())
+    popup.show_state(LookupState(2, TRANSLATED, "short", "短", "zh-Hans"))
+    assert not popup.selected.scrolls() and popup.selected.height() == popup.selected.label.height()
+    popup.show_state(LookupState(3, TRANSLATED, text, translation, "zh-Hans"))
+    assert popup.selected.verticalScrollBar().value() == 0  # the next text from its start
 
-    paragraph = "word " * 400
-    kept = lookup_popup.first_lines(paragraph, popup.selected.font(), measure())
-    assert kept.endswith("…") and len(kept) < len(paragraph)
-    assert lookup_popup.first_lines("short", popup.selected.font(), measure()) == "short"
+
+def test_a_private_part_far_down_is_marked_too(popup):
+    text = "word\n" * 30 + CARD
+    popup.show_state(LookupState(1, PRIVATE, text, private=tuple(find_private(text))))
+    assert f"<b><u>{CARD}</u></b>" in popup.selected.text()
+
+
+def test_a_whole_book_selected_is_shown_in_part(popup):
+    popup.show_state(LookupState(1, TOO_LONG, "word " * 200_000))
+    assert popup.selected.text().endswith("…") and len(popup.selected.text()) < 21_000
+
+
+@pytest.mark.parametrize("box, expected", [
+    ((100, 100, 300, 200), (100, 312)),  # below the box
+    ((100, 500, 300, 250), (100, 188)),  # near the bottom, as a picture in a chat: above it, not over it
+    ((100, 50, 300, 700), (412, 50)),  # tall: right of it
+    ((600, 50, 390, 700), (188, 50)),  # tall and at the right: left of it
+    ((50, 20, 900, 700), (50, 500)),  # nearly the whole screen: over as little of it as can be
+])
+def test_the_popup_sits_beside_the_box_drawn_on_the_screen(box, expected):
+    corner = (box[0] + box[2], box[1] + box[3])  # the pointer, as the drag ends
+    assert popup_place(corner, (400, 300), (0, 0, 1000, 800), 12, box) == expected
 
 
 @pytest.mark.parametrize("pointer, size, expected", [

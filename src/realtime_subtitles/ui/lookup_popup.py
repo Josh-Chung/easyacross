@@ -2,8 +2,8 @@
 
 A frameless window on top, in the settings windows' look: their roles, text
 styles and measure (V1, H1-H5). The translation ranks first, in the body
-style; the selected text sits above it in the help style, at most
-SELECTED_LINES lines (the history holds it whole); a message says each dead
+style; the selected text sits above it in the help style. Both are whole: one
+longer than its lines scrolls (Josh, 2026-12-29); a message says each dead
 end in words. A private part is marked bold and underlined, never by color
 alone, and named in the message (H5).
 
@@ -24,7 +24,8 @@ bold lead, in a box of the controls' surface, a section's gap below the rest
 (H2). Beside Copy, a list shows the language the text went into; another
 choice translates it again (issue #2, PRD F8). A lookup from the screen may hold a misread
 letter: Edit turns its text into a field, and Translate looks the corrected text up
-(docs/screen-lookup.md F6); meanwhile a click elsewhere does not close the popup. A speaker button beside each text reads it aloud
+(docs/screen-lookup.md F6); meanwhile a click elsewhere does not close the popup. It opens beside the box
+drawn on the screen, not over it, where there is room. A speaker button beside each text reads it aloud
 (docs/read-aloud.md). A pushed-out history entry is told with Don't tell me again.
 """
 
@@ -33,14 +34,13 @@ from dataclasses import replace
 from html import escape
 from typing import Callable
 
-from PySide6.QtCore import QEvent, QPoint, Qt, Signal
-from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QTextLayout
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, Signal
+from PySide6.QtGui import QFontMetrics, QGuiApplication
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
-                                            HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, NO_TEXT, PAUSED, PRIVATE, READING,
-                                            SCREEN_FAILED, SEND,
-                                            TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
+                                            HIDE, LIMIT, NO_TEXT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED,
+                                            PRIVATE, READING, SCREEN_FAILED, SEND, TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
                                             CopyNotes, LookupState)
 from realtime_subtitles.app.read_aloud import POPUP
 from realtime_subtitles.infra.wording import t
@@ -49,6 +49,7 @@ from realtime_subtitles.lookup.privacy import CARD, ID, KEY, PASSWORD
 from realtime_subtitles.translation.languages import languages, same_language
 from realtime_subtitles.ui import foreground, theme, tokens
 from realtime_subtitles.ui.language_menu import language_name
+from realtime_subtitles.ui.long_text import LongText
 from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME
@@ -62,7 +63,8 @@ def on_windows() -> bool:
     """Whether the popup is a Windows window: tests run offscreen, where its id is not one."""
     return QGuiApplication.platformName() == "windows"
 
-SELECTED_LINES = 6  # the PRD's open point 2
+SELECTED_LINES, TRANSLATION_LINES = 6, 10  # a longer text scrolls, so the popup stays small enough to sit beside a box
+MOST_SHOWN = 20_000  # characters of a selection: a whole book would take seconds to lay out; the history has it all
 EDIT, CORRECT, BACK = "edit", "correct", "back"  # a screen lookup's own buttons
 WAITING = "..."
 CUT = "…"
@@ -73,32 +75,31 @@ def kind_name(kind: str) -> str:
     return {KEY: t("a key"), CARD: t("a card number"), ID: t("an ID number"), PASSWORD: t("a password")}[kind]
 
 
-def first_lines(text: str, font: QFont, width: int, count: int = SELECTED_LINES) -> str:
-    """text as wrapped at width, cut after its first count lines, ending in "…" when anything was cut."""
-    lines, start = 0, 0
-    for paragraph in text.split("\n"):
-        layout = QTextLayout(paragraph, font)
-        layout.beginLayout()
-        while (line := layout.createLine()).isValid():
-            line.setLineWidth(width)
-            if lines == count:
-                layout.endLayout()
-                return text[:start + line.textStart()].rstrip() + CUT
-            lines += 1
-        layout.endLayout()
-        start += len(paragraph) + 1
-    return text
-
-
 def popup_place(pointer: tuple[int, int], size: tuple[int, int], area: tuple[int, int, int, int],
-                gap: int) -> tuple[int, int]:
+                gap: int, clear: tuple[int, int, int, int] | None = None) -> tuple[int, int]:
     """The top left corner: below and right of the pointer, or above or left where there is no room; never
-    outside area (x, y, width, height)."""
+    outside area (x, y, width, height). With clear, the box drawn on the screen: beside it -- below, above, right or
+    left, the first with room -- or, where no side has room, where it covers the least of it."""
     (px, py), (width, height), (left, top, area_width, area_height) = pointer, size, area
     right, bottom = left + area_width, top + area_height
-    x = px + gap if px + gap + width <= right else px - gap - width
-    y = py + gap if py + gap + height <= bottom else py - gap - height
-    return max(left, min(x, right - width)), max(top, min(y, bottom - height))
+
+    def inside(x: int, y: int) -> tuple[int, int]:
+        return max(left, min(x, right - width)), max(top, min(y, bottom - height))
+
+    if clear is None:
+        x = px + gap if px + gap + width <= right else px - gap - width
+        y = py + gap if py + gap + height <= bottom else py - gap - height
+        return inside(x, y)
+
+    box_x, box_y, box_width, box_height = clear
+
+    def covered(place: tuple[int, int]) -> int:
+        across = min(place[0] + width, box_x + box_width) - max(place[0], box_x)
+        down = min(place[1] + height, box_y + box_height) - max(place[1], box_y)
+        return max(0, across) * max(0, down)
+
+    return min((inside(box_x, box_y + box_height + gap), inside(box_x, box_y - gap - height),
+                inside(box_x + box_width + gap, box_y), inside(box_x - gap - width, box_y)), key=covered)
 
 
 class LookupPopup(QFrame):
@@ -123,23 +124,24 @@ class LookupPopup(QFrame):
         self._give_back = give_back or (lambda: None)
         self._aloud = aloud
         self._number, self._translated, self._pointer, self._was_active = 0, "", None, False
+        self._clear: QRect | None = None  # the box drawn on the screen, to stay beside
         self._holds_keyboard = False  # given it by take_keyboard: until then a click on the popup does not take it
         self._state: LookupState | None = None
         self.editing = False
         column = QVBoxLayout(self)
         column.setContentsMargins(*[space["space_settings_padding"]] * 4)
         column.setSpacing(space["space_settings_row"])
-        self.selected = self._label(settings_font("help"), colors["text_help"])
-        self.selected.setTextFormat(Qt.TextFormat.RichText)
+        self.selected = LongText(settings_font("help"), SELECTED_LINES, colors["text_help"])
+        self.selected.label.setTextFormat(Qt.TextFormat.RichText)
         self.editor = QPlainTextEdit()
         self.editor.setAccessibleName(t("The text, to correct"))
         self.editor.setFixedWidth(measure())
         self.editor.setTabChangesFocus(True)
         self.editor.textChanged.connect(lambda: self._buttons[CORRECT].setEnabled(bool(self.editor.toPlainText().strip())))
         self.editor.hide()
-        self.translation = self._label(settings_font("body"))
-        self.translation.setTextFormat(Qt.TextFormat.PlainText)
-        self.translation.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.translation = LongText(settings_font("body"), TRANSLATION_LINES)
+        self.translation.label.setTextFormat(Qt.TextFormat.PlainText)
+        self.translation.label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.message = HelpText()
         self.notes = WarningText()  # what a copy left behind
         self._notes_box = self._warning_box(self.notes, colors, space)
@@ -153,7 +155,8 @@ class LookupPopup(QFrame):
         row = QHBoxLayout()
         row.setSpacing(space["space_settings_row"])
         self._buttons = {}
-        for name, label in ((CORRECT, t("Translate")), (BACK, t("Back")), ("copy", t("Copy")), (EDIT, t("Edit")), (HIDE, t("Hide them and send the rest")), (SEND, t("Send anyway")),
+        for name, label in ((CORRECT, t("Translate")), (BACK, t("Back")), ("copy", t("Copy")), (EDIT, t("Edit")),
+                            (HIDE, t("Hide them and send the rest")), (SEND, t("Send anyway")),
                             (TRANSLATE_ANYWAY, t("Translate anyway")), (COPY_YES, t("Read it by copying")),
                             (COPY_ALWAYS, t("Always read it by copying")), (COPY_NO, t("Don't copy")),
                             (CANCEL, t("Cancel")),
@@ -222,16 +225,6 @@ class LookupPopup(QFrame):
         outer.addWidget(box)
         return gapped
 
-    @staticmethod
-    def _label(font: QFont, color: str = "") -> QLabel:
-        label = QLabel()
-        label.setFont(font)
-        label.setWordWrap(True)
-        label.setFixedWidth(measure())
-        if color:
-            label.setStyleSheet(f"color: {color};")
-        return label
-
     def buttons(self) -> list[QPushButton]:
         """In the order they sit."""
         return list(self._buttons.values())
@@ -241,12 +234,11 @@ class LookupPopup(QFrame):
         self._state, self._number, self._translated = state, state.number, state.translation
         self.editing = False
         self.editor.hide()
-        self.selected.setFont(font_for(state.text, settings_font("help")))
-        self.translation.setFont(font_for(state.translation, settings_font("body")))
-        self.selected.setText(self._selected_html(state))
+        self.selected.show_text(self._selected_html(state), font_for(state.text, settings_font("help")))
         self.selected.setHidden(not state.text)
         waiting = state.kind in (READING, COPYING, TRANSLATING)
-        self.translation.setText(WAITING if waiting else state.translation)
+        self.translation.show_text(WAITING if waiting else state.translation,
+                                   font_for(state.translation, settings_font("body")))
         self.translation.setHidden(not (waiting or state.kind == TRANSLATED))
         main = self._message(state)
         self.message.say_lines(([main] if main else []) + self._offer(state))
@@ -311,8 +303,9 @@ class LookupPopup(QFrame):
                                     state.into if state.kind == TRANSLATED else "")
         self.slow.setHidden(self.read_selected.isHidden() and self.read_translation.isHidden())
 
-    def _selected_html(self, state: LookupState) -> str:
-        text = first_lines(state.text, self.selected.font(), measure())
+    @staticmethod
+    def _selected_html(state: LookupState) -> str:
+        text = state.text if len(state.text) <= MOST_SHOWN else state.text[:MOST_SHOWN] + CUT
         pieces, at = [], 0
         for part in state.private:
             if part.start >= len(text):
@@ -386,10 +379,10 @@ class LookupPopup(QFrame):
             lines.append(t("Your clipboard could not be put back."))
         return lines
 
-    def open_at(self, pointer: QPoint) -> None:
-        """Shown by the pointer, inside its screen's work area, without the keyboard: the selection is still being
+    def open_at(self, pointer: QPoint, clear: QRect | None = None) -> None:
+        """Shown by the pointer, or beside clear, the box drawn on the screen; inside its screen's work area, without the keyboard: the selection is still being
         read from the program that has it, and a popup holding the keyboard would be read in its place."""
-        self._pointer, self._was_active, self._holds_keyboard = pointer, False, False
+        self._pointer, self._clear, self._was_active, self._holds_keyboard = pointer, clear, False, False
         self._keep_out_of_front(True)
         self.adjustSize()
         self._place()
@@ -404,10 +397,11 @@ class LookupPopup(QFrame):
         self.activateWindow()
 
     def _place(self) -> None:
-        screen = QGuiApplication.screenAt(self._pointer) or QGuiApplication.primaryScreen()
+        screen = QGuiApplication.screenAt(self._clear.center() if self._clear else self._pointer) or QGuiApplication.primaryScreen()
         area = screen.availableGeometry()
         self.move(*popup_place((self._pointer.x(), self._pointer.y()), (self.width(), self.height()),
-                               (area.x(), area.y(), area.width(), area.height()), theme.layout()["space_popup_pointer"]))
+                               (area.x(), area.y(), area.width(), area.height()), theme.layout()["space_popup_pointer"],
+                               self._clear.getRect() if self._clear else None))
 
     def keyPressEvent(self, event) -> None:
         """Esc closes the popup, as Cancel does; while editing, it goes back, and Ctrl+Enter translates."""

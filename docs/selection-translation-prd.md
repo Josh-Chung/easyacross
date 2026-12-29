@@ -244,8 +244,9 @@ ctypes and comtypes, already a dependency, and the WinRT bindings below)
   began (Josh's try, watched, 2026-12-19). While the offer waits, the tool
   watches for Esc, a click outside the popup or another program in front,
   and withdraws the offer on any of them.
-- Shows the selected text (at most 6 lines, the rest as "..."; whole in the
-  history), the translation ("..." until it arrives) and **Copy**. In their
+- Shows the selected text (6 lines high at most; a longer one
+  scrolls, changed 2026-12-29 after Josh's try of the screen lookup), the
+  translation (10 lines at most, then it scrolls; "..." until it arrives) and **Copy**. In their
   turn: the privacy choice, with the private parts marked; the copy offer;
   "No selected text was found", "Could not read the selected text", paused with
   the switch prompt, failed, too long with **Translate anyway**.
@@ -394,7 +395,8 @@ ctypes and comtypes, already a dependency, and the WinRT bindings below)
    and Always read it by copying turns asking off for every program
    (Josh, 2026-12-19, after his first try; the default had been once in
    total, the answer kept).
-2. **The popup shows at most 6 lines** of the selected text.
+2. **The popup shows 6 lines** of the selected text; since 2026-12-29 the rest
+   scrolls.
 3. **The lookup hotkey is Ctrl+Alt+T** (URD open point 1).
 4. **A copy into a full clipboard history** (25 entries) pushes out the
    oldest unpinned entry (F1, found 2026-12-19). Decided by Josh

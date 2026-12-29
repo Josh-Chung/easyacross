@@ -114,6 +114,7 @@ class LookupLink:
         self._key_down = key_down or front.key_down
         self._history = history
         self._source = 0
+        self._box = None  # where the newest lookup's box was drawn on the screen; the popup stays beside it
         self._has_keyboard = True  # no lookup yet
         self._held: set[int] = set()
         self._offer_watch = QTimer()
@@ -134,12 +135,14 @@ class LookupLink:
             delay_ms = max(delay_ms, GONE_MS)
         QTimer.singleShot(delay_ms, box.open)
 
-    def look_up_picture(self, picture) -> None:
+    def look_up_picture(self, picture, place) -> None:
+        """place: the box on the screen, a QRect."""
+        self._box = place
         self._lookups.look_up_picture(picture)
 
     def look_up(self) -> None:
         """The hotkey came: note the program in front, to give the keyboard back to, and look up its selection."""
-        self._source = self._foreground()
+        self._source, self._box = self._foreground(), None
         self._lookups.look_up(self._source)
 
     def show(self, state) -> None:
@@ -151,7 +154,7 @@ class LookupLink:
         if state.kind == TRANSLATED and self._history is not None:
             self._history.add(state.text, state.translation, state.language, state.into)
         if state.kind == READING:
-            self._popup.open_at(self._pointer())
+            self._popup.open_at(self._pointer(), self._box)
         if state.kind in program_keeps:
             self._has_keyboard = False
         self._popup.show_state(state)

@@ -9,7 +9,7 @@ import pytest
 
 from realtime_subtitles.app import gui, screen_text
 from realtime_subtitles.app.lookups import (HIDE, NO_TEXT, PRIVATE, READING, SCREEN_FAILED, TOO_LONG, TRANSLATED,
-                                            TRANSLATING, Lookups)
+                                            TRANSLATING, Lookups, LookupState)
 from realtime_subtitles.app.model_download import ModelNotReady, plan_download
 from realtime_subtitles.app.screen_text import ScreenText
 from realtime_subtitles.infra.settings import load_defaults
@@ -159,6 +159,22 @@ class FakePopup:
 
     def withdraw(self):
         self.withdrawn += 1
+
+
+def test_the_popup_is_told_where_the_box_was_and_a_selection_s_popup_is_not():
+    from tests.app.test_gui import FakeFlow, FakePopup as Popup
+
+    class Flow(FakeFlow):
+        def look_up_picture(self, picture):
+            pass
+
+    popup = Popup()
+    link = gui.LookupLink(Flow(), popup, pointer=lambda: "pointer", foreground=lambda: 4242, give_focus=lambda window: None)
+    link.look_up_picture(PICTURE, "the box")
+    link.show(LookupState(1, READING, from_screen=True))
+    link.look_up()
+    link.show(LookupState(2, READING))
+    assert [call for call in popup.calls if call[0] == "open at"] == [("open at", "pointer", "the box"), ("open at", "pointer")]
 
 
 class FakeBox:
