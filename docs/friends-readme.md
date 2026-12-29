@@ -374,11 +374,30 @@ slowly, and the app remembers it.
   letters, so a French text gets an English voice.
 
 **Your lookups:** **Lookups...** in the tray menu lists this run's lookups,
-newest first, each with **Copy**. They are kept in memory only: quitting the
-app or **Clear** forgets them. To keep them, turn on **Save lookups** (tray
-menu, or **Settings...**, **Saving**; off by default): each lookup is added
-to that day's `lookups_YYYY-MM-DD.txt` in the save folder -- its time, the
-text and its translation, with a private part you hid saved as `[hidden]`.
+newest first, each with **Copy**, and a search box finds any part of a text or
+its translation. They are kept in memory only: quitting the app or **Clear**
+forgets them. To keep them, turn on **Save lookups** (tray menu, or
+**Settings...**, **Saving**; off by default): each lookup is added to that
+day's `lookups_YYYY-MM-DD.txt` in the save folder -- its time, the text and its
+translation, with a private part you hid saved as `[hidden]`. The window then
+shows your earlier days too, under their dates. The app never changes or
+deletes these files; if you delete one, that day leaves the list.
+
+**Learn your lookups:** click the star beside a lookup, in the popup or in
+**Lookups...**, and it becomes a card to learn. This needs **Save lookups**;
+if it is off, the app asks first.
+
+- **Lookups...** shows how many cards are due today. **Review** shows a text:
+  try to remember what it means, click **Show translation** (or press Space),
+  then **Again** (1) or **Got it** (2).
+- A card you know comes back after 1, 3, 7, 14 and 30 days; after that it is
+  learned. **Again** shows it once more in the same review, and starts from 1
+  day.
+- A review has 20 cards at most. You can stop at any time: your answers are
+  kept. The app never reminds you.
+- **Starred only** lists your cards. Click a star again to take it away;
+  **Forget all cards...** deletes them all.
+- The cards stay on your PC, in one file beside your settings.
 
 **Lookups only:** untick **Show subtitle window** in the tray menu. The
 window hides and the app waits in the tray for your lookups; no session is

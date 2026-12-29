@@ -60,8 +60,9 @@ translation keys, Test my PC and saved files, one screen per task.
   Ctrl+Alt+T: a popup by the mouse pointer shows its translation, through
   the same translator, with or without a session; a list in the popup
   translates it again into another language. Speaker buttons read the text
-  and its translation aloud, slowly if you like. A history of this run's
-  lookups, and a daily lookups file, off by default.
+  and its translation aloud, slowly if you like. Turn on **Save
+  lookups** to keep them from day to day, search them, star those you want to
+  learn, and review them just before you would forget them.
 - **Look up text you cannot select.** Press Ctrl+Alt+R and drag a box around
   it: a Kindle page, code, a picture in a chat. It is read on your PC, the
   picture goes nowhere, and **Edit** corrects a misread letter.
@@ -326,11 +327,14 @@ Windows 10 22H2 or Windows 11, x64.
    Windows usually keeps no copy in clipboard history; if a copy does
    push the oldest unpinned entry out of a full history (25 entries), the
    popup says so. Settings, General changes both. **Lookups...** in the
-   tray menu lists this run's lookups, newest first, each with **Copy**;
-   they are kept in memory only, and **Clear** forgets them. **Save lookups**
-   (tray menu, or Settings, Saving; off by default) also adds each one to
-   `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text and its
-   translation, with a private part you hid saved as `[hidden]`.
+   tray menu lists this run's lookups, newest first, each with **Copy**, and
+   a search box; they are kept in memory only, and **Clear** forgets them.
+   **Save lookups** (tray menu, or Settings, Saving; off by default) also adds
+   each one to `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text
+   and its translation, with a private part you hid saved as `[hidden]`. The
+   window then shows earlier days too, and a star beside a lookup makes it a
+   card to learn: **Review** asks the cards due, which come back after 1, 3,
+   7, 14 and 30 days ([lookup study](docs/lookup-study.md)).
    The speaker button beside a text, in the popup and in **Lookups...**,
    reads it aloud with a Windows voice; **Slow** reads more slowly
    ([read aloud](docs/read-aloud.md)). A gray button means Windows has no

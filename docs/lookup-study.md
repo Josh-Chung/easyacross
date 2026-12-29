@@ -123,7 +123,7 @@ can come later if using it shows the need.
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29; built 2026-12-30,** waiting for his try.
 
 ### What was measured (Josh's PC, 2026-12-29)
 
@@ -136,7 +136,10 @@ can come later if using it shows the need.
 | The newest 100 lookups, files read before | 0.002 s |
 | Asking every file's size and time | 0.005 s |
 | A search through all of them | 0.002 s |
-| Showing 100 lookups in the window | 0.02-0.03 s |
+
+Opening the finished window with 10,000 lookups takes 0.9 s when it shows 100 of
+them and 0.4 s when it shows 50 (2026-12-30). The 0.03 s first given here was
+wrong: it timed a closed window, which builds nothing.
 
 The first reading is slow because each file is opened for the first time, most
 likely the antivirus check. So the window never waits for it (F1).
@@ -163,7 +166,7 @@ likely the antivirus check. So the window never waits for it (F1).
 - From top to bottom: a search box and **Starred only**; the cards due and
   **Review**; the lookups under their dates (Today, Yesterday, then the date);
   the buttons.
-- It shows 100 lookups, and **Show more** adds 100.
+- It shows 50 lookups, and **Show more** adds 50 (100 until it was measured).
 - Search is over the text and the translation of every saved lookup, a moment
   (0.15 s) after the last key. Nothing found says so.
 - **Starred only** lists the cards, also those whose daily file is gone, so any
@@ -187,7 +190,8 @@ likely the antivirus check. So the window never waits for it (F1).
   its step and the day it is due. A private part the user hid is `[hidden]`.
 - Two texts are the same card when they differ only in spaces and line breaks. A
   newer translation of it, such as into another language, takes the old one's
-  place; its dates stay.
+  place; its dates stay. A star taken away by a slip and given back before the
+  app quits keeps its dates too.
 - A new card is due the same day, so a first review can begin at once. **Got it**
   moves it on by 1, 3, 7, 14 and 30 days; the next **Got it** after those makes
   it learned. **Again** makes it due tomorrow, from the first step.
@@ -204,7 +208,8 @@ likely the antivirus check. So the window never waits for it (F1).
   longest overdue first.
 - The text, its speaker and **Show translation** (Space). Then the translation, its
   speaker, **Again** (1) and **Got it** (2). "3 of 12" shows how far it is.
-- **Again** puts the card at the end of this review, once. Closing the window or
+- **Again** puts the card at the end of this review, once, as practice: its date
+  comes from the first answer. Closing the window or
   **Back** ends the review; the answers are already kept.
 - At the end: how many were **Got it** and how many **Again**, and **Review** again
   while more are due.

@@ -14,7 +14,10 @@ lookups off; with it on, where only the lookups file may hold the phrase,
 the card still hidden; and after the process is killed once the lookup is
 done. A lookup from the screen (docs/screen-lookup.md) is run the same way: the
 same text, drawn as a picture and read by the real models, whose picture and
-its pieces may be in no file either. The child prints only its progress and the places it reached, never
+its pieces may be in no file either. Its star is then clicked in the real
+popup, and Lookups... opened and searched (docs/lookup-study.md): with saving
+off the question is answered Cancel and nothing may be kept; with it on, the
+card's file is the second one that may hold the phrase. The child prints only its progress and the places it reached, never
 the text.
 """
 
@@ -59,12 +62,14 @@ def getaddrinfo(host, *args, **kwargs):
 socket.socket.connect, socket.getaddrinfo = connect, getaddrinfo
 
 from realtime_subtitles.app import lookups as flow
+from realtime_subtitles.app.lookup_study import LookupStudy
 from realtime_subtitles.app.screen_text import ScreenText
 from realtime_subtitles.app.translate import usage_file
 from realtime_subtitles.infra.log import start_log_file
 from realtime_subtitles.infra.paths import data_root
-from realtime_subtitles.infra.settings import load_defaults, save_setting
+from realtime_subtitles.infra.settings import load_defaults, save_setting, user_settings_path
 from realtime_subtitles.lookup import selection
+from realtime_subtitles.lookup.history import LookupHistory
 from realtime_subtitles.lookup.screen_reader import ScreenReader
 from realtime_subtitles.output.lookups_file import LookupsFile
 from realtime_subtitles.pipeline.own_voice import OwnVoice
@@ -78,6 +83,8 @@ settings["lookups"]["save"] = mode != "off"
 settings["save_folder"]["path"] = str(save)
 settings["languages"]["translate_into"] = "zh-Hans"  # whatever this PC's Windows speaks
 save_setting("lookups", "save", mode != "off")  # a settings file, to be searched too
+history = LookupHistory()
+study = LookupStudy(settings, history, save / "default", user_settings_path().parent, run=lambda work: work())
 shown = queue.Queue()
 lookups = flow.Lookups(settings, shown.put, Usage(usage_file()),
                        read=lambda: selection.Reading(selection.READ, text, program="notepad.exe"),
@@ -100,12 +107,12 @@ def wait_for(kind):
     sys.exit(1)
 
 
-if screen_files:
-    from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication
 
+qt = QApplication([])
+if screen_files:
     from tests.lookup.screen_samples import LIGHT, drawn
 
-    qt = QGuiApplication([])
     picture = drawn(text, "Microsoft YaHei", 24, 900, LIGHT)
     lookups.look_up_picture(picture)
 else:
@@ -113,6 +120,22 @@ else:
 asked = wait_for(flow.PRIVATE)
 lookups.choose(asked.number, flow.HIDE)  # Hide them and send the rest
 done = wait_for(flow.TRANSLATED)
+
+from realtime_subtitles.ui.lookup_history import LookupHistoryWindow
+from realtime_subtitles.ui.lookup_popup import NO_STAR, LookupPopup
+
+popup, window = LookupPopup(study=study), LookupHistoryWindow(study=study)
+history.add(done.text, done.translation, done.language, done.into, done.hidden)
+popup.show_state(done)
+popup.star.click()
+if mode == "off":
+    popup._buttons[NO_STAR].click()
+study.load()
+window.show_lookups(study.lookups())
+window._show(study.lookups())
+window.search.setText(text.split()[0])
+window._fill()
+print(len(window.entries), popup.star.is_on(), flush=True)
 sounds = []
 
 
@@ -198,6 +221,7 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     child = subprocess.Popen([sys.executable, "-c", CHILD, server.url, mode, str(save), KEY, TEXT, *from_screen],
                              stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)
     try:
+        assert child.stdout.readline().split() == ["1", str(mode != "off")]  # found by the search; starred or not
         readings = int(child.stdout.readline())  # 0 on a PC whose Windows has no such voice
         assert child.stdout.readline().strip() == "translated"  # else the searches below prove nothing
         reached = json.loads(child.stdout.readline())
@@ -229,8 +253,10 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     if screen:
         assert "screen_read" in logs
         assert {Path(name).suffix for name in written} <= {".log", ".json"}  # no picture, whole or in pieces
-    assert {name: holders(folder, PHRASES + HIDDEN + (KEY,)) for name, folder in roots.items()} == \
-        {name: [] for name in roots}
+    cards = [] if mode == "off" else ["RealtimeSubtitles/lookup_cards.json"]  # a star, kept while saving is on
+    assert {name: holders(folder, PHRASES) for name, folder in roots.items()} == \
+        {name: cards if name == "appdata" else [] for name in roots}
+    assert {name: holders(folder, HIDDEN + (KEY,)) for name, folder in roots.items()} == {name: [] for name in roots}
     if mode == "off":
         assert list(save.rglob("*")) == []
     else:
