@@ -11,6 +11,7 @@ program is left, the settings and the key are still there, the new app starts
 and stays open, and uninstalling removes the program and the models but
 keeps the settings.
 
+Version 0.3.0 and later: the same check over EasyAcross itself.
 Versions 0.1.0 and 0.2.0 were called Realtime Subtitles (docs/rename-easyacross.md):
 after the update there is one Start menu entry and one installed app, both
 EasyAcross, and the save folder is still the one of that time. The user also
@@ -38,7 +39,27 @@ SINCE_0_2_0 = {"languages": {"translate_into": "zh-Hans", "second": "en", "pc_au
                "settings_file": {"version": 2}}
 OLD_APP, NEW_APP = "RealtimeSubtitles", "EasyAcross"  # the program's name before 0.3.0, and since
 OLD_NAME = "Realtime Subtitles"
+# what 0.3.0 writes for someone new to the app: the save folder's default is EasyAcross's by then
+SINCE_0_3_0 = {**SINCE_0_2_0, "settings_file": {"version": 3}}
 SAVE_FOLDER = r"{Documents}\Realtime Subtitles"  # the default of that time; nothing in the file says it
+
+
+def renamed(old: str) -> bool:
+    """Whether this installer is from before the new name."""
+    return not old.startswith(NEW_APP)
+
+
+def save_folder(old: str) -> str:
+    return SAVE_FOLDER if renamed(old) else rf"{{Documents}}\{NEW_APP}"
+
+
+def settings_before(old: str) -> dict:
+    """The settings file someone with this version has."""
+    if old.endswith("-0.1.0.exe"):
+        return CHOICES
+    return {**CHOICES, **(SINCE_0_2_0 if renamed(old) else SINCE_0_3_0)}
+
+
 KEY_ENTRY = "RealtimeSubtitles:microsoft"  # translation/keys.py's name for it
 STEPS = ("old_install", "install", "uninstall")
 EXPECTED = ("app after the start: running", "key: kept", "old model after the update: kept", "program: removed",
@@ -74,6 +95,7 @@ def script(old: str, new: str) -> str:
     from realtime_subtitles.recognition import models as model_list
 
     models = r"%LOCALAPPDATA%\RealtimeSubtitles\models"
+    old_app, folder = (OLD_APP, OLD_NAME) if renamed(old) else (NEW_APP, NEW_APP)
     chosen, spec = CHOICES["speech_models"]["folder"], model_list.load_model_spec()
     chosen_model = f"{chosen}\\{spec.key}"
     chosen_file = f"{chosen_model}\\{model_list.installed_files(spec)[0].name}"
@@ -81,7 +103,7 @@ def script(old: str, new: str) -> str:
         "@echo off\n"
         "rem Written by packaging/update_gate.py; runs inside Windows Sandbox.\n"
         f'set "R={SANDBOX_RESULTS}"\n'
-        'set "APP=%LOCALAPPDATA%\\Programs\\Realtime Subtitles"\n'
+        f'set "APP=%LOCALAPPDATA%\\Programs\\{folder}"\n'
         + _install(OLD_FOLDER, old, "old_install")
         + 'mkdir "%APPDATA%\\RealtimeSubtitles"\n'
         'copy /y "%R%\\old_settings.json" "%APPDATA%\\RealtimeSubtitles\\settings.json" > nul\n'
@@ -91,8 +113,8 @@ def script(old: str, new: str) -> str:
         f'mkdir "{chosen_model}"\n'
         f'> "{chosen_file}" echo a stand-in\n'
         f'> "{chosen}\\mine.txt" echo the user\'s file\n'
-        f'start "" "%APP%\\{OLD_APP}.exe"\n'
-        + _pause(15) + _running("old app before the update", OLD_APP)
+        f'start "" "%APP%\\{old_app}.exe"\n'
+        + _pause(15) + _running("old app before the update", old_app)
         + _install(SANDBOX_INSTALLER, new, "install")
         + _running("app right after the update", NEW_APP)
         + f'reg query "{UNINSTALL_KEY}" /v DisplayVersion > %R%\\version.txt 2>&1\n'
@@ -133,7 +155,7 @@ def named(listing: str) -> list[str]:
     return [name for name in names if name in (NEW_APP, OLD_NAME)]
 
 
-def verdict(results: Path, build: Path, version: str) -> tuple[str, bool]:
+def verdict(results: Path, build: Path, version: str, folder: str = SAVE_FOLDER) -> tuple[str, bool]:
     from realtime_subtitles.infra.settings import load_settings
 
     def read(name: str) -> str:
@@ -149,7 +171,7 @@ def verdict(results: Path, build: Path, version: str) -> tuple[str, bool]:
     as_before = (languages["translate_into"], languages["second"], languages["pc_audio"]) == ("zh-Hans", "en", "en_zh")
     start_menu, installed = named(read("start_menu.txt")), named(read("installed_apps.txt"))
     one_app = start_menu == installed == [NEW_APP]
-    same_folder = settings["save_folder"]["path"] == SAVE_FOLDER
+    same_folder = settings["save_folder"]["path"] == folder
     registered = version in read("version.txt").split()
     passed = (all(code == "0" for code in codes.values()) and set(EXPECTED) <= set(checks) and registered and not left
               and (results / "new_settings.json").is_file() and kept and as_before and one_app and same_folder)
@@ -174,7 +196,7 @@ def main() -> int:
     results = ROOT / ".tmp" / "sandbox-gate-update"
     shutil.rmtree(results, ignore_errors=True)
     results.mkdir(parents=True)
-    before = CHOICES if found[0].name.endswith("-0.1.0.exe") else {**CHOICES, **SINCE_0_2_0}
+    before = settings_before(found[0].name)
     (results / "old_settings.json").write_text(json.dumps(before, indent=2), encoding="utf-8")
     (results / RUN_SCRIPT).write_text(script(found[0].name, new.name), encoding="ascii", newline="\r\n")
     wsb = results / "update.wsb"
@@ -184,7 +206,7 @@ def main() -> int:
     if not wait_for(results / "done.txt", TIMEOUT_SECONDS):
         print(f"Timed out after {TIMEOUT_SECONDS} s; see {results}")
         return 1
-    report, passed = verdict(results, make_installer.BUILD, version)
+    report, passed = verdict(results, make_installer.BUILD, version, save_folder(found[0].name))
     print(report + "\n" + wait_for_sandbox_to_close() + f"\nupdate check: {'passed' if passed else 'FAILED'}")
     return 0 if passed else 1
 
