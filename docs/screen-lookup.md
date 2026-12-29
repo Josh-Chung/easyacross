@@ -7,7 +7,7 @@ for later. OCR (optical character recognition) is reading text from a picture.
 
 ## User requirements (URD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29.**
 
 ### The need
 
@@ -115,3 +115,145 @@ Everyone who uses lookups, on every PC the app runs on.
   never saved.
 - **B5:** if a model is added, its license is recorded first.
 - Targets changed: none. Speech recognition does not change, so no PC test.
+
+## Product requirements (PRD)
+
+**Status: waiting for Josh's review.**
+
+In short: Ctrl+Alt+R freezes the screen; a box is dragged; two small models on
+the PC read the text in it; from there it is an ordinary lookup, with Edit.
+
+### What was measured (Josh's PC, 2026-12-29)
+
+Drawn samples with known text; spaces not counted, and wide and narrow marks
+counted as the same. RT is RapidOCR's own program; "direct" runs the same models
+with the app's own code.
+
+| Reader | 24 samples (book, code, chat; light, dark, 150%) | Slowest |
+|---|---|---|
+| Windows' own | not run on these; 76% on code with Chinese comments (the URD's trial) | 0.1 s |
+| PP-OCRv6 tiny finder and tiny reader, direct | 98.6% | 0.09 s |
+| **PP-OCRv6 tiny finder and small reader, direct** | **99.4%** | **0.21 s** |
+| PP-OCRv5 mobile, both (RT) | about 99% | 0.92 s |
+
+| Running text, letters only | Tiny reader | Small reader |
+|---|---|---|
+| Chinese, 3,662 letters, SimSun | 99.15% | **99.51%** |
+| Chinese, the same, YaHei | 99.86% | 99.86% |
+| English, 5,047 letters, Georgia | 99.58% | 99.58% |
+| Slowest passage (up to 320 characters) | 0.14 s | 0.54 s |
+
+- The lowest single sample was a Chinese book passage at 95%, below the URD's
+  98%: marks such as "……" were lost, not words. The tiny reader also misread
+  rare characters (愠, 罔).
+- Loading both models takes 0.17 s and reading adds about 115 MB of memory,
+  nearly all given back afterwards.
+- Kindle, with its page open, can be captured: not black, not hidden.
+- ONNX Runtime 1.32.0 and sherpa-onnx's own 1.28.2 load in one process, in
+  either order.
+
+### Decision: how the text is read
+
+**PP-OCRv6's tiny finder (1.8 MB) and small reader (21.2 MB), run directly with
+ONNX Runtime.** Windows' reader is out: it misses code and mixed text, reads
+only languages whose pack is installed, and would need two passes to know the
+language. RapidOCR's own package is out: it brings 126 MB of image library for
+steps that short code of ours does as well.
+
+The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
+
+### Features
+
+**F1. Freeze and drag** (`ui/screen_box.py`)
+
+- On the hotkey (`screen_lookup`, Ctrl+Alt+R) or the tray's **Look up from the
+  screen**, an open popup closes, each screen is captured once, and a window on
+  each shows that picture dimmed. The dragged box shows it at full brightness,
+  with an outline, a cross pointer, and one line of help.
+- Letting go of a box of at least 8 by 8 pixels reads it. Esc, a right-click,
+  a smaller box, or another program coming to the front cancels.
+- The part is cut from the picture in the screen's own pixels, so display
+  scale changes nothing. A box stays on the screen where it began.
+- Settings, General lists the hotkey beside the others.
+
+**F2. The reader** (`lookup/screen_reader.py`)
+
+- Finder, then reader line by line, off the GUI thread, on the lookup worker.
+  It loads at the first use and is let go one minute after the last.
+- Pixels are copied out of Qt's pictures before use: the trial crashed when a
+  picture was freed while its pixels were still read.
+- A box larger than the finder takes well is scaled down for finding only; the
+  reader always sees the original pixels.
+
+**F3. Lines into text** (`lookup/lines_into_text.py`)
+
+- Lines are ordered top to bottom, then left to right. A line that runs to the
+  text's right edge continues into the next one: joined with a space, or with
+  none between Chinese characters; a word cut by a hyphen is put together.
+- A line that ends well before the edge keeps its line break, so code, lists
+  and chat messages keep theirs. Indentation in code is kept roughly.
+
+**F4. The models** (`recognition/models.toml`'s form, `app/model_download.py`)
+
+- Never in the installer (RE5). The first use asks: "Reading text from the
+  screen needs a 23 MB download", with **Download** and **Not now**. Files are
+  pinned by address and SHA-256, taken from PaddlePaddle's own pages at build
+  time (B4), and measured again if they are not the files measured here.
+- They live in the speech models' folder, and move and are removed with it.
+
+**F5. A lookup like any other** (`app/lookups.py`)
+
+- `look_up_text(text)` enters after the selection step: private parts, length,
+  translation, languages, speaker buttons, history and saving are the same code.
+- New states in the popup: reading the picture; no text found, with a note that
+  some programs hide their windows from capture; the download offer.
+
+**F6. Edit** (`ui/lookup_popup.py`)
+
+- **Edit** turns the text into a field, all of it, with the cursor in it.
+  **Translate** or Ctrl+Enter sends it through the privacy check again; Esc
+  goes back to the lookup as it was. While editing, a click elsewhere does not
+  close the popup, so a correction is not lost.
+- The corrected lookup is a new entry in the history and the saved file.
+
+**F7. Words and logs**
+
+- New words in English, Simplified and Traditional Chinese.
+- The log gets the time of each step, the box's size, the number of lines and
+  the outcome. Never the text, the picture, or the name of a window.
+
+### Known limits
+
+- The mouse is needed to draw the box.
+- Very small text, handwriting, vertical text and tilted photos read badly.
+- Two columns in one box are mixed line by line: draw one box for each.
+- English and Chinese are promised and measured. The model also knows Japanese
+  and many Latin-script languages; those are not tested here.
+
+### Order of work
+
+1. F2 and F3 with the samples as tests: the accuracy first, on real screens too.
+2. F4, then F5: a lookup from a picture file, end to end.
+3. F1, F6 and F7.
+4. Guides, README, notices, packaging; then Josh's three real lookups.
+
+### Checks
+
+- Each URD success criterion, in the suite. The accuracy ones on the samples:
+  Kindle and chat at least 98%, VS Code at least 95%, each kind's average.
+- Real screens: Josh's three uses, compared by eye.
+- **Subtitles are not slowed:** a recorded WAV is recognized while boxes are
+  read; the real-time factor and final times stay within their targets.
+- Peak memory during a session with a screen lookup stays within its target.
+- The no-trace scan covers a screen lookup: no picture, no text, one request.
+- Two screens and 100, 150 and 200% scale, with stand-in screens.
+- Both ONNX Runtimes in the packaged app; the notices list the new parts.
+
+### Boundaries and targets
+
+- **B1:** touched, not widened (see the URD). **B4, B5:** ONNX Runtime is MIT,
+  the models Apache-2.0 (PaddlePaddle's model pages, read 2026-12-29); recorded
+  before they are added.
+- **B2, B3, B6:** not touched.
+- Performance targets changed: none. Speech recognition is unchanged, so no PC
+  test.
