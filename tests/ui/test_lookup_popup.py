@@ -140,7 +140,27 @@ def test_while_paused_the_popup_offers_the_switch_window(popup):
 ])
 def test_each_dead_end_says_what_happened_in_words(popup, state, words):
     popup.show_state(state)
-    assert words in popup.message.text() and buttons_shown(popup) == []
+    no_selection = state.kind in (NOTHING_SELECTED, UNREADABLE)  # read it from the screen instead (Josh, 2026-12-29)
+    assert words in popup.message.text() and buttons_shown(popup) == (["Read it from the screen"] if no_selection else [])
+
+
+@pytest.mark.parametrize("kind", [ASK_COPY, NOTHING_SELECTED, UNREADABLE])
+def test_read_it_from_the_screen_asks_for_the_box(popup, kind):
+    asked = []
+    popup.screen_asked.connect(lambda: asked.append(True))
+    popup.show_state(LookupState(4, kind))
+    click(popup, "Read it from the screen")
+    assert asked == [True] and popup.choices == []
+
+
+def test_after_a_longer_message_the_popup_is_as_small_as_a_new_one(popup):
+    short = LookupState(1, NOTHING_SELECTED)
+    popup.show_state(short)
+    size = popup.size()
+    popup.show_state(LookupState(2, ASK_COPY, history_on=True, cloud_sync_on=True))
+    assert popup.height() > size.height()
+    popup.show_state(short)
+    assert popup.size() == size
 
 
 def test_a_long_text_and_a_long_translation_are_whole_and_scroll(popup):
@@ -246,7 +266,8 @@ def test_the_copy_offer_says_what_copying_does(popup, qapp):
     popup.open_at(QPoint(200, 200))
     popup.show_state(LookupState(4, ASK_COPY, history_on=True, cloud_sync_on=False))
 
-    assert buttons_shown(popup) == ["Read it by copying", "Always read it by copying", "Don't copy"]
+    assert buttons_shown(popup) == ["Read it by copying", "Read it from the screen", "Always read it by copying", "Don't copy"]
+    assert "the clipboard is not used" in popup.message.text()
     words = popup.message.text()
     assert "on the clipboard for a moment" in words and "removed from clipboard history" in words
     assert "oldest unpinned entry" in words and "other devices" not in words

@@ -66,6 +66,7 @@ def on_windows() -> bool:
 SELECTED_LINES, TRANSLATION_LINES = 6, 10  # a longer text scrolls, so the popup stays small enough to sit beside a box
 MOST_SHOWN = 20_000  # characters of a selection: a whole book would take seconds to lay out; the history has it all
 EDIT, CORRECT, BACK = "edit", "correct", "back"  # a screen lookup's own buttons
+SCREEN = "screen"  # draw a box instead, where a selection could not be had
 WAITING = "..."
 CUT = "…"
 
@@ -114,6 +115,7 @@ class LookupPopup(QFrame):
     chosen = Signal(int, str)  # (the lookup's number, the user's choice)
     language_chosen = Signal(int, str)  # (the lookup's number, another language to translate it into)
     corrected = Signal(int, str)  # (the screen lookup's number, its text as the user corrected it)
+    screen_asked = Signal()  # Read it from the screen: draw a box around the text (docs/screen-lookup.md)
     switch_asked = Signal()  # paused: the user asked for the switch window (B2)
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
@@ -166,7 +168,7 @@ class LookupPopup(QFrame):
         for name, label in ((CORRECT, t("Translate")), (BACK, t("Back")), ("copy", t("Copy")), (EDIT, t("Edit")),
                             (HIDE, t("Hide them and send the rest")), (SEND, t("Send anyway")),
                             (TRANSLATE_ANYWAY, t("Translate anyway")), (COPY_YES, t("Read it by copying")),
-                            (COPY_ALWAYS, t("Always read it by copying")), (COPY_NO, t("Don't copy")),
+                            (SCREEN, t("Read it from the screen")), (COPY_ALWAYS, t("Always read it by copying")), (COPY_NO, t("Don't copy")),
                             (CANCEL, t("Cancel")),
                             ("switch", t("Switch translator...")), ("quiet", t("Don't tell me again"))):
             button = QPushButton(label)
@@ -186,6 +188,7 @@ class LookupPopup(QFrame):
         self._buttons[CANCEL].clicked.connect(self._dismiss)
         self._buttons["switch"].clicked.connect(self._switch)
         self._buttons["quiet"].clicked.connect(self._quiet)
+        self._buttons[SCREEN].clicked.connect(self.screen_asked)
         self._buttons[EDIT].clicked.connect(self.edit)
         self._buttons[CORRECT].clicked.connect(self._correct)
         self._buttons[BACK].clicked.connect(self._stop_editing)
@@ -254,7 +257,8 @@ class LookupPopup(QFrame):
         self.notes.say(notes)
         self._notes_box.setHidden(not notes)
         shown = {TRANSLATED: ["copy"], PRIVATE: [HIDE, SEND, CANCEL], TOO_LONG: [TRANSLATE_ANYWAY, CANCEL],
-                 PAUSED: ["switch"], ASK_COPY: [COPY_YES, COPY_ALWAYS, COPY_NO]}.get(state.kind, [])
+                 PAUSED: ["switch"], ASK_COPY: [COPY_YES, SCREEN, COPY_ALWAYS, COPY_NO],
+                 NOTHING_SELECTED: [SCREEN], UNREADABLE: [SCREEN]}.get(state.kind, [])
         if state.copy and state.copy.pushed_out:
             shown = shown + ["quiet"]
         if state.from_screen and state.kind in (TRANSLATED, NOT_TRANSLATED, ALREADY_YOURS):
@@ -296,6 +300,8 @@ class LookupPopup(QFrame):
         self.setFocus()
 
     def _fit(self) -> None:
+        self.layout().invalidate()  # or a popup that was taller a moment ago keeps its height
+        self.layout().activate()
         self.adjustSize()
         if self.isVisible() and self._pointer is not None:
             self._place()
@@ -376,7 +382,8 @@ class LookupPopup(QFrame):
             if state.cloud_sync_on:
                 lines.append(t("Clipboard history syncs to your other devices, so the copy may reach them "
                                "before it is removed."))
-        return lines + [t("You can change this later in Settings.")]
+        return lines + [t("You can change this later in Settings."),
+                        t("Or read it from the screen: you draw a box around the text, and the clipboard is not used.")]
 
     @staticmethod
     def _notes(notes: CopyNotes | None) -> list[str]:

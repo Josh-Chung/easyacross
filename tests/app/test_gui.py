@@ -2,6 +2,7 @@
 
 import copy
 import queue
+import time
 from pathlib import Path
 
 import pytest
@@ -406,6 +407,20 @@ def test_each_translation_the_popup_shows_goes_into_the_history(qapp):
                   LookupState(2, NOT_TRANSLATED, "failed")):
         link.show(state)
     assert history.added == [("look this up", "查一下", "en", "zh-Hans")]  # the languages, to read them aloud
+
+
+def test_drawing_a_box_instead_answers_the_copy_offer(qapp):
+    """Read it from the screen: the popup leaves the picture, and the watch no longer waits for Esc or a click."""
+    popup, opened = FakePopup(), []
+    popup.isVisible = lambda: True
+    link = offer_link([4242], set(), popup)
+    box = type("Box", (), {"open": lambda self: opened.append(True)})()  # held: the timer does not keep it
+    link.look_up_screen(lambda: None, None, box)
+    assert not link.watching_offer() and popup.calls[-1] == ("withdraw",)
+    deadline = time.monotonic() + 2
+    while not opened and time.monotonic() < deadline:
+        qapp.processEvents()
+    assert opened == [True]
 
 
 def test_once_the_offer_is_answered_the_watch_stops(qapp):

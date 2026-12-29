@@ -129,6 +129,7 @@ class LookupLink:
         if lacking := missing():
             offer(lacking)
             return
+        self._offer_watch.stop()  # a copy offer, answered by drawing instead
         if self._popup.isVisible():  # it may be in front itself: the program it opened for is still the one to go back to
             self._popup.withdraw()
             delay_ms = max(delay_ms, GONE_MS)
@@ -276,6 +277,7 @@ def run_app(argv: list[str] | None = None) -> int:
     screen_box.cancelled.connect(link.give_back)
     draw = partial(link.look_up_screen, screen_text.missing, controller.model_needed.emit, screen_box)
     controller.screen_lookup_asked.connect(draw)
+    popup.screen_asked.connect(draw)
     tray.screen_lookup.connect(lambda: draw(MENU_GONE_MS))
     controller.finished.connect(screen_box.cancel)
     controller.finished.connect(screen_text.close)

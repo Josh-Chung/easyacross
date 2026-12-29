@@ -225,7 +225,11 @@ The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
   as it can.
 - **After his second try (2026-12-29):** a lookup that finds no selected text, or
   cannot read it, tells this hotkey, as it is set in Settings: the program
-  probably does not share its selection.
+  probably does not share its selection. A **Read it from the screen** button
+  there, and in the offer to read by copying, freezes the screen at once. In the
+  offer it comes second (Josh's order): **Read it by copying**, **Read it from
+  the screen**, **Always read it by copying**, **Don't copy**. Copying stays the
+  first choice: it is exact, and takes the part of a selection out of sight.
 
 **F7. Words and logs**
 

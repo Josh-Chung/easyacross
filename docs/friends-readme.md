@@ -325,7 +325,8 @@ language, and keeps that choice for next time; **Esc** or a click anywhere else 
 
 **Programs that keep their selection to themselves,** such as WeChat and
 Telegram. The popup asks each time whether to read the text by copying:
-**Read it by copying** (this once), **Always read it by copying**, or
+**Read it by copying** (this once), **Read it from the screen** (you draw a
+box, and the clipboard is not used), **Always read it by copying**, or
 **Don't copy**. Copying means:
 
 - The text is on the clipboard for a moment, where programs that watch the
