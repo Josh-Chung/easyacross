@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable
 
-HISTORY_SIZE = 100  # URD open point 3
+HISTORY_SIZE = 1000  # 100 until 2026-12-30; the window shows 100 at a time (docs/lookup-study.md F1, F2)
 
 
 @dataclass(frozen=True)
