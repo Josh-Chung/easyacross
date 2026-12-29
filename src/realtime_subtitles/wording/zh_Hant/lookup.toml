@@ -83,7 +83,7 @@
 "Show translation" = "顯示譯文"
 "Again" = "再來一次"
 "Got it" = "記住了"
-"Keys: Space shows the translation, 1 is Again, 2 is Got it." = "快速鍵：空白鍵顯示譯文，1 再來一次，2 記住了。"
+"Space shows the translation; 1 is Again, 2 is Got it." = "按空白鍵顯示譯文；1 是再來一次，2 是記住了。"
 "Review done. Got it: {known}. Again: {again}." = "複習完成。記住了：{known}。再來一次：{again}。"
 "Learned" = "已學會"
 "Next review: {date}" = "下次複習：{date}"

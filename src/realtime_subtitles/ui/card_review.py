@@ -43,7 +43,7 @@ class CardReview(QWidget):
         self.place.setFont(settings_font("help"))
         self.text, self.translation = LongText(settings_font("body"), LINES), LongText(settings_font("body"), LINES)
         self.read_text, self.read_translation = ReadButton(aloud, SELECTED), ReadButton(aloud, TRANSLATION)
-        self.keys = HelpText(t("Keys: Space shows the translation, 1 is Again, 2 is Got it."))
+        self.keys = HelpText(t("Space shows the translation; 1 is Again, 2 is Got it."))
         self.show_translation = QPushButton(t("Show translation"))
         self.again, self.got_it = QPushButton(t("Again")), QPushButton(t("Got it"))
         self.more, self.back = QPushButton(t("Review")), QPushButton(t("Back"))
