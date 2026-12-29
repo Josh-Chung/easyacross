@@ -54,6 +54,11 @@ def test_the_software_opengl_renderer_is_left_out_because_the_app_never_draws_wi
     assert "a.binaries" not in [ast.unparse(arg) for arg in collect.args]
 
 
+def test_only_the_onnxruntime_package_s_unused_copy_is_left_out_never_the_speech_engine_s():
+    left_out = ast.literal_eval(assigned("LEFT_OUT"))
+    assert "onnxruntime/capi/onnxruntime.dll" in left_out and "onnxruntime.dll" not in left_out
+
+
 def test_the_build_carries_the_interface_s_words_and_qt_s_own_chinese_catalogs():
     """Issue #5: the catalogs go in as data; Qt's hook already takes every qtbase_*.qm (33, the v0.1.0 build too)."""
     from PySide6.QtCore import QLibraryInfo

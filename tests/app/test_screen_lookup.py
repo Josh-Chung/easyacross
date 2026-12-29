@@ -183,3 +183,22 @@ def test_the_hotkey_offers_the_download_or_closes_the_popup_and_freezes_the_scre
     assert box.opened == 1
     link.give_back()  # cancelled: the keyboard goes back
     assert offered[-1] == 4242
+
+
+def test_a_picture_file_is_read_from_the_command_line(qapp, tmp_path, capsys):
+    from PySide6.QtGui import QImage
+
+    from realtime_subtitles.app import main
+    from tests.lookup.screen_samples import LIGHT, drawn
+
+    not_one = tmp_path / "notes.txt"
+    not_one.write_text("words", encoding="utf-8")
+    assert main.main(["--read-picture", str(not_one)]) == 1
+    if ScreenText().missing():
+        pytest.skip("the models that read a screen are not in the data folder")
+    pixels = drawn("The old lighthouse keeper", "Segoe UI", 24, 500, LIGHT)
+    picture = tmp_path / "words.png"
+    assert QImage(pixels.tobytes(), pixels.shape[1], pixels.shape[0], pixels.shape[1] * 3,
+                  QImage.Format.Format_BGR888).save(str(picture))
+    assert main.main(["--read-picture", str(picture)]) == 0
+    assert "The old lighthouse keeper" in capsys.readouterr().out

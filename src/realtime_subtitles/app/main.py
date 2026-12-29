@@ -7,6 +7,7 @@ a few seconds and counts their frames (the milestone M1 gate on the PC).
 --download-model downloads the speech model, checking every file (PK3).
 --test-my-pc runs Test my PC (RE6): how well this PC keeps up, and what to
 change; its window runs the same command, hidden.
+--read-picture reads the text in a picture file, as a screen lookup does.
 With no command, the desktop app opens (app/gui.py). In the build,
 EasyAcross.exe opens the app with no console window, and
 EasyAcross-cli.exe runs the commands in a console.
@@ -105,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
                       help="translate two fixed test lines with this provider, and check the replies")
     mode.add_argument("--read-selection", type=float, metavar="SECONDS",
                       help="wait, then read the text selected in another program (nothing is copied)")
+    mode.add_argument("--read-picture", type=Path, metavar="PICTURE",
+                      help="read the text in a picture file on this PC, as a screen lookup does")
     mode.add_argument("--check-clipboard-history", action="store_true",
                       help="copy a marker text, delete it from clipboard history and put your clipboard back "
                            "(changes the clipboard for a moment)")
@@ -166,6 +169,10 @@ def main(argv: list[str] | None = None) -> int:
         return test_my_pc_command.command(sys.stdout, minutes=args.minutes, report=args.report, mine=args.my_languages)
     if args.read_selection is not None:
         return read_selection.read_selection_command(args.read_selection, sys.stdout)
+    if args.read_picture is not None:
+        from realtime_subtitles.app.read_picture import read_picture_command  # loads Qt only when asked
+
+        return read_picture_command(args.read_picture, sys.stdout)
     if args.check_clipboard_history:
         from realtime_subtitles.app import check_clipboard_history  # loads the WinRT bindings only when asked
 

@@ -82,7 +82,17 @@ cli = EXE(
 )
 # Qt's software OpenGL renderer (Mesa llvmpipe, 20 MB) stays out: the app
 # draws with Qt's painter only and never loads it (Josh, 2026-12-12).
-LEFT_OUT = {"opengl32sw.dll"}
-binaries = [binary for binary in a.binaries if Path(binary[0]).name.lower() not in LEFT_OUT]
+# The onnxruntime package's own onnxruntime.dll (23 MB) stays out too:
+# its Python module holds the runtime itself (checked in a build, 2026-12-29).
+# The speech engine's onnxruntime.dll, in sherpa_onnx/lib, is another file and stays.
+LEFT_OUT = {"opengl32sw.dll", "onnxruntime/capi/onnxruntime.dll"}
+
+
+def left_out(name: str) -> bool:
+    path = Path(name).as_posix().lower()
+    return path in LEFT_OUT or Path(path).name in LEFT_OUT
+
+
+binaries = [binary for binary in a.binaries if not left_out(binary[0])]
 coll = COLLECT(app, cli, binaries, a.datas, name="EasyAcross", upx=False)
 (Path(DISTPATH) / "EasyAcross" / notices.NAME).write_bytes(notice_text.encode("utf-8"))

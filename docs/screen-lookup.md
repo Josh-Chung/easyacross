@@ -251,6 +251,21 @@ The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
 - Two screens and 100, 150 and 200% scale, with stand-in screens.
 - Both ONNX Runtimes in the packaged app; the notices list the new parts.
 
+### Measured, 2026-12-29
+
+- **Subtitles are not slowed.** Two sessions of two minutes on the design-target
+  PC, both sources, translation off: without boxes, and with a box read about
+  every 5 seconds (29 boxes, mean 0.24 s, slowest 0.70 s). Words on time: 100%
+  and 100%; final lines on time: 98% and 98%; average CPU 17.4% and 20.9%; peak
+  memory 449 MB and 659 MB (target 1,536 MB).
+- **No trace.** A real reading of a drawn picture left no text and no picture on
+  the disk, also after a forced end, and only the translator was reached.
+- **Real screens.** A window of the check's own, on Josh's two screens (175% and
+  125% scale): captured, cut and read without a mistake; the screens froze
+  within 0.25 s.
+- **Packaged.** Both ONNX Runtimes work in the one-folder build, which grew from
+  190 to 213 MB. `EasyAcross-cli --read-picture FILE` is the check.
+
 ### Boundaries and targets
 
 - **B1:** touched, not widened (see the URD). **B4, B5:** ONNX Runtime is MIT,
