@@ -177,7 +177,8 @@ flowchart LR
         HK["Lookup hotkey, Ctrl+Alt+T (DI4)"]
         POP["Popup by the mouse pointer"]
         BOX["Screen lookup hotkey, Ctrl+Alt+R: each screen as a still picture in memory, and the box drawn on it"]
-        HIST[("History: the last 100 lookups of this run, in memory only")]
+        HIST[("History: the last 1,000 lookups of this run, in memory only")]
+        LWIN["Lookups window: list, search, stars, review (lookup-study.md)"]
     end
 
     subgraph RA["Read-aloud thread, by a click (read-aloud.md)"]
@@ -208,6 +209,8 @@ flowchart LR
     USE2[("usage.json: the same counts as subtitles (TR7)")]
     LF["Lookups file: lookups_YYYY-MM-DD.txt in the save folder; the default folder when it is missing (SF1, SF3)"]
 
+    CARDS[("lookup_cards.json beside the settings: starred lookups and their review dates")]
+
     subgraph LNET["Network boundary: the picked text only"]
         LPRV["The chosen translator (TR4, TR5)"]
     end
@@ -235,7 +238,12 @@ flowchart LR
     POP -- "each translation shown" --> HIST
     LQ --> SAVE --> LF
     POP -- "a speaker button" --> VOICE
-    HIST -- "a speaker button" --> VOICE
+    HIST --> LWIN
+    LF -- "Save lookups on: earlier days, read on a thread of their own, never changed" --> LWIN
+    POP -- "a star, Save lookups on" --> CARDS
+    LWIN -- "a star or an answer, Save lookups on" --> CARDS
+    CARDS -- "the cards due" --> LWIN
+    LWIN -- "a speaker button" --> VOICE
     VOICE --> SPK
     VOICE --> OV
     OV -- "leave it out: process loopback for PC audio, silence otherwise" --> CAPS
@@ -255,6 +263,8 @@ flowchart LR
 | Lookup translator to usage file | Characters and tokens, in the same monthly count as subtitles (TR7) | Lookup text |
 | Popup to history | Each translation shown, with hidden parts put back, in memory | Anything on disk |
 | Lookup worker to lookups file | While Save lookups is on: the time, the text and its translation, a hidden part as `[hidden]` | Anything while it is off; a lookup that was not translated |
+| Lookups files to the lookups window | While Save lookups is on: earlier days' lookups, read only | A change to a file; anything while it is off |
+| Popup or lookups window to the cards | While Save lookups is on, on a click: a starred lookup's text, translation, languages and dates, a hidden part as `[hidden]` | Anything while it is off, unless the user's click turns it on; anything to the save folder or the network |
 | Popup or history to Windows' voice | One text and its language, on a click | Anything to the network or the disk |
 | Capture threads to the recognizers and the audio file, during a reading | What other programs play; silence for the microphone, and for PC audio where Windows cannot leave the voice out | The app's own voice |
 | Anything to logs | Each step's outcome and time, each keep-warm request's too, the program's file name, how many connections the connector has opened | The text, the translation |

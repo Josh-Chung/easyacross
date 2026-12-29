@@ -1,4 +1,4 @@
-"""The lookup history (#7, F5): the last 100 lookups of this run, newest first, in memory only."""
+"""The lookup history (#7, F5): the last 1,000 lookups of this run, newest first, in memory only."""
 
 import builtins
 from datetime import datetime
@@ -15,14 +15,14 @@ def test_lookups_come_newest_first_with_their_time_text_and_translation():
                                  Lookup(datetime(2026, 12, 19, 14, 5, 12), "first", "第一")]
 
 
-def test_only_the_last_100_are_kept():
-    """URD open point 3."""
-    assert HISTORY_SIZE == 100
+def test_only_the_last_1000_are_kept():
+    """100 until docs/lookup-study.md F1."""
+    assert HISTORY_SIZE == 1000
     history = LookupHistory()
     for number in range(HISTORY_SIZE + 5):
         history.add(f"text {number}", f"translation {number}")
     kept = history.lookups()
-    assert len(kept) == HISTORY_SIZE and kept[0].text == "text 104" and kept[-1].text == "text 5"
+    assert len(kept) == HISTORY_SIZE and kept[0].text == "text 1004" and kept[-1].text == "text 5"
 
 
 def test_each_change_is_told_so_an_open_window_can_follow():

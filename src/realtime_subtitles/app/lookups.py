@@ -127,6 +127,7 @@ class LookupState:
     cloud_sync_on: bool = False  # ASK_COPY: clipboard history syncs to the user's other devices
     copy: CopyNotes | None = None  # this lookup read by copying
     language: str = ""  # the one text is in, told with the outcome, to read it aloud; "": not known
+    hidden: tuple[str, ...] = ()  # TRANSLATED: the parts the user hid from the translator; no file may hold them
     from_screen: bool = False  # text was read from a picture of the screen, so it may be corrected
 
 
@@ -405,7 +406,8 @@ class Lookups:
             self._say(LookupState(number, kind, text, language=language, into=into, chooses=chooses))
             return
         translation, lost = put_back(answer.text, list(originals))
-        if self._say(LookupState(number, TRANSLATED, text, translation, into, chooses, lost=tuple(lost), language=language)) \
+        if self._say(LookupState(number, TRANSLATED, text, translation, into, chooses, lost=tuple(lost), language=language,
+                                 hidden=tuple(originals))) \
                 and self._settings["lookups"]["save"]:
             folder = self._settings["save_folder"]["path"]
             self._run(lambda: self._save_lookup(resolve(folder), text, translation, originals))

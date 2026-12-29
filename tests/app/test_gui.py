@@ -406,7 +406,7 @@ def test_each_translation_the_popup_shows_goes_into_the_history(qapp):
                   LookupState(1, TRANSLATED, "look this up", "查一下", "zh-Hans", language="en"),
                   LookupState(2, NOT_TRANSLATED, "failed")):
         link.show(state)
-    assert history.added == [("look this up", "查一下", "en", "zh-Hans")]  # the languages, to read them aloud
+    assert history.added == [("look this up", "查一下", "en", "zh-Hans", ())]  # the languages, to read them aloud
 
 
 def test_drawing_a_box_instead_answers_the_copy_offer(qapp):

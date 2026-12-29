@@ -24,6 +24,7 @@ KINDS = {
     "lookup_read", "lookup_translator_built", "lookup_answered", "lookup_copied", "lookup_warmed",  # #7: steps and
     # times, never the text
     "reading_started", "reading_ended", "reading_failed", "voices_failed", "own_sound_failed",  # read aloud: never the text either
+    "lookups_loaded", "cards_damaged", "cards_not_saved",  # docs/lookup-study.md: counts and times, never a text
     "screen_read",  # docs/screen-lookup.md: a picture's size and time, never its text
 }
 # device names (B1 allows them), error codes or class names, provider names, a fixed outcome word,

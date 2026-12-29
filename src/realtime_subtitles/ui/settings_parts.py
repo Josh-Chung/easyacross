@@ -24,11 +24,14 @@ from realtime_subtitles.ui import theme, tokens
 
 HAIRLINE = 1  # the thinnest line a screen draws: control borders and swatch edges (T1: not a decision)
 JOBS = {"heading": ("size_heading", "weight_bold"), "body": ("size_body", "weight_regular"),
-        "help": ("size_help", "weight_regular")}
+        "help": ("size_help", "weight_regular"),
+        # a card in review, read like a subtitle (docs/lookup-study.md F5): its text, its translation, and a long one of either
+        "card": ("size_original", "weight_regular"), "card_translation": ("size_translation", "weight_regular"),
+        "card_long": ("size_heading", "weight_regular")}
 
 
 def settings_font(job: str) -> QFont:
-    """The font for one of the three text styles: heading, body or help."""
+    """The font for one of the three text styles, heading, body or help, or for a card in review."""
     size, weight = JOBS[job]
     font = QFont()
     traditional = [tokens.FONT_TRADITIONAL] if wording.language() == wording.TRADITIONAL else []

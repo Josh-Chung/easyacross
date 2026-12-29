@@ -34,7 +34,8 @@ def _one_line(text: str) -> str:
     return _BREAKS.sub(" ", text).strip()
 
 
-def _hidden(text: str, hidden: tuple[str, ...]) -> str:
+def masked(text: str, hidden: tuple[str, ...]) -> str:
+    """text as it may be kept on the disk: each private part the user hid is [hidden]."""
     for part in sorted(hidden, key=len, reverse=True):  # a longer part first, so none is left half hidden
         text = text.replace(part, HIDDEN_MARK)
     return text
@@ -50,7 +51,7 @@ class LookupsFile:
     def add(self, chosen: Path, text: str, translation: str, hidden: tuple[str, ...] = ()) -> None:
         """Adds a lookup to the day's file; never raises for a folder that cannot be written."""
         at = self._now()
-        entry = f"{at:%H:%M:%S}\n{_one_line(_hidden(text, hidden))}\n{_one_line(_hidden(translation, hidden))}\n\n"
+        entry = f"{at:%H:%M:%S}\n{_one_line(masked(text, hidden))}\n{_one_line(masked(translation, hidden))}\n\n"
         error = ""
         for folder in dict.fromkeys([chosen, self._default]):  # each once, in order
             try:
