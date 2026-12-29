@@ -76,6 +76,16 @@ def test_the_old_app_is_open_under_its_old_name_and_the_new_one_starts_under_the
     assert 'start "" "%APP%\\EasyAcross.exe"' in after
 
 
+def test_an_update_from_a_version_with_the_new_name_is_checked_in_its_own_folder(results, build):
+    old = "EasyAcross-Setup-0.3.0.exe"
+    script = update_gate.script(old, "new.exe")
+    assert 'set "APP=%LOCALAPPDATA%\\Programs\\EasyAcross"' in script and "RealtimeSubtitles.exe" not in script
+    (results / "new_settings.json").write_text(json.dumps(update_gate.settings_before(old)), encoding="utf-8")
+    report, passed = update_gate.verdict(results, build, VERSION, update_gate.save_folder(old))
+    assert passed and r"save folder: {Documents}\EasyAcross" in report, report
+    assert not update_gate.verdict(results, build, VERSION)[1]  # not the folder of the old name
+
+
 def test_a_relative_folder_reaches_the_sandbox_as_a_full_path(tmp_path, monkeypatch):
     """The Sandbox starts with a relative one, but maps nothing and runs no script (found 2026-12-29)."""
     (tmp_path / "old").mkdir()

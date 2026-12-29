@@ -13,7 +13,9 @@ read-only, and the model is never copied into the build (RE5).
 
 The release gate (M6), with --release: the installer installs silently, the
 first-run download fetches the model and checks every file (the sandbox has
-the network for it), the installed app decodes the test WAV, Test my PC
+the network for it), the installed app decodes the test WAV, reads a picture
+of known words with the screen reader's two models (docs/screen-lookup.md; copied
+in from this PC, as the app itself fetches them only after a click), Test my PC
 fetches the test slice from the project's release and prints its report
 (its shortest runs here: one pass of the slice, about 6 minutes, instead of
 10 minutes -- the same steps, in a gate of practical length), the notices
@@ -52,7 +54,9 @@ TEST_WAV = r"_internal\test_audio\zh_en_librivox.wav"
 TIMEOUT_SECONDS = 600
 RELEASE_TIMEOUT_SECONDS = 3000  # the first-run download fetches 134 MB; Test my PC may take 3 runs of about 6 minutes
 UNINSTALL_KEY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\RealtimeSubtitles-c22f767b-eb27-43df-ae92-05e4c2becd3b_is1"
-STEPS = ("install", "download", "decode", "test_my_pc", "uninstall")
+STEPS = ("install", "download", "decode", "screen", "test_my_pc", "uninstall")
+SANDBOX_SCREEN = r"C:\ScreenModels"
+PICTURE, PICTURE_WORDS = "words.png", "The old lighthouse keeper wrote 42 lines"
 KEPT = ("program: removed", "models: removed", "test slice: removed", "test results: kept", "save folder: kept",
         "settings: kept")
 GATE_MINUTES = 1  # Test my PC's run length asked in the gate; a run still plays the whole slice once (about 6 minutes)
@@ -92,13 +96,14 @@ def wsb_config(app_dir: Path, model_dir: Path, results_dir: Path) -> str:
     )
 
 
-def release_config(installer_dir: Path, results_dir: Path) -> str:
+def release_config(installer_dir: Path, results_dir: Path, screen_dirs: tuple[Path, ...] = ()) -> str:
     """The Windows Sandbox configuration for the release gate: the network on, for the first-run download."""
     return (
         "<Configuration>\n"
         "  <AudioInput>Disable</AudioInput>\n"
         "  <MappedFolders>\n"
         + _mapped(installer_dir, SANDBOX_INSTALLER, True)
+        + "".join(_mapped(folder, f"{SANDBOX_SCREEN}\\{folder.name}", True) for folder in screen_dirs)
         + _mapped(results_dir, SANDBOX_RESULTS, False)
         + "  </MappedFolders>\n"
         + _logon()
@@ -196,6 +201,9 @@ def release_script(installer_name: str) -> str:
         '"%APP%\\EasyAcross-cli.exe" --decode-wav "%APP%\\' + TEST_WAV + '"'
         " --out %R%\\decoded.txt > %R%\\stdout.txt 2> %R%\\stderr.txt\n"
         + record_exit_code(r"%R%\decode_code.txt") + "\n"
+        + f'xcopy /e /i /q /y "{SANDBOX_SCREEN}" "{models}" > nul\n'
+        + f'"%APP%\\EasyAcross-cli.exe" --read-picture "%R%\\{PICTURE}" > %R%\\screen.txt 2> %R%\\screen_errors.txt\n'
+        + record_exit_code(r"%R%\screen_code.txt") + "\n"
         + f'"%APP%\\EasyAcross-cli.exe" --test-my-pc --minutes {GATE_MINUTES} > %R%\\test_my_pc.txt 2>&1\n'
         + record_exit_code(r"%R%\test_my_pc_code.txt") + "\n"
         + 'if exist "%APP%\\THIRD-PARTY-NOTICES.txt" (> %R%\\notices.txt echo present) else (> %R%\\notices.txt echo missing)\n'
@@ -237,7 +245,7 @@ def release_verdict(results: Path) -> tuple[str, bool]:
     as_admin = read("installer_elevated.txt")  # net session's exit code inside the installer step: 0 only with admin rights
     no_admin = as_admin not in ("0", "(none)")
     passed = (all(code == "0" for code in codes.values()) and read("models_before.txt") == "present"
-              and read("notices.txt") == "present" and sorted(checks) == sorted(KEPT) and per_user and no_admin)
+              and PICTURE_WORDS in read("screen.txt") and read("notices.txt") == "present" and sorted(checks) == sorted(KEPT) and per_user and no_admin)
     printed = read("test_my_pc.txt").splitlines()
     report = [line for line in printed if line.startswith(("Run 1,", "Run 2,", "Run 3,", "Accuracy", "Recommendation"))]
     report = report or printed[-1:]  # a test that failed: what it said last
@@ -249,7 +257,7 @@ def release_verdict(results: Path) -> tuple[str, bool]:
               f"registered for the current user only (HKCU): {'yes' if per_user else 'no'} -- {key}",
               f"models after the download: {read('models_before.txt')}",
               "download: " + (read("download.txt").splitlines() or [""])[-1],
-              "decoded: " + read("decoded.txt"), *[f"test my pc: {line}" for line in report],
+              "decoded: " + read("decoded.txt"), "read from the picture: " + read("screen.txt"), *[f"test my pc: {line}" for line in report],
               f"notices: {read('notices.txt')}", *checks]
     errors = read("stderr.txt")
     if errors not in ("", "(none)"):
@@ -283,25 +291,50 @@ def wait_for(path: Path, seconds: int) -> bool:
     return True
 
 
+def draw_picture(path: Path) -> None:
+    """The known words, as a program would show them."""
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QFont, QGuiApplication, QImage, QPainter
+
+    app = QGuiApplication.instance() or QGuiApplication([])  # held while it draws: fonts need it
+    picture = QImage(800, 80, QImage.Format.Format_RGB32)
+    picture.fill(Qt.GlobalColor.white)
+    painter = QPainter(picture)
+    letters = QFont("Segoe UI")
+    letters.setPixelSize(28)
+    painter.setFont(letters)
+    painter.drawText(QRect(20, 0, 760, 80), Qt.AlignmentFlag.AlignVCenter, PICTURE_WORDS)
+    painter.end()
+    if not picture.save(str(path)):
+        raise OSError(f"could not write {path}")
+    del app
+
+
 def main_release() -> int:
-    """--release: install, first-run download, decode, Test my PC, uninstall, in a clean sandbox (M6)."""
+    """--release: install, first-run download, decode, read a picture, Test my PC, uninstall, in a clean sandbox (M6)."""
     import make_installer
     from realtime_subtitles.app.selfcheck import write_report
+    from realtime_subtitles.recognition import models
 
     root = Path(__file__).resolve().parents[1]
     installer = make_installer.installer_path(make_installer.version())
     if not installer.is_file():
         print(f"No installer found at {installer}; build it first (packaging/make_installer.py)")
         return 1
+    screen = tuple(models.model_dir(spec) for spec in models.screen_models())
+    if problems := [found for spec in models.screen_models() for found in models.check_files(spec, models.model_dir(spec))]:
+        print(f"The screen reader's models are not on this PC: {'; '.join(problems)}")
+        return 1
     results = root / ".tmp" / "sandbox-gate-release"
     shutil.rmtree(results, ignore_errors=True)
     results.mkdir(parents=True)
     (results / RUN_SCRIPT).write_text(release_script(installer.name), encoding="ascii", newline="\r\n")
     (results / INSTALL_SCRIPT).write_text(install_script(installer.name), encoding="ascii", newline="\r\n")
+    draw_picture(results / PICTURE)
     config = results / "release.wsb"
-    config.write_text(release_config(installer.parent, results), encoding="utf-8")
+    config.write_text(release_config(installer.parent, results, screen), encoding="utf-8")
     subprocess.Popen(["WindowsSandbox.exe", str(config)])
-    print("Windows Sandbox started: install, download (134 MB), decode, Test my PC, uninstall ...", flush=True)
+    print("Windows Sandbox started: install, download (134 MB), decode, read a picture, Test my PC, uninstall ...", flush=True)
     if not wait_for(results / "done.txt", RELEASE_TIMEOUT_SECONDS):
         print(f"Timed out after {RELEASE_TIMEOUT_SECONDS} s; see {results}")
         return 1

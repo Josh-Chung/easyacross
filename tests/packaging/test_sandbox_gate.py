@@ -66,10 +66,12 @@ SETUP = "EasyAcross-Setup-0.1.0.exe"
 
 
 def test_the_release_sandbox_has_the_network_for_the_download_but_no_microphone():
-    folders, root = mapped(sandbox_gate.release_config(INSTALLERS, RESULTS))
+    screen = Path(r"D:\models\finder")
+    folders, root = mapped(sandbox_gate.release_config(INSTALLERS, RESULTS, (screen,)))
     assert root.find("Networking") is None  # the Sandbox's default: on
     assert root.findtext("AudioInput") == "Disable"
     assert folders == {sandbox_gate.SANDBOX_INSTALLER: (str(INSTALLERS), "true"),
+                       r"C:\ScreenModels\finder": (str(screen), "true"),
                        sandbox_gate.SANDBOX_RESULTS: (str(RESULTS), "false")}
     assert sandbox_gate.SANDBOX_RESULTS + "\\" + sandbox_gate.RUN_SCRIPT in root.findtext("LogonCommand/Command")
 
@@ -77,10 +79,10 @@ def test_the_release_sandbox_has_the_network_for_the_download_but_no_microphone(
 def test_the_release_script_installs_downloads_decodes_then_uninstalls_in_that_order():
     script = sandbox_gate.release_script(SETUP)
     steps = [f"runas /trustlevel:{sandbox_gate.NON_ADMIN_LEVEL}", ":installed", "--download-model", "--decode-wav",
-             "--test-my-pc", "unins000.exe\" /VERYSILENT"]
+             "xcopy", "--read-picture", "--test-my-pc", "unins000.exe\" /VERYSILENT"]
     places = [script.index(step) for step in steps]
     assert places == sorted(places)
-    for step in ("download", "decode", "test_my_pc", "uninstall"):
+    for step in ("download", "decode", "screen", "test_my_pc", "uninstall"):
         assert sandbox_gate.record_exit_code(rf"%R%\{step}_code.txt") in script
 
 
@@ -119,7 +121,8 @@ def test_the_release_script_plants_the_user_s_files_before_uninstalling_and_chec
 
 def write_results(folder, **files):
     folder.mkdir(exist_ok=True)
-    defaults = {"install_code.txt": "0", "download_code.txt": "0", "decode_code.txt": "0", "test_my_pc_code.txt": "0",
+    defaults = {"install_code.txt": "0", "download_code.txt": "0", "decode_code.txt": "0", "screen_code.txt": "0",
+                "screen.txt": f"{sandbox_gate.PICTURE_WORDS}.", "test_my_pc_code.txt": "0",
                 "uninstall_code.txt": "0", "elevated.txt": "0", "models_before.txt": "present", "notices.txt": "present",
                 "installer_elevated.txt": "2", "runas_code.txt": "0",  # net session refused: no admin rights
                 "test_my_pc.txt": "Run 1 of up to 3: 2 threads, both sources, 1 minutes ...\n  0:10 of 1:00\n\n"
@@ -148,6 +151,8 @@ def test_a_release_run_that_did_every_step_passes(tmp_path):
     {"download_code.txt": "1"},
     {"installer_elevated.txt": "0"},  # net session worked: the installer had admin rights
     {"test_my_pc_code.txt": "1"},
+    {"screen_code.txt": "1"},  # such as a Windows part a clean PC lacks
+    {"screen.txt": "No text was found."},
     {"notices.txt": "missing"},
     {"checks.txt": "program: removed\nmodels: removed\ntest slice: still there\ntest results: kept\nsave folder: kept\nsettings: kept"},
     {"uninstall_code.txt": "1"},
