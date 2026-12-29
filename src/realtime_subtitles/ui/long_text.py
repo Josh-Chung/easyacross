@@ -31,8 +31,9 @@ class LongText(QScrollArea):
         """Whether the text is longer than its room."""
         return self.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOn
 
-    def show_text(self, text: str, font: QFont) -> None:
-        """This text from its first line."""
+    def show_text(self, text: str, font: QFont, lines: int = 0) -> None:
+        """This text from its first line; lines: another number of them, from now on."""
+        self._lines = lines or self._lines
         self.label.setFont(font)
         self.label.setText(text)
         most = QFontMetrics(font).lineSpacing() * self._lines

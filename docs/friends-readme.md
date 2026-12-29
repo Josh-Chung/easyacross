@@ -380,7 +380,8 @@ forgets them. To keep them, turn on **Save lookups** (tray menu, or
 **Settings...**, **Saving**; off by default): each lookup is added to that
 day's `lookups_YYYY-MM-DD.txt` in the save folder -- its time, the text and its
 translation, with a private part you hid saved as `[hidden]`. The window then
-shows your earlier days too, under their dates. The app never changes or
+shows your earlier days too, under their dates; the list beside the search box
+shows one day. The app never changes or
 deletes these files; if you delete one, that day leaves the list.
 
 **Learn your lookups:** click the star beside a lookup, in the popup or in

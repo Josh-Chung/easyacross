@@ -1,6 +1,9 @@
 """The review of the cards due: a text, then its translation, then Again or Got it (docs/lookup-study.md F5).
 
-It sits in the lookups window, in the list's place. The text can be heard
+It fills the lookups window, in the list's place, in the subtitles' own sizes
+(Josh, 2026-12-30): the text sits just above the middle and its translation
+just below, so the text does not move as the translation shows. A long one is
+set smaller, and scrolls past its lines. The text can be heard
 before it is answered. Space shows the translation, 1 is Again and 2 is Got
 it; the keys reach the review itself, so no button takes the keyboard by a
 click. A card answered Again comes once more at the end, as practice: its
@@ -9,6 +12,7 @@ review can stop at any time.
 """
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from realtime_subtitles.app.lookup_study import REVIEW_AT_ONCE
@@ -17,11 +21,11 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.cards import Card
 from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.long_text import LongText
-from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
-from realtime_subtitles.ui.settings_parts import HelpText, settings_font
+from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch
+from realtime_subtitles.ui.settings_parts import HelpText, centered, measure, settings_font
 from realtime_subtitles.ui.typeface import font_for
 
-LINES = 10  # a longer text scrolls
+LINES, LONG_LINES = 4, 7  # in the card's own size, and in the smaller one of a longer text; past that it scrolls
 
 
 class CardReview(QWidget):
@@ -38,10 +42,11 @@ class CardReview(QWidget):
         space = theme.layout()
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(space["space_settings_row"])
+        column.setSpacing(space["space_settings_section"])
         self.place = QLabel()
+        self.place.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.place.setFont(settings_font("help"))
-        self.text, self.translation = LongText(settings_font("body"), LINES), LongText(settings_font("body"), LINES)
+        self.text, self.translation = LongText(settings_font("card"), LINES), LongText(settings_font("card_translation"), LINES)
         self.read_text, self.read_translation = ReadButton(aloud, SELECTED), ReadButton(aloud, TRANSLATION)
         self.keys = HelpText(t("Space shows the translation; 1 is Again, 2 is Got it."))
         self.show_translation = QPushButton(t("Show translation"))
@@ -50,20 +55,19 @@ class CardReview(QWidget):
         self.slow = SlowSwitch(aloud)
         self.slow.setHidden(aloud is None)
         column.addWidget(self.place)
-        for label, button in ((self.text, self.read_text), (self.translation, self.read_translation)):
-            label.label.setTextFormat(Qt.TextFormat.PlainText)
-            column.addLayout(with_button(label, button))
-        column.addWidget(self.keys)
-        column.addSpacing(space["space_settings_section"] - space["space_settings_row"])
-        row = QHBoxLayout()
-        row.setSpacing(space["space_settings_row"])
-        for button in (self.show_translation, self.again, self.got_it, self.more, self.back):
-            button.setFont(settings_font("body"))
-            row.addWidget(button)
-        row.addWidget(self.slow)
-        row.addStretch(1)
-        column.addLayout(row)
-        column.addStretch(1)
+        keeps = self.translation.sizePolicy()
+        keeps.setRetainSizeWhenHidden(True)  # its place is kept while it is hidden, so nothing moves in a small window either
+        self.translation.setSizePolicy(keeps)
+        above, below = QVBoxLayout(), QVBoxLayout()  # as high as each other: the text's foot stays in the middle
+        above.addStretch(1)
+        above.addLayout(self._in_the_middle(self.text, self.read_text))
+        below.addLayout(self._in_the_middle(self.translation, self.read_translation))
+        below.addStretch(1)
+        column.addLayout(above, 1)
+        column.addLayout(below, 1)
+        self.keys.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        column.addWidget(self.keys, 0, Qt.AlignmentFlag.AlignHCenter)
+        column.addLayout(centered(self.show_translation, self.again, self.got_it, self.more, self.back, self.slow))
         for button in (self.show_translation, self.again, self.got_it, self.more, self.back, self.read_text,
                        self.read_translation, self.slow):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -72,6 +76,30 @@ class CardReview(QWidget):
         self.got_it.clicked.connect(lambda: self._answer(True))
         self.more.clicked.connect(self.begin)
         self.back.clicked.connect(self.left)
+
+    @staticmethod
+    def _in_the_middle(words: LongText, button: ReadButton) -> QHBoxLayout:
+        words.label.setTextFormat(Qt.TextFormat.PlainText)
+        row = QHBoxLayout()
+        row.setSpacing(theme.layout()["space_settings_row"])
+        row.addStretch(1)
+        row.addWidget(words)
+        row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+        row.addStretch(1)
+        return row
+
+    @staticmethod
+    def _show_words(area: LongText, words: str, job: str) -> None:
+        """In the job's size, or the smaller one when it takes more than LINES; one line is as wide as its words, so
+        it stands in the middle."""
+        for size, lines in ((job, LINES), ("card_long", LONG_LINES)):
+            font = font_for(words, settings_font(size))
+            taken = QFontMetrics(font).boundingRect(0, 0, measure(), 0, Qt.TextFlag.TextWordWrap, words)
+            if taken.height() <= lines * QFontMetrics(font).lineSpacing():
+                break
+        one_line = taken.height() <= QFontMetrics(font).lineSpacing()
+        area.setFixedWidth(min(measure(), taken.width() + theme.layout()["space_settings_row"]) if one_line else measure())
+        area.show_text(words, font, lines)
 
     def begin(self) -> None:
         """The cards due today, the longest overdue first."""
@@ -84,7 +112,7 @@ class CardReview(QWidget):
         if self._aloud is not None:
             self._aloud.stop(HISTORY)
         asking = self._at < len(self._cards)
-        for widget in (self.text, self.keys, self.show_translation):
+        for widget in (self.place, self.keys, self.show_translation):
             widget.setVisible(asking)
         for widget in (self.translation, self.again, self.got_it):
             widget.hide()
@@ -93,17 +121,18 @@ class CardReview(QWidget):
         if asking:
             card = self._cards[self._at]
             self.place.setText(t("{number} of {count}", number=self._at + 1, count=len(self._cards)))
-            self.text.show_text(card.text, font_for(card.text, settings_font("body")))
+            self._show_words(self.text, card.text, "card")
+            self._show_words(self.translation, card.translation, "card_translation")
             self.read_text.offer((HISTORY, "review", card.text, SELECTED), card.text, card.language)
         else:
             self.read_text.withdraw()
-            self.place.setText(t("Review done. Got it: {known}. Again: {again}.", known=self._known,
-                                 again=self._asked - self._known))
+            self._show_words(self.text, t("Review done. Got it: {known}. Again: {again}.", known=self._known,
+                                          again=self._asked - self._known), "card_translation")
+            self._show_words(self.translation, "", "card_translation")
         self.setFocus()
 
     def _turn(self) -> None:
         card = self._cards[self._at]
-        self.translation.show_text(card.translation, font_for(card.translation, settings_font("body")))
         self.read_translation.offer((HISTORY, "review", card.text, TRANSLATION), card.translation, card.into)
         self.show_translation.hide()
         for widget in (self.translation, self.again, self.got_it):

@@ -13,6 +13,7 @@ from realtime_subtitles.app.lookups import TRANSLATED, LookupState
 from realtime_subtitles.infra.wording import SIMPLIFIED, TRADITIONAL
 from realtime_subtitles.lookup.cards import Cards
 from realtime_subtitles.lookup.history import Lookup, LookupHistory
+from realtime_subtitles.ui import tokens
 from realtime_subtitles.ui.lookup_history import AT_ONCE, LookupHistoryWindow
 from realtime_subtitles.ui.lookup_popup import NO_STAR, SAVE_AND_STAR, LookupPopup
 from realtime_subtitles.ui.reset_question import ResetQuestion
@@ -170,11 +171,80 @@ def test_a_review_by_keys_again_comes_once_more_and_every_answer_is_kept(window,
     assert review.place.text() == "4 of 4" and review.text.text() == first
     QTest.keyClick(review, Qt.Key.Key_Space)
     QTest.keyClick(review, Qt.Key.Key_2)  # practice: its date stays tomorrow, from the first step
-    assert review.place.text() == "Review done. Got it: 2. Again: 1." and review.more.isHidden()
+    assert review.text.text() == "Review done. Got it: 2. Again: 1." and review.more.isHidden()
     steps = {card.text: card.step for card in study.cards()}
     assert steps.pop(first) == 0 and set(steps.values()) == {1} and study.due() == []
     click(review.back)
     assert review.isHidden() and not window._browse.isHidden() and window.due.text() == "No cards are due today."
+
+
+def test_a_card_is_in_the_subtitles_sizes_in_the_middle_and_stays_there(window, study, qapp):
+    """Josh, 2026-12-30: the text was small, in a corner of the window."""
+    review = begin(window, study, 1)
+    for height in (0, 700):  # as small as it goes, and with room
+        window.resize(window.width(), height)
+        settle(qapp)
+        seen = review.text.mapTo(review, review.text.rect().center())
+        review._turn()
+        settle(qapp)
+        assert review.text.mapTo(review, review.text.rect().center()) == seen
+        review._show()
+    settle(qapp)
+
+    def middle(widget):
+        return widget.mapTo(review, widget.rect().center())
+
+    before = middle(review.text)
+    assert abs(before.x() - review.width() / 2) < review.width() / 10
+    click(review.show_translation)
+    settle(qapp)
+    assert middle(review.text) == before and middle(review.translation).y() > before.y()
+    assert review.text.geometry().bottom() < review.height() / 2 < review.translation.geometry().bottom()
+    sizes = [area.label.font().pointSize() for area in (review.text, review.translation)]
+    assert sizes == [tokens.TYPE_SIZES["size_original"], tokens.TYPE_SIZES["size_translation"]]
+
+
+def test_a_long_card_is_set_smaller_then_scrolls_and_the_window_stays_on_the_screen(window, study, qapp):
+    study.toggle(lookup("The old keeper wrote one line every night. " * 6, "老看守人每晚写一行字。" * 12))
+    study.toggle(lookup("The old keeper wrote one line every night. " * 60, "老看守人每晚写一行字。" * 200))
+    window.open([])
+    click(window.review_button)
+    for scrolls in (False, True):
+        review = window.review
+        review._turn()
+        settle(qapp)
+        assert review.text.label.font().pointSize() == tokens.TYPE_SIZES["size_heading"]
+        assert review.text.scrolls() == scrolls
+        assert window.screen().availableGeometry().height() >= window.frameGeometry().height()
+        review._answer(True)
+
+
+def choose_day(window, label):
+    window.day.setCurrentIndex(window.day.findText(label))
+    window.day.activated.emit(window.day.currentIndex())
+
+
+def test_one_day_can_be_chosen_and_searched(window, study):
+    old = (NOW - timedelta(days=40)).date().isoformat()
+    many = [lookup("a"), lookup("b", days=1), lookup("c", days=1), lookup("d", days=40)]
+    window.open(many)
+    assert [window.day.itemText(n) for n in range(window.day.count())] == ["All days", "Today", "Yesterday", old]
+    for label, left in (("Yesterday", ["b", "c"]), (old, ["d"]), ("Today", ["a"]), ("All days", ["a", "b", "c", "d"])):
+        choose_day(window, label)
+        assert texts(window) == left
+    choose_day(window, "Yesterday")
+    search(window, "c")
+    assert texts(window) == ["c"]
+    search(window, "")
+    window.show_lookups([lookup("new"), *many])  # a new lookup leaves the choice
+    assert texts(window) == ["b", "c"] and window.day.currentText() == "Yesterday"
+    window.starred_only.setChecked(True)
+    assert window.day.isHidden()
+    window.starred_only.setChecked(False)
+    window.show_lookups([lookup("a")])  # yesterday's file was deleted
+    assert texts(window) == ["a"] and window.day.currentText() == "All days"
+    study.save(False)
+    assert window.day.isHidden()
 
 
 def test_twenty_cards_at_once_then_the_next(window, study):

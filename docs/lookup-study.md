@@ -163,12 +163,15 @@ likely the antivirus check. So the window never waits for it (F1).
 
 **F2. The window** (`ui/lookup_history.py`)
 
-- From top to bottom: a search box and **Starred only**; the cards due and
+- From top to bottom: a search box, a list of days and **Starred only**; the cards due and
   **Review**; the lookups under their dates (Today, Yesterday, then the date);
   the buttons.
 - It shows 50 lookups, and **Show more** adds 50 (100 until it was measured).
 - Search is over the text and the translation of every saved lookup, a moment
   (0.15 s) after the last key. Nothing found says so.
+- The list of days has **All days**, Today, Yesterday and each other day with
+  lookups; the search is then within that day (Josh, 2026-12-30). It is not there
+  with **Starred only**, since a card is not one day's.
 - **Starred only** lists the cards, also those whose daily file is gone, so any
   star can be taken away.
 - With **Save lookups** off, the window is as it is today, but for the search box
@@ -206,6 +209,9 @@ likely the antivirus check. So the window never waits for it (F1).
 
 - In the same window, in the list's place, with **Back**. Up to 20 due cards, the
   longest overdue first.
+- The card fills the window, in the subtitles' sizes: the text at 22 points in
+  the middle, its translation at 17 below it; a long one at 14, scrolling past 7
+  lines (Josh, 2026-12-30: it was small, in a corner).
 - The text, its speaker and **Show translation** (Space). Then the translation, its
   speaker, **Again** (1) and **Got it** (2). "3 of 12" shows how far it is.
 - **Again** puts the card at the end of this review, once, as practice: its date

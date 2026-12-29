@@ -13,7 +13,8 @@ While it is on, earlier days come from the daily files, which are the
 user's, so Open save folder stands in Clear's place; and the starred
 lookups can be listed and reviewed (ui/card_review.py), in this window.
 
-It shows AT_ONCE lookups; Show more adds as many. A search is over all of
+A list of the days that have lookups, beside the search, shows one day (Josh,
+2026-12-30). It shows AT_ONCE lookups; Show more adds as many. A search is over all of
 them, a moment after the last key.
 
 It grows to show its lookups whole, as it opens and as one arrives, up to
@@ -39,7 +40,7 @@ from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.card_review import CardReview
 from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.reset_question import ResetQuestion
-from realtime_subtitles.ui.settings_parts import HelpText, measure, settings_font, style_sheet
+from realtime_subtitles.ui.settings_parts import HelpText, SearchChoice, measure, settings_font, style_sheet
 from realtime_subtitles.ui.star_button import StarButton, why_saving
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 from realtime_subtitles.ui.typeface import font_for
@@ -189,7 +190,30 @@ class LookupHistoryWindow(QWidget):
         self.starred_only = QCheckBox(t("Starred only"))
         self.starred_only.setFont(settings_font("body"))
         self.starred_only.toggled.connect(lambda: self._fill())
-        return _row(self.search, self.starred_only, stretch_first=True)
+        self.day = SearchChoice()
+        self.day.setFont(settings_font("body"))
+        self.day.setAccessibleName(t("Day"))
+        self.day.activated.connect(lambda: self._fill())
+        self._days: tuple | None = None  # the days it lists, and which of them was today
+        return _row(self.search, self.day, self.starred_only, stretch_first=True)
+
+    def _list_days(self) -> None:
+        """All days, then each day that has lookups, newest first; the day chosen stays chosen while it has some."""
+        today = date.today()
+        days = tuple(sorted({lookup.time.date() for lookup in self._lookups}, reverse=True)), today
+        self.day.setHidden(not self._saving or self.starred_only.isChecked())  # a card is not one day's
+        if days == self._days:
+            return
+        self._days, chosen = days, self.day.currentData()
+        self.day.clear()
+        self.day.addItem(t("All days"), None)
+        for day in days[0]:
+            self.day.addItem(day_name(day, today), day.isoformat())
+        self.day.setCurrentIndex(max(0, self.day.findData(chosen)) if chosen else 0)
+
+    def _of_the_day(self) -> list[Lookup]:
+        chosen = self.day.currentData() if self._saving else None
+        return [one for one in self._lookups if one.time.date().isoformat() == chosen] if chosen else self._lookups
 
     def _due_row(self) -> QWidget:
         self.due = QLabel()
@@ -223,6 +247,7 @@ class LookupHistoryWindow(QWidget):
                       t("The lookups of this run, newest first. They are kept in memory only, so quitting the "
                         "app clears them."))
         self._saving = on
+        self._list_days()
         self.clear.setHidden(on)
         self.folder.setHidden(not on)
         cards = on and self._study is not None
@@ -316,8 +341,9 @@ class LookupHistoryWindow(QWidget):
         self._fill()
 
     def _fill(self) -> None:
-        """What the search and Starred only leave, from the newest; as many as were shown."""
+        """What the day, the search and Starred only leave, from the newest; as many as were shown."""
         self._soon.stop()
+        self._list_days()
         shown = max(AT_ONCE, len(self.entries))
         for widget in self.entries:
             self._rows.removeWidget(widget)
@@ -329,7 +355,7 @@ class LookupHistoryWindow(QWidget):
             cards = {_of(card): card for card in self._study.cards()}
             self._found = [(lookup, cards[lookup]) for lookup in matching(list(cards), words)]
         else:
-            self._found = [(lookup, None) for lookup in matching(self._lookups, words)]
+            self._found = [(lookup, None) for lookup in matching(self._of_the_day(), words)]
         self._add(shown)
         self.empty.say("" if self._found else self._why_empty(words))
         self.scroller.setHidden(not self._found)

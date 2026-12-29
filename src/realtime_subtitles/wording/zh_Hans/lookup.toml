@@ -93,3 +93,5 @@
 "Every star and review date is deleted. The lookups in your daily files stay." = "所有星标和复习日期都会删除。每天的文件里的划词记录会保留。"
 "The starred lookups could not be saved. Try again in a moment." = "无法保存加星标的划词记录。请稍后再试。"
 "The file of starred lookups was damaged. It is kept aside, and the copy from before its last change is used." = "加星标的划词记录文件已损坏。它已另外保留，现在使用的是最后一次更改之前的副本。"
+"All days" = "所有日期"
+"Day" = "日期"
