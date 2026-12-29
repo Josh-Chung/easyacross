@@ -343,7 +343,7 @@ its own Copy button) or a program run as administrator. **Settings...**,
 
 **Text you cannot select** -- a Kindle page, code in VS Code, a picture in a
 chat: press **Ctrl+Alt+R**, or click **Look up from the screen** in the tray
-menu. The screen freezes and darkens. Drag a box around the text and let go;
+menu. Use it too when a lookup says "No selected text was found". The screen freezes and darkens. Drag a box around the text and let go;
 the popup shows the text and its translation. **Esc** or a right-click cancels.
 
 - The first time, the app offers a small download (23 MB, once). Then press

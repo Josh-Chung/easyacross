@@ -194,6 +194,41 @@ def test_the_popup_opens_by_the_pointer_and_inside_the_work_area(pointer, size, 
     assert popup_place(pointer, size, (0, 0, 1000, 800), 12) == expected
 
 
+@pytest.mark.parametrize("box", [(0, 0, 500, 650), (100, 100, 300, 200), (100, 500, 300, 250), (600, 50, 390, 700)])
+def test_the_popup_stays_on_its_side_of_the_box_as_the_translation_comes_in(box):
+    """Josh, 2026-12-29: a box over most of the left half; the popup opened below it, then went to its right."""
+    small, full = (popup_place((0, 0), (400, height), (0, 0, 1000, 800), 12, box, grows_to=380) for height in (90, 380))
+    if box[1] == 500:  # above the box: its lower edge stays
+        assert small[0] == full[0] and small[1] + 90 == full[1] + 380 == 488
+    else:
+        assert small == full
+    if box[3] == 650:
+        assert small == (512, 0)  # right of it from the start
+
+
+def test_a_selection_s_popup_stays_on_its_side_of_the_pointer_too():
+    small, full = (popup_place((300, 500), (400, height), (0, 0, 1000, 800), 12, grows_to=380) for height in (90, 380))
+    assert small[1] + 90 == full[1] + 380 == 488
+    assert popup_place((300, 350), (400, 90), (0, 0, 1000, 700), 12, grows_to=380) == (312, 362)  # room on neither side
+
+
+def test_the_room_kept_is_the_full_popup_s_height(popup):
+    long = "word " * 1000
+    popup.show_state(LookupState(1, TRANSLATED, long, long, "en", "second"))
+    assert abs(popup._tallest() - popup.height()) <= 12
+
+
+def test_without_a_selection_the_screen_hotkey_is_told_as_it_is_set(qapp):
+    """Josh, 2026-12-29: the program probably does not share its selected text."""
+    made = LookupPopup(screen_hotkey=lambda: "Ctrl+Alt+J")
+    for kind in (NOTHING_SELECTED, UNREADABLE):
+        made.show_state(LookupState(1, kind))
+        assert "Ctrl+Alt+J" in made.message.text() and "draw a box" in made.message.text()
+    made.show_state(LookupState(1, PAUSED, "text"))
+    assert "Ctrl+Alt+J" not in made.message.text()
+    made.deleteLater()
+
+
 def test_the_popup_shows_at_once_but_takes_the_keyboard_only_when_told(popup, qapp):
     """The selection is read from the program that has the keyboard: a popup that took it while the reading was under
     way was read in its place (Josh, 2026-12-19: python.exe read instead of Chrome and Typora)."""

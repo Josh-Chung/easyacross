@@ -56,4 +56,5 @@
 "Translate" = "翻譯"
 "Back" = "返回"
 "No text was found there. Some programs hide their window from other programs, so it looks empty." = "那裡沒有找到文字。有些程式會對其他程式隱藏自己的視窗，看起來就是空白的。"
+"Some programs do not share their selected text. Press {hotkey} and draw a box around the text to read it from the screen." = "有些程式不會提供選取的文字。請按 {hotkey}，框選文字，從螢幕上讀取。"
 "The text could not be read: {reason}" = "無法讀取文字：{reason}"

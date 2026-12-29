@@ -220,7 +220,12 @@ The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
 - **After Josh's first try (2026-12-29):** a text too long for the popup scrolls
   instead of being cut, so a mistake far down can be found; and the popup opens
   beside the box, not over it -- below, above, right or left, the first side
-  with room. Where no side has room, it covers as little of the box as it can.
+  with room for a long text and translation, so it does not change sides when
+  the translation comes. Where no side has room, it covers as little of the box
+  as it can.
+- **After his second try (2026-12-29):** a lookup that finds no selected text, or
+  cannot read it, tells this hotkey, as it is set in Settings: the program
+  probably does not share its selection.
 
 **F7. Words and logs**
 

@@ -76,30 +76,36 @@ def kind_name(kind: str) -> str:
 
 
 def popup_place(pointer: tuple[int, int], size: tuple[int, int], area: tuple[int, int, int, int],
-                gap: int, clear: tuple[int, int, int, int] | None = None) -> tuple[int, int]:
+                gap: int, clear: tuple[int, int, int, int] | None = None, grows_to: int = 0) -> tuple[int, int]:
     """The top left corner: below and right of the pointer, or above or left where there is no room; never
     outside area (x, y, width, height). With clear, the box drawn on the screen: beside it -- below, above, right or
-    left, the first with room -- or, where no side has room, where it covers the least of it."""
+    left, the first with room -- or, where no side has room, where it covers the least of it. The side is one with
+    room for a popup grows_to high, so it stays on that side as its text and translation come in."""
     (px, py), (width, height), (left, top, area_width, area_height) = pointer, size, area
     right, bottom = left + area_width, top + area_height
+    tallest = max(height, min(grows_to, area_height))
 
-    def inside(x: int, y: int) -> tuple[int, int]:
-        return max(left, min(x, right - width)), max(top, min(y, bottom - height))
+    def inside(x: int, y: int, high: int) -> tuple[int, int]:
+        return max(left, min(x, right - width)), max(top, min(y, bottom - high))
 
     if clear is None:
         x = px + gap if px + gap + width <= right else px - gap - width
-        y = py + gap if py + gap + height <= bottom else py - gap - height
-        return inside(x, y)
+        below = py + gap + tallest <= bottom or py - gap - tallest < top and py + gap + height <= bottom
+        return inside(x, py + gap if below else py - gap - height, height)
 
     box_x, box_y, box_width, box_height = clear
 
     def covered(place: tuple[int, int]) -> int:
         across = min(place[0] + width, box_x + box_width) - max(place[0], box_x)
-        down = min(place[1] + height, box_y + box_height) - max(place[1], box_y)
+        down = min(place[1] + tallest, box_y + box_height) - max(place[1], box_y)
         return max(0, across) * max(0, down)
 
-    return min((inside(box_x, box_y + box_height + gap), inside(box_x, box_y - gap - height),
-                inside(box_x + box_width + gap, box_y), inside(box_x - gap - width, box_y)), key=covered)
+    below, above = (box_x, box_y + box_height + gap), (box_x, box_y - gap - tallest)
+    beside = inside(box_x + box_width + gap, box_y, tallest), inside(box_x - gap - width, box_y, tallest)
+    best = min((inside(*below, tallest), inside(*above, tallest), *beside), key=covered)
+    if best in beside:
+        return best  # its top stays where it is, however high it grows
+    return inside(*below, height) if best == inside(*below, tallest) else inside(box_x, box_y - gap - height, height)
 
 
 class LookupPopup(QFrame):
@@ -112,8 +118,9 @@ class LookupPopup(QFrame):
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
     def __init__(self, copy: Callable[[str], None] | None = None, give_back: Callable[[], None] | None = None,
-                 aloud=None):
-        """aloud: the app's ReadAloud; without one, no speaker button shows."""
+                 aloud=None, screen_hotkey: Callable[[], str] = lambda: ""):
+        """aloud: the app's ReadAloud; without one, no speaker button shows. screen_hotkey: the hotkey that reads
+        text from the screen, told where a selection could not be had."""
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setObjectName("lookupPopup")
@@ -123,6 +130,7 @@ class LookupPopup(QFrame):
         self._copy = copy or (lambda text: QGuiApplication.clipboard().setText(text))
         self._give_back = give_back or (lambda: None)
         self._aloud = aloud
+        self._screen_hotkey = screen_hotkey
         self._number, self._translated, self._pointer, self._was_active = 0, "", None, False
         self._clear: QRect | None = None  # the box drawn on the screen, to stay beside
         self._holds_keyboard = False  # given it by take_keyboard: until then a click on the popup does not take it
@@ -350,9 +358,12 @@ class LookupPopup(QFrame):
             return t("Not placed in the translation: {parts}", parts=t(", ", context="list").join(state.lost))
         return ""
 
-    @staticmethod
-    def _offer(state: LookupState) -> list[str]:
-        """The copy offer: what copying does, as Windows' clipboard settings make it true."""
+    def _offer(self, state: LookupState) -> list[str]:
+        """What to do next: the screen lookup, where a selection could not be had (Josh, 2026-12-29); or the copy
+        offer, with what copying does as Windows' clipboard settings make it true."""
+        if state.kind in (NOTHING_SELECTED, UNREADABLE) and (hotkey := self._screen_hotkey()):
+            return [t("Some programs do not share their selected text. Press {hotkey} and draw a box around the text "
+                      "to read it from the screen.", hotkey=hotkey)]
         if state.kind != ASK_COPY:
             return []
         lines = [t("This program does not share its selected text. Read it by copying?"),
@@ -401,7 +412,15 @@ class LookupPopup(QFrame):
         area = screen.availableGeometry()
         self.move(*popup_place((self._pointer.x(), self._pointer.y()), (self.width(), self.height()),
                                (area.x(), area.y(), area.width(), area.height()), theme.layout()["space_popup_pointer"],
-                               self._clear.getRect() if self._clear else None))
+                               self._clear.getRect() if self._clear else None, self._tallest()))
+
+    def _tallest(self) -> int:
+        """The popup's height with a long text and a long translation: both scroll from there on."""
+        space = theme.layout()
+        lines = sum(QFontMetrics(settings_font(style)).lineSpacing() * count
+                    for style, count in (("help", SELECTED_LINES), ("body", TRANSLATION_LINES)))
+        return (lines + 2 * space["space_settings_padding"] + 2 * space["space_settings_row"]
+                + space["space_settings_section"] + self._buttons["copy"].sizeHint().height())
 
     def keyPressEvent(self, event) -> None:
         """Esc closes the popup, as Cancel does; while editing, it goes back, and Ctrl+Enter translates."""

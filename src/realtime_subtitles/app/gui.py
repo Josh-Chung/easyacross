@@ -129,10 +129,11 @@ class LookupLink:
         if lacking := missing():
             offer(lacking)
             return
-        self._source = self._foreground()
-        if self._popup.isVisible():
+        if self._popup.isVisible():  # it may be in front itself: the program it opened for is still the one to go back to
             self._popup.withdraw()
             delay_ms = max(delay_ms, GONE_MS)
+        else:
+            self._source = self._foreground()
         QTimer.singleShot(delay_ms, box.open)
 
     def look_up_picture(self, picture, place) -> None:
@@ -250,7 +251,8 @@ def run_app(argv: list[str] | None = None) -> int:
     lookups = Lookups(settings, ui.put, usage, notify=ui.put, read_picture=screen_text.read,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
-    popup = LookupPopup(give_back=lambda: link.give_back(), aloud=aloud)
+    popup = LookupPopup(give_back=lambda: link.give_back(), aloud=aloud,
+                        screen_hotkey=lambda: settings["hotkeys"]["screen_lookup"])
     history_window = LookupHistoryWindow(aloud=aloud)
     history = LookupHistory(changed=lambda: history_window.show_lookups(history.lookups()))  # memory only (B1)
     history_window.clear_asked.connect(history.clear)

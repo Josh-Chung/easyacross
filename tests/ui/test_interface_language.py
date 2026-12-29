@@ -333,7 +333,7 @@ def popup_states(no_translator: str = "") -> list:
 def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypatch):
     monkeypatch.setattr(translate, "load_key", lambda provider: None)
     _, no_key = translate.chosen_provider("microsoft")
-    popup = LookupPopup(copy=lambda text: None)
+    popup = LookupPopup(copy=lambda text: None, screen_hotkey=lambda: "Ctrl+Alt+R")
     texts = []
     try:
         for state in popup_states(no_key):
@@ -344,7 +344,7 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
             if state.from_screen and state.kind == flow.TRANSLATED:
                 popup.edit()
                 texts += shown_texts(popup, theirs) + [popup.editor.accessibleName()]
-        assert english_left(texts, ["--set-key microsoft", "Win+V"]) == []  # a command and a key, as typed
+        assert english_left(texts, ["--set-key microsoft", "Win+V", "Ctrl+Alt+R"]) == []  # a command and a key, as typed
     finally:
         popup.close()
         popup.deleteLater()

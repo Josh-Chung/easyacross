@@ -187,7 +187,8 @@ class FakeBox:
 
 def test_the_hotkey_offers_the_download_or_closes_the_popup_and_freezes_the_screen(qapp):
     offered, box, popup = [], FakeBox(), FakePopup(visible=True)
-    link = gui.LookupLink(None, popup, foreground=lambda: 4242, give_focus=offered.append)
+    front = [4242]
+    link = gui.LookupLink(None, popup, foreground=lambda: front[0], give_focus=offered.append)
     link.look_up_screen(lambda: "the models", offered.append, box)
     assert offered == ["the models"] and popup.withdrawn == 0
 
@@ -198,6 +199,12 @@ def test_the_hotkey_offers_the_download_or_closes_the_popup_and_freezes_the_scre
         qapp.processEvents()
     assert box.opened == 1
     link.give_back()  # cancelled: the keyboard goes back
+    assert offered[-1] == 0  # the popup was open: the program it opened for, none in this test
+    popup.visible = False
+    link.look_up_screen(lambda: None, offered.append, box)
+    popup.visible, front[0] = True, 777  # the popup, in front itself
+    link.look_up_screen(lambda: None, offered.append, box)
+    link.give_back()
     assert offered[-1] == 4242
 
 
