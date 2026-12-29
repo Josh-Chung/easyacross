@@ -278,6 +278,8 @@ The cost: a 23 MB download once, and about 23 to 46 MB more installed program.
   within 0.25 s.
 - **Packaged.** Both ONNX Runtimes work in the one-folder build, which grew from
   190 to 213 MB. `EasyAcross-cli --read-picture FILE` is the check.
+- **Released in 0.4.0.** In a clean Windows Sandbox the installed app read a
+  picture: "The old lighthouse keeper wrote 42 lines".
 
 ### Boundaries and targets
 
