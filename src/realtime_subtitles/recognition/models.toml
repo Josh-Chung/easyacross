@@ -371,6 +371,7 @@ source = "https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx"
 revision = "b8f84f0b80c529de40b4fbb3544b84fa7233a513"
 checked = "2026-12-29"
 kind = "text_reader"
+finder = "pp-ocrv6-tiny-det"
 
 [[models.pp-ocrv6-small-rec.files]]
 role = "reader"

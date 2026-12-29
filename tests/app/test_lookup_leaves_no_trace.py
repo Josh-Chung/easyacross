@@ -12,7 +12,9 @@ the network scan. Then every file under those folders is searched, as
 UTF-8 and as UTF-16, for the phrase, the card number and the key: with Save
 lookups off; with it on, where only the lookups file may hold the phrase,
 the card still hidden; and after the process is killed once the lookup is
-done. The child prints only its progress and the places it reached, never
+done. A lookup from the screen (docs/screen-lookup.md) is run the same way: the
+same text, drawn as a picture and read by the real models, whose picture and
+its pieces may be in no file either. The child prints only its progress and the places it reached, never
 the text.
 """
 
@@ -24,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from realtime_subtitles.recognition import models
 from tests.translation.conftest import StubServer
 
 PHRASES = ("zebra quartz lighthouse", "斑马石英灯塔")
@@ -37,6 +40,7 @@ import json, queue, socket, sys, time
 from pathlib import Path
 
 stub_url, mode, save, key, text = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4], sys.argv[5]
+screen_files = sys.argv[6:]  # the finder, the reader and its characters: the text is read from a picture
 
 reached = set()  # the network scan: every connection opened and every name looked up, from here on
 real_connect, real_getaddrinfo = socket.socket.connect, socket.getaddrinfo
@@ -55,11 +59,13 @@ def getaddrinfo(host, *args, **kwargs):
 socket.socket.connect, socket.getaddrinfo = connect, getaddrinfo
 
 from realtime_subtitles.app import lookups as flow
+from realtime_subtitles.app.screen_text import ScreenText
 from realtime_subtitles.app.translate import usage_file
 from realtime_subtitles.infra.log import start_log_file
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.settings import load_defaults, save_setting
 from realtime_subtitles.lookup import selection
+from realtime_subtitles.lookup.screen_reader import ScreenReader
 from realtime_subtitles.output.lookups_file import LookupsFile
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.speech.reader import Reader
@@ -77,6 +83,7 @@ lookups = flow.Lookups(settings, shown.put, Usage(usage_file()),
                        read=lambda: selection.Reading(selection.READ, text, program="notepad.exe"),
                        provider_for=lambda translator: (MicrosoftTranslator(key, endpoint=stub_url), ""),
                        key_of=lambda provider: key, warm_for=10.0, warm_gap=0.2,
+                       read_picture=ScreenText(lambda: ScreenReader(*map(Path, screen_files))).read,
                        save_lookup=LookupsFile(save / "default", notify=shown.put).add)
 
 
@@ -93,7 +100,16 @@ def wait_for(kind):
     sys.exit(1)
 
 
-lookups.look_up()
+if screen_files:
+    from PySide6.QtGui import QGuiApplication
+
+    from tests.lookup.screen_samples import LIGHT, drawn
+
+    qt = QGuiApplication([])
+    picture = drawn(text, "Microsoft YaHei", 24, 900, LIGHT)
+    lookups.look_up_picture(picture)
+else:
+    lookups.look_up()
 asked = wait_for(flow.PRIVATE)
 lookups.choose(asked.number, flow.HIDE)  # Hide them and send the rest
 done = wait_for(flow.TRANSLATED)
@@ -156,8 +172,19 @@ def answer(record):
     return 200, {"ETag": '"languages-1"'}, {"translation": {}}
 
 
-@pytest.mark.parametrize("mode", ["off", "on", "crash"])
-def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(tmp_path, mode):
+def screen_files() -> list[str]:
+    """The files that read a picture, from this PC's data folder."""
+    finder, reader = models.screen_models()
+    if any(models.quick_check(spec, models.model_dir(spec)) for spec in (finder, reader)):
+        pytest.skip("the models that read a screen are not in the data folder")
+    letters = models.model_dir(reader)
+    return [str(finder.path_of(models.model_dir(finder), "finder")), str(reader.path_of(letters, "reader")),
+            str(reader.path_of(letters, "characters"))]
+
+
+@pytest.mark.parametrize("mode, screen", [("off", False), ("on", False), ("crash", False), ("off", True), ("crash", True)])
+def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(tmp_path, mode, screen):
+    from_screen = screen_files() if screen else []
     roots = {name: tmp_path / name for name in ("appdata", "localappdata", "temp")}
     for folder in roots.values():
         folder.mkdir()
@@ -168,7 +195,7 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
            "NO_PROXY": "127.0.0.1"}  # straight to the stub: Windows' proxy setting would carry it otherwise
     env.pop("RTS_DATA_DIR", None)  # logs go to the fresh %LOCALAPPDATA%
     server = StubServer(answer, keep_alive=True)
-    child = subprocess.Popen([sys.executable, "-c", CHILD, server.url, mode, str(save), KEY, TEXT],
+    child = subprocess.Popen([sys.executable, "-c", CHILD, server.url, mode, str(save), KEY, TEXT, *from_screen],
                              stdout=subprocess.PIPE, text=True, encoding="utf-8", env=env)
     try:
         readings = int(child.stdout.readline())  # 0 on a PC whose Windows has no such voice
@@ -199,6 +226,9 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     assert logs.count("reading_ended") == 2 and (readings >= 1 or "reading_failed" in logs)
     assert any(name.endswith(".log") for name in written) and "appdata/RealtimeSubtitles/settings.json" in written
     assert "appdata/RealtimeSubtitles/usage.json" in written  # the lookup was counted
+    if screen:
+        assert "screen_read" in logs
+        assert {Path(name).suffix for name in written} <= {".log", ".json"}  # no picture, whole or in pieces
     assert {name: holders(folder, PHRASES + HIDDEN + (KEY,)) for name, folder in roots.items()} == \
         {name: [] for name in roots}
     if mode == "off":

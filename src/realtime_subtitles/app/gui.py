@@ -88,6 +88,8 @@ def start_interface_language(app, settings: dict):
     return translator
 
 
+GONE_MS = 60  # a window just closed has left the screen by then
+MENU_GONE_MS = 300  # the tray's menu fades out
 OFFER_WATCH_MS = 25  # the copy offer's watch: a click or a key press is held longer than this
 
 
@@ -117,6 +119,23 @@ class LookupLink:
         self._offer_watch = QTimer()
         self._offer_watch.setInterval(OFFER_WATCH_MS)
         self._offer_watch.timeout.connect(self.check_offer)
+
+    def look_up_screen(self, missing, offer, box, delay_ms: int = 0) -> None:
+        """Draw a box on the screen and look its text up. missing(): the models that lack; offer(them): the download
+        window. delay_ms: the tray's menu needs a moment to leave the picture."""
+        from PySide6.QtCore import QTimer
+
+        if lacking := missing():
+            offer(lacking)
+            return
+        self._source = self._foreground()
+        if self._popup.isVisible():
+            self._popup.withdraw()
+            delay_ms = max(delay_ms, GONE_MS)
+        QTimer.singleShot(delay_ms, box.open)
+
+    def look_up_picture(self, picture) -> None:
+        self._lookups.look_up_picture(picture)
 
     def look_up(self) -> None:
         """The hotkey came: note the program in front, to give the keyboard back to, and look up its selection."""
@@ -183,6 +202,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.app.preset_actions import PresetActions
     from realtime_subtitles.app.presets import Presets
     from realtime_subtitles.app.read_aloud import ReadAloud
+    from realtime_subtitles.app.screen_text import ScreenText
     from realtime_subtitles.infra.log import start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.presets_file import presets_path
@@ -195,6 +215,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.ui.lookup_popup import LookupPopup
     from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
     from realtime_subtitles.ui.qt_bridge import UiPump
+    from realtime_subtitles.ui.screen_box import ScreenBox
     from realtime_subtitles.ui.settings_window import SettingsWindow
     from realtime_subtitles.ui.subtitle_model import SubtitleModel
     from realtime_subtitles.ui.subtitle_window import SubtitleWindow
@@ -222,7 +243,8 @@ def run_app(argv: list[str] | None = None) -> int:
     controller = Controller(settings, session_maker(ui, speech, default_folder, usage, own_voice), save_setting,
                             window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices,
                             save_many=save_choices)
-    lookups = Lookups(settings, ui.put, usage, notify=ui.put,
+    screen_text = ScreenText()  # its models load at the first use (docs/screen-lookup.md)
+    lookups = Lookups(settings, ui.put, usage, notify=ui.put, read_picture=screen_text.read,
                       remember=controller.apply_setting,  # the copy offer's answer, kept and shown in settings
                       save_lookup=LookupsFile(default_folder, notify=ui.put).add)  # while Save lookups is on
     popup = LookupPopup(give_back=lambda: link.give_back(), aloud=aloud)
@@ -236,13 +258,23 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.setting_changed.connect(lambda section, key, value: aloud.set_slowly(value)
                                        if (section, key) == ("lookups", "read_slowly") else None)
     controller.lookup_asked.connect(aloud.stop)  # a new lookup: whatever was being read stops
-    for shows_texts in (controller.lookup_asked, tray.open_lookups):
+    controller.screen_lookup_asked.connect(aloud.stop)
+    for shows_texts in (controller.lookup_asked, controller.screen_lookup_asked, tray.open_lookups):
         shows_texts.connect(aloud.look_for_voices)
     aloud.failed.connect(controller.message)
     controller.finished.connect(aloud.close)
     tray.open_lookups.connect(lambda: history_window.open(history.lookups()))
     link = LookupLink(lookups, popup, history=history)
     controller.lookup_asked.connect(link.look_up)
+    screen_box = ScreenBox()
+    screen_box.picked.connect(link.look_up_picture)
+    screen_box.cancelled.connect(link.give_back)
+    draw = partial(link.look_up_screen, screen_text.missing, controller.model_needed.emit, screen_box)
+    controller.screen_lookup_asked.connect(draw)
+    tray.screen_lookup.connect(lambda: draw(MENU_GONE_MS))
+    controller.finished.connect(screen_box.cancel)
+    controller.finished.connect(screen_text.close)
+    popup.corrected.connect(lookups.correct)
     popup.chosen.connect(lookups.choose)
     popup.language_chosen.connect(lookups.choose_language)
     popup.quiet_asked.connect(lambda: controller.apply_setting("lookups", "tell_pushed_out", False))

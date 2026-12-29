@@ -77,6 +77,8 @@ SHADOW_TEXT_BLUR = 6  # every other theme: a soft shadow behind the text, pixels
 OPACITY_BACKGROUND_RANGE = (0.3, 1.0)
 OPACITY_OLDER = (1.0, 0.86, 0.74)  # the newest pair, then each older pair; older ones keep the last step
 
+OPACITY_VEIL = 0.5  # over the still screen a box is drawn on: dark enough to show the box, clear enough to read
+
 LINE_PAIRS_RANGE = (1, 6)  # the visible pairs the user can choose (DI2); three by default
 WINDOW_WIDTH_SHARE = 0.6  # the subtitle window's default width, of the main screen's (DI1); its height fits the pairs
 

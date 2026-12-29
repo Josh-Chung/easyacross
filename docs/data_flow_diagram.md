@@ -165,6 +165,10 @@ translator of its own with one worker, so a lookup never waits behind
 subtitle lines and is never their context. One lookup runs at a time; a new
 press replaces it.
 
+Text that cannot be selected starts from a picture instead
+([screen lookup](screen-lookup.md)): the user draws a box on a still of the
+screen, and its text is read on the PC. The picture is never sent or saved.
+
 ```mermaid
 flowchart LR
     PROG["The program in front: its selected text"]
@@ -172,6 +176,7 @@ flowchart LR
     subgraph LGUI["Qt GUI thread"]
         HK["Lookup hotkey, Ctrl+Alt+T (DI4)"]
         POP["Popup by the mouse pointer"]
+        BOX["Screen lookup hotkey, Ctrl+Alt+R: each screen as a still picture in memory, and the box drawn on it"]
         HIST[("History: the last 100 lookups of this run, in memory only")]
     end
 
@@ -185,6 +190,7 @@ flowchart LR
     subgraph LW["Lookup worker thread"]
         UIA["UI Automation read: on a thread of its own, time-limited; nothing copied or pressed"]
         CPY["Read by copying, only as the user allowed: never in a terminal, Kindle or an elevated program"]
+        OCR["Screen reader: two local models; let go a minute after the last use"]
         PRIV{"Privacy check (F2): keys, card numbers, ID numbers, passwords"}
         LEN{"Over 2,000 characters?"}
         LDIR["Direction rule (TR3): a tie goes into the interface's language; no context lines"]
@@ -202,7 +208,7 @@ flowchart LR
     USE2[("usage.json: the same counts as subtitles (TR7)")]
     LF["Lookups file: lookups_YYYY-MM-DD.txt in the save folder; the default folder when it is missing (SF1, SF3)"]
 
-    subgraph LNET["Network boundary: the selected text only"]
+    subgraph LNET["Network boundary: the picked text only"]
         LPRV["The chosen translator (TR4, TR5)"]
     end
 
@@ -215,6 +221,9 @@ flowchart LR
     CPY -. "deletes only its own copy's entry; reads no older one" .-> CBH
     UIA -- "text" --> PRIV
     CPY -- "text" --> PRIV
+    BOX -- "the box's picture" --> OCR
+    OCR -- "text" --> PRIV
+    POP -- "a screen lookup's text, corrected by the user" --> PRIV
     PRIV -- "private: hide, send or cancel" --> POP
     PRIV -- "clear, or each hidden part a marker" --> LEN
     LEN -- "over: translate anyway or cancel" --> POP
@@ -236,6 +245,8 @@ flowchart LR
 | Path | Carries | Never carries |
 |---|---|---|
 | Program to the lookup worker | The selected text, through UI Automation's Text pattern | A key press, a clipboard change |
+| Screen box to the lookup worker | The pixels inside the box, in memory, once the user lets go | The rest of the screen; anything after Esc |
+| Lookup worker to the log (screen lookup) | The box's size, the number of lines, the time and the outcome | The picture, the text, a window's name |
 | Lookup worker to the program and the clipboard (reading by copying) | Only after UI Automation could not read and the user allowed copying: one Ctrl+C once every key is released, the user's clipboard saved before and put back after, unless they copied something meanwhile | A fake key release; a copy in a terminal, an editor holding one, Kindle, a program run as administrator or the tool itself |
 | Lookup worker to clipboard history | The deletion of the one entry that holds the copied text and was made after the copy began; the entry ids before and after, to tell an entry pushed out of a full history | Any older entry's content; clearing the history |
 | Lookup worker to the lookup translator | The text after the privacy check, whole or with each hidden part as a numbered marker; for a private or over-long text, only after the user chose | A part the user hid; context lines; subtitle finals |

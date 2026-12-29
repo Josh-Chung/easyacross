@@ -341,6 +341,21 @@ The app never copies in a terminal, VS Code, Kindle (which copies only with
 its own Copy button) or a program run as administrator. **Settings...**,
 **General** changes the choice: **Ask first**, **Yes** or **No**.
 
+**Text you cannot select** -- a Kindle page, code in VS Code, a picture in a
+chat: press **Ctrl+Alt+R**, or click **Look up from the screen** in the tray
+menu. The screen freezes and darkens. Drag a box around the text and let go;
+the popup shows the text and its translation. **Esc** or a right-click cancels.
+
+- The first time, the app offers a small download (23 MB, once). Then press
+  the hotkey again.
+- The text is read on your PC. The picture never leaves it and is never
+  saved; only the text is sent, after the same check for private parts.
+- **Edit** in the popup corrects a misread letter: change the text, then click
+  **Translate** or press **Ctrl+Enter**.
+- It reads printed English and Chinese; handwriting is not supported. "No text
+  was found there" over a window that is not empty means that program hides its
+  window from other programs.
+
 **Hear it:** click the speaker button beside the text or its translation, in
 the popup or in **Lookups...**. Click it again to stop. **Slow** reads more
 slowly, and the app remembers it.

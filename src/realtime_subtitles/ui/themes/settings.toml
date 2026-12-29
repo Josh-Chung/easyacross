@@ -8,3 +8,5 @@ accent_control = "parchment_80"
 # so it shows on dark and light panels alike; the pointer stays an arrow (issue #3)
 accent_control_hover = "parchment_72"
 text_on_accent = "plum_12"
+# over the still picture of the screen while a box is drawn on it (docs/screen-lookup.md)
+screen_veil = "plum_08"

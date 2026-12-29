@@ -41,6 +41,7 @@ class ModelSpec:
     files: tuple[ModelFile, ...]
     punctuation: str = ""  # key of the punctuation model a candidate needs
     vad: str = ""  # key of the voice activity detector a candidate needs
+    finder: str = ""  # key of the model that finds the text a text reader reads
     chunk_seconds: float = CHUNK_SECONDS  # the audio the model takes at a time (RE2)
     lead_seconds: float = 0.0  # the audio it wants beyond a piece before it starts on it: the first step is this much longer
     blank_penalty: float = 0.0  # above 0, the model writes nothing less readily (sherpa-onnx)
@@ -97,6 +98,7 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         files=tuple(ModelFile(**file) for file in entry["files"]),
         punctuation=entry.get("punctuation", ""),
         vad=entry.get("vad", ""),
+        finder=entry.get("finder", ""),
         chunk_seconds=entry.get("chunk_seconds", CHUNK_SECONDS),
         lead_seconds=entry.get("lead_seconds", 0.0),
         blank_penalty=entry.get("blank_penalty", 0.0),
@@ -110,8 +112,9 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
 
 
 def with_helpers(spec: ModelSpec) -> list[ModelSpec]:
-    """The model, then the helper model it needs to run in the app: re-reading's voice detector."""
-    return [spec] + ([load_model_spec(spec.vad)] if spec.vad else [])
+    """The model, then the helper model it needs to run in the app: re-reading's voice detector, or a screen
+    reader's finder."""
+    return [spec] + [load_model_spec(key) for key in (spec.vad, spec.finder) if key]
 
 
 def recognizers() -> list[ModelSpec]:

@@ -55,7 +55,7 @@ from realtime_subtitles.translation.choices import spoken_now, targets_now
 from realtime_subtitles.translation.keys import provider_label
 from realtime_subtitles.ui import theme
 
-HOTKEYS = ("start_stop_session", "show_hide_window", "toggle_microphone", "lookup")
+HOTKEYS = ("start_stop_session", "show_hide_window", "toggle_microphone", "lookup", "screen_lookup")
 SAVING = {"transcript": "transcript", "audio": "audio_file"}  # the switch -> its settings section
 LOOK = ("theme", "font_family", "font_size", "background_opacity", "original_color", "translation_color")
 
@@ -68,6 +68,7 @@ class Controller(QObject):
     setting_changed = Signal(str, str, object)  # every change saved, from anywhere: an open settings window follows
     hotkey_problem = Signal(str, str)  # a hotkey's name and why it was refused; empty once it is taken
     lookup_asked = Signal()  # the lookup hotkey (#7)
+    screen_lookup_asked = Signal()  # the screen lookup hotkey (docs/screen-lookup.md)
     running_changed = Signal(bool)  # a session started or stopped: settings that wait for the next Start say so
     offer_switch = Signal()  # B2: the user asked to see the paid providers; only their click in it switches
     model_needed = Signal(object)  # PK3: a ModelNotReady, for the download window
@@ -504,6 +505,8 @@ class Controller(QObject):
             self.set_source(MICROPHONE, not self.settings["sources"][MICROPHONE])
         elif name == "lookup":
             self.lookup_asked.emit()
+        elif name == "screen_lookup":
+            self.screen_lookup_asked.emit()
 
     def open_save_folder(self) -> None:
         """The chosen folder; if it is gone, the default one, made if needed -- never the chosen one (SF3)."""

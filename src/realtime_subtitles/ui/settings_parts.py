@@ -51,7 +51,7 @@ def style_sheet() -> str:
     control = f"background: {c['surface_control']}; color: {c['text_settings']}; border: none; border-radius: {radius}px;"
     return (
         f"QWidget {{ background: {c['surface_settings']}; color: {c['text_settings']}; }}"
-        f" QComboBox, QSpinBox, QLineEdit {{ {control} padding: {pad}px {gap}px; }}"
+        f" QComboBox, QSpinBox, QLineEdit, QPlainTextEdit {{ {control} padding: {pad}px {gap}px; }}"
         f" QComboBox::drop-down {{ border: none; width: {wide}px; }}"
         f" QComboBox QAbstractItemView {{ background: {c['surface_control']}; color: {c['text_settings']}; outline: 0;"
         f" selection-background-color: {c['accent_control']}; selection-color: {c['text_on_accent']}; }}"

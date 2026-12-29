@@ -22,7 +22,9 @@ is a warning, told at a glance from the selected text and the translation
 (G2; Josh, 2026-12-19) without a fourth hue (C3): the settings' warnings' own
 bold lead, in a box of the controls' surface, a section's gap below the rest
 (H2). Beside Copy, a list shows the language the text went into; another
-choice translates it again (issue #2, PRD F8). A speaker button beside each text reads it aloud
+choice translates it again (issue #2, PRD F8). A lookup from the screen may hold a misread
+letter: Edit turns its text into a field, and Translate looks the corrected text up
+(docs/screen-lookup.md F6); meanwhile a click elsewhere does not close the popup. A speaker button beside each text reads it aloud
 (docs/read-aloud.md). A pushed-out history entry is told with Don't tell me again.
 """
 
@@ -32,11 +34,12 @@ from html import escape
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QPoint, Qt, Signal
-from PySide6.QtGui import QFont, QGuiApplication, QTextLayout
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtGui import QFont, QFontMetrics, QGuiApplication, QTextLayout
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from realtime_subtitles.app.lookups import (ALREADY_YOURS, ASK_COPY, CANCEL, COPY_ALWAYS, COPY_NO, COPY_YES, COPYING,
-                                            HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, PAUSED, PRIVATE, READING, SEND,
+                                            HIDE, LIMIT, NO_TRANSLATOR, NOT_TRANSLATED, NOTHING_SELECTED, NO_TEXT, PAUSED, PRIVATE, READING,
+                                            SCREEN_FAILED, SEND,
                                             TOO_LONG, TRANSLATE_ANYWAY, TRANSLATED, TRANSLATING, UNREADABLE,
                                             CopyNotes, LookupState)
 from realtime_subtitles.app.read_aloud import POPUP
@@ -60,6 +63,7 @@ def on_windows() -> bool:
     return QGuiApplication.platformName() == "windows"
 
 SELECTED_LINES = 6  # the PRD's open point 2
+EDIT, CORRECT, BACK = "edit", "correct", "back"  # a screen lookup's own buttons
 WAITING = "..."
 CUT = "…"
 
@@ -102,6 +106,7 @@ class LookupPopup(QFrame):
 
     chosen = Signal(int, str)  # (the lookup's number, the user's choice)
     language_chosen = Signal(int, str)  # (the lookup's number, another language to translate it into)
+    corrected = Signal(int, str)  # (the screen lookup's number, its text as the user corrected it)
     switch_asked = Signal()  # paused: the user asked for the switch window (B2)
     quiet_asked = Signal()  # Don't tell me again: a pushed-out history entry is no longer told
 
@@ -120,11 +125,18 @@ class LookupPopup(QFrame):
         self._number, self._translated, self._pointer, self._was_active = 0, "", None, False
         self._holds_keyboard = False  # given it by take_keyboard: until then a click on the popup does not take it
         self._state: LookupState | None = None
+        self.editing = False
         column = QVBoxLayout(self)
         column.setContentsMargins(*[space["space_settings_padding"]] * 4)
         column.setSpacing(space["space_settings_row"])
         self.selected = self._label(settings_font("help"), colors["text_help"])
         self.selected.setTextFormat(Qt.TextFormat.RichText)
+        self.editor = QPlainTextEdit()
+        self.editor.setAccessibleName(t("The text, to correct"))
+        self.editor.setFixedWidth(measure())
+        self.editor.setTabChangesFocus(True)
+        self.editor.textChanged.connect(lambda: self._buttons[CORRECT].setEnabled(bool(self.editor.toPlainText().strip())))
+        self.editor.hide()
         self.translation = self._label(settings_font("body"))
         self.translation.setTextFormat(Qt.TextFormat.PlainText)
         self.translation.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -134,13 +146,14 @@ class LookupPopup(QFrame):
         self.read_selected, self.read_translation = ReadButton(aloud, SELECTED), ReadButton(aloud, TRANSLATION)
         for label, button in ((self.selected, self.read_selected), (self.translation, self.read_translation)):
             column.addLayout(with_button(label, button))
+        column.insertWidget(1, self.editor)
         for widget in (self.message, self._notes_box):
             column.addWidget(widget)
         column.addSpacing(space["space_settings_section"] - space["space_settings_row"])  # H2: the actions apart
         row = QHBoxLayout()
         row.setSpacing(space["space_settings_row"])
         self._buttons = {}
-        for name, label in (("copy", t("Copy")), (HIDE, t("Hide them and send the rest")), (SEND, t("Send anyway")),
+        for name, label in ((CORRECT, t("Translate")), (BACK, t("Back")), ("copy", t("Copy")), (EDIT, t("Edit")), (HIDE, t("Hide them and send the rest")), (SEND, t("Send anyway")),
                             (TRANSLATE_ANYWAY, t("Translate anyway")), (COPY_YES, t("Read it by copying")),
                             (COPY_ALWAYS, t("Always read it by copying")), (COPY_NO, t("Don't copy")),
                             (CANCEL, t("Cancel")),
@@ -162,6 +175,9 @@ class LookupPopup(QFrame):
         self._buttons[CANCEL].clicked.connect(self._dismiss)
         self._buttons["switch"].clicked.connect(self._switch)
         self._buttons["quiet"].clicked.connect(self._quiet)
+        self._buttons[EDIT].clicked.connect(self.edit)
+        self._buttons[CORRECT].clicked.connect(self._correct)
+        self._buttons[BACK].clicked.connect(self._stop_editing)
 
     def _language_list(self) -> SearchChoice:
         self.language = SearchChoice()
@@ -223,6 +239,8 @@ class LookupPopup(QFrame):
     def show_state(self, state: LookupState) -> None:
         """Show one step of the newest lookup: its text, its translation or "...", its message and its buttons."""
         self._state, self._number, self._translated = state, state.number, state.translation
+        self.editing = False
+        self.editor.hide()
         self.selected.setFont(font_for(state.text, settings_font("help")))
         self.translation.setFont(font_for(state.translation, settings_font("body")))
         self.selected.setText(self._selected_html(state))
@@ -239,10 +257,45 @@ class LookupPopup(QFrame):
                  PAUSED: ["switch"], ASK_COPY: [COPY_YES, COPY_ALWAYS, COPY_NO]}.get(state.kind, [])
         if state.copy and state.copy.pushed_out:
             shown = shown + ["quiet"]
+        if state.from_screen and state.kind in (TRANSLATED, NOT_TRANSLATED, ALREADY_YOURS):
+            shown = shown + [EDIT]
         for name, button in self._buttons.items():
             button.setHidden(name not in shown)
         self._show_language(state)
         self._offer_reading(state)
+        self._fit()
+
+    def edit(self) -> None:
+        """The screen's text as a field, whole, to correct what was misread."""
+        self.editing = True
+        self.selected.hide()
+        for button in (self.read_selected, self.read_translation, self.slow, self.language):
+            button.hide()
+        if self._aloud is not None:
+            self._aloud.stop(POPUP)
+        for name, button in self._buttons.items():
+            button.setHidden(name not in (CORRECT, BACK))
+        font = font_for(self._state.text, settings_font("body"))
+        self.editor.setFont(font)
+        wrapped = QFontMetrics(font).boundingRect(0, 0, measure(), 0, Qt.TextFlag.TextWordWrap, self._state.text).height()
+        most = QFontMetrics(font).lineSpacing() * SELECTED_LINES
+        # Room for one line more than the text has, within what the popup shows of a long one; more of it scrolls
+        self.editor.setFixedHeight(min(wrapped, most) + QFontMetrics(font).lineSpacing() + 2 * theme.layout()["space_settings_row"])
+        self.editor.setPlainText(self._state.text)
+        self.editor.show()
+        self.editor.setFocus()
+        self._fit()
+
+    def _correct(self) -> None:
+        if text := self.editor.toPlainText().strip():
+            self.corrected.emit(self._number, text)
+
+    def _stop_editing(self) -> None:
+        """Back to the lookup as it was."""
+        self.show_state(self._state)
+        self.setFocus()
+
+    def _fit(self) -> None:
         self.adjustSize()
         if self.isVisible() and self._pointer is not None:
             self._place()
@@ -274,6 +327,10 @@ class LookupPopup(QFrame):
     def _message(state: LookupState) -> str:
         if state.kind == NOTHING_SELECTED:
             return t("No selected text was found.")  # true too where a program hides its selection, as VS Code does
+        if state.kind == NO_TEXT:
+            return t("No text was found there. Some programs hide their window from other programs, so it looks empty.")
+        if state.kind == SCREEN_FAILED:
+            return t("The text could not be read: {reason}", reason=state.message)
         if state.kind == UNREADABLE:
             return t("Could not read the selected text.")
         if state.kind == PRIVATE:
@@ -353,9 +410,12 @@ class LookupPopup(QFrame):
                                (area.x(), area.y(), area.width(), area.height()), theme.layout()["space_popup_pointer"]))
 
     def keyPressEvent(self, event) -> None:
-        """Esc closes the popup, as Cancel does."""
+        """Esc closes the popup, as Cancel does; while editing, it goes back, and Ctrl+Enter translates."""
         if event.key() == Qt.Key.Key_Escape:
-            self._dismiss()
+            self._stop_editing() if self.editing else self._dismiss()
+        elif self.editing and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) \
+                and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self._correct()
         else:
             super().keyPressEvent(event)
 
@@ -365,7 +425,7 @@ class LookupPopup(QFrame):
         if event.type() == QEvent.Type.ActivationChange and self.isVisible():
             if self.isActiveWindow():
                 self._was_active = True
-            elif self._was_active and not self._own_list_open():
+            elif self._was_active and not self.editing and not self._own_list_open():
                 self.close()
 
     @staticmethod

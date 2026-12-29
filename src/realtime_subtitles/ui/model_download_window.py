@@ -1,4 +1,5 @@
-"""The download window (packaging-and-release.md PK3, RE5): a speech model, downloaded once.
+"""The download window (packaging-and-release.md PK3, RE5): a speech model, downloaded once -- or, with its own
+words, the model that reads the text on the screen (docs/screen-lookup.md F4).
 
 It opens when the app starts without a speech model it needs, when a Start
 finds a file of one missing or wrong, and when the user picks a spoken
@@ -47,7 +48,6 @@ class ModelDownloadWindow(Page):
                  folder: str = "", pick_folder=None):
         super().__init__()
         self.setWindowFlag(Qt.WindowType.Window)
-        self.setWindowTitle(t("Speech model - {app}", app=APP_NAME))
         self.setWindowIcon(app_icon())
         self.setStyleSheet(style_sheet())
         self._planner, self._opener, self._runner, self._pause = planner, opener, runner, pause
@@ -56,10 +56,9 @@ class ModelDownloadWindow(Page):
         self._failing: set[str] = set()  # files a full check found wrong, though their size is right
         self._running = False  # a session runs: no Start is needed
         self._working, self._complete, self._stop = False, False, threading.Event()
-        self.group(t("Speech model"))
-        self.full_row(HelpText(t("Subtitles are recognized on this PC, so what you hear and say never leaves it. That "
-                                 "needs a speech model, downloaded once. Nothing is downloaded until you click "
-                                 "Download.")))
+        self.group(t("Download"))
+        self.why = HelpText()
+        self.full_row(self.why)
         self.purpose = HelpText()
         self.full_row(self.purpose)
         self.model, self.size, self.source, self.folder = QLabel(), QLabel(), QLabel(), QLabel()
@@ -128,6 +127,14 @@ class ModelDownloadWindow(Page):
 
     def _replan(self) -> None:
         plan = self._plan = self._planner(self._spec, failing=self._failing)
+        if self._for_screen:
+            self.setWindowTitle(t("Screen reading - {app}", app=APP_NAME))
+            self.why.say(t("Reading text from the screen happens on this PC, so the picture never leaves it. That needs "
+                           "a small model, downloaded once. Nothing is downloaded until you click Download."))
+        else:
+            self.setWindowTitle(t("Speech model - {app}", app=APP_NAME))
+            self.why.say(t("Subtitles are recognized on this PC, so what you hear and say never leaves it. That needs a "
+                           "speech model, downloaded once. Nothing is downloaded until you click Download."))
         if self._spec.languages:
             self.purpose.say(t("This one recognizes other languages than English and Chinese, and finds out which one "
                                "is spoken."))
@@ -143,11 +150,24 @@ class ModelDownloadWindow(Page):
         self._complete = not plan.needed
         if self._complete:
             self.size.setText(t("Already downloaded"))
-            self._say(self._with_old(t("The speech model is in place.") if self._running else
-                                     t("The speech model is in place: press Start to begin.")), [], t("Close"))
+            self._say(self._with_old(self._in_place(downloaded=False)), [], t("Close"))
         else:
             self.size.setText(megabytes(plan.bytes_left))
             self._say("", [] if plan.room else [no_room(plan)], t("Download") if plan.room else t("Retry"))
+
+    @property
+    def _for_screen(self) -> bool:
+        return self._spec.kind == "text_reader"
+
+    def _in_place(self, downloaded: bool) -> str:
+        """What the user can do now that the model is there."""
+        if self._for_screen:
+            return t("The model is in place: look up from the screen again.")
+        if downloaded:
+            return t("The speech model is downloaded and checked.") if self._running else \
+                t("The speech model is downloaded and checked: press Start to begin.")
+        return t("The speech model is in place.") if self._running else \
+            t("The speech model is in place: press Start to begin.")
 
     def _with_old(self, text: str) -> str:
         """Once the model is in place, the folder of the one it replaced may go; only the user deletes it."""
@@ -232,6 +252,5 @@ class ModelDownloadWindow(Page):
         self._complete = True
         self.bar.setValue(STEPS)
         self.not_now.setHidden(True)
-        self._say(self._with_old(t("The speech model is downloaded and checked.") if self._running else
-                                 t("The speech model is downloaded and checked: press Start to begin.")), [], t("Close"))
+        self._say(self._with_old(self._in_place(downloaded=True)), [], t("Close"))
         self.ready.emit()

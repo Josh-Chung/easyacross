@@ -39,6 +39,12 @@ that carries no key and no text; an idle app sends nothing (Josh's choice B,
 2026-12-19). Each lookup and each warm-up is logged with the connections the
 provider has opened so far: the same number again means the connection held,
 a higher one that it had to be opened anew.
+
+A screen lookup (docs/screen-lookup.md) begins with a picture in place of a
+selection: its text is read on this PC, and from there on it is a lookup like
+any other. Its text may hold a misread letter, so its states say that it came
+from the screen, and the popup lets the user correct it: the corrected text is
+a new lookup, checked for private parts again.
 """
 
 import hashlib
@@ -75,6 +81,8 @@ READING = "reading"
 ASK_COPY = "ask copy"  # the offer to read by copying: COPY_YES (this once), COPY_ALWAYS or COPY_NO, default No
 COPYING = "copying"  # after the user's yes: reading by copying
 NOTHING_SELECTED = "nothing selected"
+NO_TEXT = "no text"  # no text was found in the picture of the screen
+SCREEN_FAILED = "screen failed"  # the picture could not be read: message says why
 UNREADABLE = "unreadable"
 PRIVATE = "private"  # asks: HIDE, SEND or CANCEL
 TOO_LONG = "too long"  # asks: TRANSLATE_ANYWAY, or nothing
@@ -112,13 +120,14 @@ class LookupState:
     chooses: str = ""  # the [languages] setting another choice changes: TRANSLATE_INTO or SECOND; "": no choice now
     private: tuple[PrivatePart, ...] = ()  # PRIVATE: where the private parts are in text
     lost: tuple[str, ...] = ()  # TRANSLATED: hidden parts whose marker the translation lost, to show after it
-    message: str = ""  # NO_TRANSLATOR: why
+    message: str = ""  # NO_TRANSLATOR or SCREEN_FAILED: why
     paid: bool = False  # TOO_LONG: the translator is a paid one
     cost: float | None = None  # TOO_LONG: estimated dollars, None when free or no price is known
     history_on: bool = False  # ASK_COPY: Windows' clipboard history is on
     cloud_sync_on: bool = False  # ASK_COPY: clipboard history syncs to the user's other devices
     copy: CopyNotes | None = None  # this lookup read by copying
     language: str = ""  # the one text is in, told with the outcome, to read it aloud; "": not known
+    from_screen: bool = False  # text was read from a picture of the screen, so it may be corrected
 
 
 @dataclass(frozen=True)
@@ -164,12 +173,14 @@ class Lookups:
                  may_copy: Callable[[int], bool] = copying.copy_allowed,
                  clipboard_state: Callable[[], tuple[bool, bool]] = clipboard_state,
                  remember: Callable = lambda section, key, value: None,
-                 save_lookup: Callable = lambda folder, text, translation, hidden: None):
+                 save_lookup: Callable = lambda folder, text, translation, hidden: None,
+                 read_picture: Callable = lambda picture: ""):
         self._settings, self._show, self._usage, self._notify = settings, show, usage, notify
         self._read, self._provider_for, self._key_of = read, provider_for, key_of
         self._copy, self._may_copy, self._clipboard_state = copy_selection, may_copy, clipboard_state
         self._remember = remember  # keeps a setting: the copy offer's Always
         self._save_lookup = save_lookup  # the lookups file's add()
+        self._read_picture = read_picture  # a picture of the screen -> its text (app/screen_text.py)
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lookup") if run is None else None
         self._run = run or self._pool.submit
         self._lock = threading.Lock()  # guards everything below
@@ -177,6 +188,7 @@ class Lookups:
         self._waiting: _Waiting | None = None
         self._sent: _Sent | None = None  # the newest lookup's, once it is answered
         self._notes: CopyNotes | None = None  # the newest lookup's, when it read by copying
+        self._from_screen = False  # the newest lookup's text comes from a picture of the screen
         self._translator = self._provider = None
         self._problem = ""
         self._built_for = None
@@ -188,12 +200,29 @@ class Lookups:
 
     def look_up(self, window: int = 0) -> None:
         """window: the program in front as the hotkey came; 0 when not known, and nothing is copied."""
-        with self._lock:
-            self._number += 1
-            number, self._waiting, self._began, self._notes = self._number, None, time.perf_counter(), None
-            self._sent = None
+        number = self._new_lookup(from_screen=False)
         self._show(LookupState(number, READING))
         self._run(lambda: self._after_reading(number, window))
+
+    def look_up_picture(self, picture) -> None:
+        """Look up the text in a picture of the screen, which is let go once it is read."""
+        number = self._new_lookup(from_screen=True)
+        self._show(LookupState(number, READING, from_screen=True))
+        self._run(lambda: self._after_picture(number, picture))
+
+    def correct(self, number: int, text: str) -> None:
+        """The user corrected the text of screen lookup number: look the corrected one up, as a new lookup."""
+        with self._lock:
+            if number != self._number or not self._from_screen:
+                return
+        self._check_private(self._new_lookup(from_screen=True), text)
+
+    def _new_lookup(self, from_screen: bool) -> int:
+        with self._lock:
+            self._number += 1
+            self._waiting, self._began, self._notes, self._sent = None, time.perf_counter(), None, None
+            self._from_screen = from_screen
+            return self._number
 
     def choose(self, number: int, choice: str) -> None:
         """The user's choice for lookup number: hide, send, translate anyway, an answer to the copy offer, or cancel."""
@@ -240,9 +269,9 @@ class Lookups:
     def _say(self, state: LookupState) -> bool:
         """Shows state if its lookup is still the newest; says whether it did."""
         with self._lock:
-            current, notes = state.number == self._number, self._notes
+            current, notes, from_screen = state.number == self._number, self._notes, self._from_screen
         if current:
-            self._show(replace(state, copy=notes) if notes else state)
+            self._show(replace(state, copy=notes, from_screen=from_screen))
         return current
 
     def _wait_for_choice(self, number: int, waiting: _Waiting) -> bool:
@@ -270,6 +299,17 @@ class Lookups:
                 self._say(LookupState(number, ASK_COPY, history_on=history_on, cloud_sync_on=cloud_sync_on))
         else:
             self._say(LookupState(number, UNREADABLE))
+
+    def _after_picture(self, number: int, picture) -> None:
+        try:
+            text = self._read_picture(picture)
+        except Exception as error:  # a damaged file, no memory: said, never a popup left waiting
+            self._say(LookupState(number, SCREEN_FAILED, message=str(error)))
+            return
+        if text:
+            self._check_private(number, text)
+        else:
+            self._say(LookupState(number, NO_TEXT))
 
     def _copy_and_check(self, number: int, window: int) -> None:
         began = time.perf_counter()
