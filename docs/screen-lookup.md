@@ -118,7 +118,7 @@ Everyone who uses lookups, on every PC the app runs on.
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-29,** accuracy checked as each kind's average.
 
 In short: Ctrl+Alt+R freezes the screen; a box is dragged; two small models on
 the PC read the text in it; from there it is an ordinary lookup, with Edit.
@@ -146,6 +146,8 @@ with the app's own code.
 - The lowest single sample was a Chinese book passage at 95%, below the URD's
   98%: marks such as "……" were lost, not words. The tiny reader also misread
   rare characters (愠, 罔).
+- PaddlePaddle's own files with their own settings, in the app's code, read the
+  same samples a little better: English 99.92%, YaHei 99.95%, in the same time.
 - Loading both models takes 0.17 s and reading adds about 115 MB of memory,
   nearly all given back afterwards.
 - Kindle, with its page open, can be captured: not black, not hidden.

@@ -124,6 +124,13 @@ url = "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.28.2/ThirdPart
 size = 325054
 sha256 = "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"
 
+# The Python package's own version; its license file is the same as the one above (checked 2026-12-29)
+[[files]]
+name = "onnxruntime-1.32.0-ThirdPartyNotices.txt"
+url = "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.32.0/ThirdPartyNotices.txt"
+size = 334795
+sha256 = "d8696258afcf9df7827a5e01d6b6d55ee9b461b4e82020f5f48242deb9cc2270"
+
 [[files]]
 name = "portaudio-LICENSE.txt"
 url = "https://raw.githubusercontent.com/PortAudio/portaudio/8b6d16f/LICENSE.txt"

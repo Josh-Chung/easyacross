@@ -20,7 +20,7 @@ ARCHIVE_PIN = "archive sha256 "  # a release archive's revision: this, then its 
 
 @dataclass(frozen=True)
 class ModelFile:
-    role: str  # encoder, decoder, joiner or tokens
+    role: str  # encoder, decoder, joiner or tokens; finder, reader or characters
     remote_path: str
     local_name: str
     size: int
@@ -34,7 +34,7 @@ class ModelSpec:
     license: str
     source: str
     revision: str
-    kind: str  # transducer, sense_voice, vad or punctuation
+    kind: str  # transducer, offline_transducer, sense_voice, vad, punctuation, text_finder or text_reader
     model_type: str
     feature_dim: int
     language_guess: str
@@ -121,8 +121,14 @@ def recognizers() -> list[ModelSpec]:
 
 
 def app_models() -> list[ModelSpec]:
-    """Every model the app itself uses: its recognizers and their helper, each once."""
-    return list({helper.key: helper for spec in recognizers() for helper in with_helpers(spec)}.values())
+    """Every model the app itself uses: its recognizers and their helper, each once, and the ones that read a screen."""
+    speech = {helper.key: helper for spec in recognizers() for helper in with_helpers(spec)}
+    return [*speech.values(), *screen_models()]
+
+
+def screen_models() -> list[ModelSpec]:
+    """The two that read the text in a picture of the screen: the finder, then the reader (docs/screen-lookup.md)."""
+    return [load_model_spec(key) for key in _model_list()["screen"]]
 
 
 def spoken_languages() -> tuple[str, ...]:
