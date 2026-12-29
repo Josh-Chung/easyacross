@@ -123,7 +123,7 @@ can come later if using it shows the need.
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2026-12-29; built 2026-12-30,** waiting for his try.
+**Status: confirmed by Josh, 2026-12-29; built, and tried by Josh 2026-12-30.**
 
 ### What was measured (Josh's PC, 2026-12-29)
 
