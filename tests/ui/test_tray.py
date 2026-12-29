@@ -10,7 +10,8 @@ from tests.ui.test_window_controls import grey
 
 ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line",
          "Lighter model for two languages", "Presets", "Show subtitle window", "Lock window", "Reset position", "Save transcript",
-         "Save audio (MP3)", "Save lookups", "Open save folder", "Lookups...", "Settings...", "Test my PC", "Quit"]
+         "Save audio (MP3)", "Save lookups", "Open save folder", "Look up from the screen",
+         "Lookups...", "Settings...", "Test my PC", "Quit"]
 
 
 def labels(tray):

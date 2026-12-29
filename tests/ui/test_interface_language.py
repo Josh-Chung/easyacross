@@ -325,19 +325,26 @@ def popup_states(no_translator: str = "") -> list:
             state(1, flow.TOO_LONG, "x" * 3000, paid=True), state(1, flow.TRANSLATING, "text"),
             state(1, flow.TRANSLATED, "text", "译文", "fr", "second", lost=(card,), copy=notes), state(1, flow.NOT_TRANSLATED, "text"),
             state(1, flow.ALREADY_YOURS, "text", into="fr", chooses="second"),
-            state(1, flow.PAUSED, "text"), state(1, flow.NO_TRANSLATOR, "text", message=no_translator)]
+            state(1, flow.PAUSED, "text"), state(1, flow.NO_TRANSLATOR, "text", message=no_translator),
+            state(1, flow.NO_TEXT, from_screen=True), state(1, flow.SCREEN_FAILED, message="…", from_screen=True),
+            state(1, flow.TRANSLATED, "text", "译文", "fr", "second", from_screen=True)]  # the last can be edited
 
 
 def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypatch):
     monkeypatch.setattr(translate, "load_key", lambda provider: None)
     _, no_key = translate.chosen_provider("microsoft")
-    popup = LookupPopup(copy=lambda text: None)
+    popup = LookupPopup(copy=lambda text: None, screen_hotkey=lambda: "Ctrl+Alt+R")
     texts = []
     try:
         for state in popup_states(no_key):
             popup.show_state(state)
-            texts += shown_texts(popup, [popup.selected, popup.translation, popup.language])  # the selection and its translation
-        assert english_left(texts, ["--set-key microsoft", "Win+V"]) == []  # a command and a key, as typed
+            # not the selection and its translation
+            theirs = [popup.selected.label, popup.translation.label, popup.language, popup.editor]
+            texts += shown_texts(popup, theirs)
+            if state.from_screen and state.kind == flow.TRANSLATED:
+                popup.edit()
+                texts += shown_texts(popup, theirs) + [popup.editor.accessibleName()]
+        assert english_left(texts, ["--set-key microsoft", "Win+V", "Ctrl+Alt+R"]) == []  # a command and a key, as typed
     finally:
         popup.close()
         popup.deleteLater()

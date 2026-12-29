@@ -264,7 +264,7 @@ def test_launch_takes_the_hotkeys_and_starts_no_session_unless_asked(app, qapp):
     app.launch()
     settle(app, qapp)
     assert app.hotkeys.registered == {"start_stop_session": "Ctrl+Alt+S", "toggle_microphone": "Ctrl+Alt+M",
-                                      "lookup": "Ctrl+Alt+T"}
+                                      "lookup": "Ctrl+Alt+T", "screen_lookup": "Ctrl+Alt+R"}
     assert any("Ctrl+Alt+H" in text for text in app.messages)  # the user picks another
     assert [name for name, text in problems if text] == ["show_hide_window"]  # shown beside its field too
     assert app.window.isVisible() and app.sessions.log == []  # SE1: opens stopped
@@ -562,6 +562,9 @@ def test_the_lookup_hotkey_asks_for_a_lookup_with_or_without_a_session(app, qapp
     app.lookup_asked.connect(lambda: asked.append(True))
     app.hotkeys.pressed.emit("lookup")
     assert asked == [True] and app.sessions.log == []
+    app.screen_lookup_asked.connect(lambda: asked.append("screen"))
+    app.hotkeys.pressed.emit("screen_lookup")  # Ctrl+Alt+R (docs/screen-lookup.md)
+    assert asked == [True, "screen"] and app.sessions.log == []
 
 
 def test_the_microphone_hotkey_switches_the_microphone_as_a_click_on_mic_does(app, qapp):

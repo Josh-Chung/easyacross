@@ -20,7 +20,7 @@ ARCHIVE_PIN = "archive sha256 "  # a release archive's revision: this, then its 
 
 @dataclass(frozen=True)
 class ModelFile:
-    role: str  # encoder, decoder, joiner or tokens
+    role: str  # encoder, decoder, joiner or tokens; finder, reader or characters
     remote_path: str
     local_name: str
     size: int
@@ -34,13 +34,14 @@ class ModelSpec:
     license: str
     source: str
     revision: str
-    kind: str  # transducer, sense_voice, vad or punctuation
+    kind: str  # transducer, offline_transducer, sense_voice, vad, punctuation, text_finder or text_reader
     model_type: str
     feature_dim: int
     language_guess: str
     files: tuple[ModelFile, ...]
     punctuation: str = ""  # key of the punctuation model a candidate needs
     vad: str = ""  # key of the voice activity detector a candidate needs
+    finder: str = ""  # key of the model that finds the text a text reader reads
     chunk_seconds: float = CHUNK_SECONDS  # the audio the model takes at a time (RE2)
     lead_seconds: float = 0.0  # the audio it wants beyond a piece before it starts on it: the first step is this much longer
     blank_penalty: float = 0.0  # above 0, the model writes nothing less readily (sherpa-onnx)
@@ -97,6 +98,7 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
         files=tuple(ModelFile(**file) for file in entry["files"]),
         punctuation=entry.get("punctuation", ""),
         vad=entry.get("vad", ""),
+        finder=entry.get("finder", ""),
         chunk_seconds=entry.get("chunk_seconds", CHUNK_SECONDS),
         lead_seconds=entry.get("lead_seconds", 0.0),
         blank_penalty=entry.get("blank_penalty", 0.0),
@@ -110,8 +112,9 @@ def load_model_spec(key: str | None = None) -> ModelSpec:
 
 
 def with_helpers(spec: ModelSpec) -> list[ModelSpec]:
-    """The model, then the helper model it needs to run in the app: re-reading's voice detector."""
-    return [spec] + ([load_model_spec(spec.vad)] if spec.vad else [])
+    """The model, then the helper model it needs to run in the app: re-reading's voice detector, or a screen
+    reader's finder."""
+    return [spec] + [load_model_spec(key) for key in (spec.vad, spec.finder) if key]
 
 
 def recognizers() -> list[ModelSpec]:
@@ -121,8 +124,14 @@ def recognizers() -> list[ModelSpec]:
 
 
 def app_models() -> list[ModelSpec]:
-    """Every model the app itself uses: its recognizers and their helper, each once."""
-    return list({helper.key: helper for spec in recognizers() for helper in with_helpers(spec)}.values())
+    """Every model the app itself uses: its recognizers and their helper, each once, and the ones that read a screen."""
+    speech = {helper.key: helper for spec in recognizers() for helper in with_helpers(spec)}
+    return [*speech.values(), *screen_models()]
+
+
+def screen_models() -> list[ModelSpec]:
+    """The two that read the text in a picture of the screen: the finder, then the reader (docs/screen-lookup.md)."""
+    return [load_model_spec(key) for key in _model_list()["screen"]]
 
 
 def spoken_languages() -> tuple[str, ...]:

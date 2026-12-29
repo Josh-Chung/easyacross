@@ -33,3 +33,6 @@ winrt-Windows.ApplicationModel.DataTransfer
 
 # Read aloud: Windows' own voices, through the same bindings (MIT)
 winrt-Windows.Media.SpeechSynthesis
+
+# Screen lookup: runs the two models that read a picture of the screen (MIT)
+onnxruntime

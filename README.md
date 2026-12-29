@@ -58,6 +58,9 @@ translation keys, Test my PC and saved files, one screen per task.
   translates it again into another language. Speaker buttons read the text
   and its translation aloud, slowly if you like. A history of this run's
   lookups, and a daily lookups file, off by default.
+- **Look up text you cannot select.** Press Ctrl+Alt+R and drag a box around
+  it: a Kindle page, code, a picture in a chat. It is read on your PC, the
+  picture goes nowhere, and **Edit** corrects a misread letter.
 - **In English or Chinese.** The app's own words -- menus, settings,
   notices, the installer -- follow Windows' display language: English,
   Simplified or Traditional Chinese. A setting picks one instead.
@@ -327,9 +330,15 @@ Windows 10 22H2 or Windows 11, x64.
    ([read aloud](docs/read-aloud.md)). A gray button means Windows has no
    voice for that language: add one in Windows Settings, Time & language,
    Speech.
+   For text you cannot select, press Ctrl+Alt+R (or **Look up from the
+   screen** in the tray menu): the screen freezes, and you drag a box around
+   the text; Esc cancels. The text is read from that picture on this PC and
+   then translated like any lookup; the picture stays in memory and is let
+   go at once. **Edit** corrects what was misread. The first use offers a
+   23 MB download, once ([screen lookup](docs/screen-lookup.md)).
    Right-click the
    tray icon for the rest: the two sources, **One sentence per line**, **Show subtitle window**, **Lock window** (click-through),
-   saving a transcript, MP3 or lookups, **Lookups...**, **Settings...**, **Test my PC** and **Quit**.
+   saving a transcript, MP3 or lookups, **Look up from the screen**, **Lookups...**, **Settings...**, **Test my PC** and **Quit**.
 
    **Test my PC** checks whether this PC keeps up with live subtitles, and
    says what to change. It runs the speech model on a public test slice

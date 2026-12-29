@@ -51,7 +51,7 @@ def style_sheet() -> str:
     control = f"background: {c['surface_control']}; color: {c['text_settings']}; border: none; border-radius: {radius}px;"
     return (
         f"QWidget {{ background: {c['surface_settings']}; color: {c['text_settings']}; }}"
-        f" QComboBox, QSpinBox, QLineEdit {{ {control} padding: {pad}px {gap}px; }}"
+        f" QComboBox, QSpinBox, QLineEdit, QPlainTextEdit {{ {control} padding: {pad}px {gap}px; }}"
         f" QComboBox::drop-down {{ border: none; width: {wide}px; }}"
         f" QComboBox QAbstractItemView {{ background: {c['surface_control']}; color: {c['text_settings']}; outline: 0;"
         f" selection-background-color: {c['accent_control']}; selection-color: {c['text_on_accent']}; }}"
@@ -200,6 +200,7 @@ class HelpText(QLabel):
     def say_lines(self, lines: list[str]) -> None:
         """Shown with one paragraph per line; hidden when there are none."""
         self.setText("".join(_rich(line) for line in lines))
+        self.setMinimumHeight(0)  # the last text's: Qt never measures the new one shorter than it
         # a layout short of room scrolls; it never clips. Empty, Qt's answer is -1, which it refuses (and says so)
         self.setMinimumHeight(self.heightForWidth(self.width()) if lines else 0)
         self.setHidden(not lines)
@@ -218,6 +219,7 @@ class WarningText(QLabel):
 
     def say(self, problems: list[str]) -> None:
         self.setText("".join(_rich(problem, t("Warning:")) for problem in problems))
+        self.setMinimumHeight(0)  # as in HelpText
         self.setMinimumHeight(self.heightForWidth(self.width()) if problems else 0)
         self.setHidden(not problems)
 

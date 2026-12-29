@@ -33,11 +33,15 @@ pin the exact versions; when a version changes, re-check its row.
 | jaraco.context | 6.1.2 | MIT (PyPI, read 2026-12-10) | Needed by keyring |
 | jaraco.functools | 4.6.0 | MIT (PyPI, read 2026-12-10) | Needed by keyring |
 | jiter | 0.19.0 | MIT (PyPI, read 2026-12-10) | Needed by anthropic and openai |
+| flatbuffers | 26.12.11 | Apache-2.0 (PyPI, read 2026-12-29) | Needed by onnxruntime |
 | keyring | 25.7.0 | MIT (PyPI, read 2026-12-10) | Windows Credential Manager, one entry per provider's key (TR9) |
 | more-itertools | 11.2.1 | MIT (PyPI, read 2026-12-10) | Needed by the jaraco packages |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | |
 | openai | 3.66.0 | Apache-2.0 (PyPI, read 2026-12-10) | OpenAI-compatible connector (TR5), OpenAI's official SDK |
+| onnxruntime | 1.32.0 | MIT (PyPI, read 2026-12-29) | Runs the two models that read the text in a picture of the screen (docs/screen-lookup.md F2). Its wheel keeps its license texts outside the package record, so they are pinned in `packaging/licenses.toml` |
 | opentelemetry-api | 1.46.1 | Apache-2.0 (PyPI, read 2026-12-10) | Needed by anthropic: the tracing interface only, which does nothing without the separate OpenTelemetry SDK; that SDK is not installed, so nothing is traced or sent (B1) |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | Needed by onnxruntime; PyInstaller uses it too |
+| protobuf | 7.37.1 | BSD-3-Clause (PyPI, read 2026-12-29) | Needed by onnxruntime |
 | PyAudioWPatch | 0.2.12.9 | Apache-2.0 | WASAPI capture, loopback included. PortAudio is compiled into its `_portaudiowpatch.cp312-win_amd64.pyd` (see the next table) |
 | PySide6-Essentials | 6.12.1 | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only (used under LGPL-3.0) (PyPI, re-read 2026-12-10) | Essentials only (Qt Core, GUI, Widgets). PySide6-Addons, -WebEngine and -Pdf are left out: Qt states some add-on modules are GPL-only, which would force GPL on the app (https://www.qt.io/licensing/open-source-lgpl-obligations). LGPL duties: ship the license text, offer the source, keep the libraries as replaceable files (PK4) |
 | pydantic | 2.14.4 | MIT (PyPI, read 2026-12-10) | Needed by anthropic and openai |
@@ -89,7 +93,6 @@ Their own dependencies are recorded here when they enter a lock file.
 | altgraph | 0.17.5 | MIT |
 | colorama | 0.4.6 | BSD (PyPI classifier) |
 | iniconfig | 2.3.1 | MIT |
-| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
 | pefile | 2024.8.26 | MIT |
 | pluggy | 1.7.0 | MIT |
 | pygments | 2.21.0 | BSD-2-Clause |
@@ -131,6 +134,7 @@ languages, both with Silero VAD.
 | X-ASR-zh-en, streaming, 480 ms chunks (int8 conversion by sherpa-onnx, 2026-06-05) | Apache-2.0 (the original's model card, read 2026-12-09; the conversion states no license of its own) | sherpa-onnx GitHub release `asr-models`, `sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2`, 133,895,136 bytes, SHA-256 `fa5f63d618e5a01526e275a358bb7772e403f84808a4769fba52cffd8160bf74` | The app's model for English and Chinese (issue #2); downloaded, not shipped |
 | NVIDIA Nemotron 3.5 ASR Streaming 0.6B, 560 ms chunks (int8 conversion by sherpa-onnx, 2026-06-11) | OpenMDW-1.1 (the original's model card and https://openmdw.ai/license/1-1/, read 2026-12-20): free to use and pass on, with the license and notices kept; the conversion names the original and states no license of its own | https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11, revision `ab43d895f5985b1bbab8b6eac8607fcdc05343f3`; original https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b, revision `ea30d66debe3740a08b573244286791d423d6b3e` | The app's model for Arabic, Hindi, Turkish and Vietnamese, and to detect the spoken language (issue #2); downloaded, not shipped |
 | NVIDIA Parakeet TDT 0.6B v3 (int8 conversion by sherpa-onnx, release asset of 2026-12-24) | CC BY 4.0 (the original's model card, and the conversion's card, which names NVIDIA as the trainer and this license; read 2026-12-25): free to use, change and share with credit, a link to the license, and a note of changes. The name credits NVIDIA, and says what was changed | sherpa-onnx GitHub release `asr-models`, `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2`, 488,343,609 bytes, SHA-256 `daf34ca320386195087cf4a8fe1080b50cc3da2a5648a6a06291f69be5ca18e8`; original https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3, revision `541d1f99c6b0c3cd0b11a95167540bb8edefd82b`; license https://creativecommons.org/licenses/by/4.0/ | The app's model for English alone and eight European languages, re-read (issue #2); downloaded, not shipped |
+| PP-OCRv6 tiny finder and small reader (PaddlePaddle), the ONNX files | Apache-2.0 (both model cards on Hugging Face, `PaddlePaddle/PP-OCRv6_tiny_det_onnx` and `PaddlePaddle/PP-OCRv6_small_rec_onnx`, read 2026-12-29) | Those two repositories, pinned in `recognition/models.toml`; downloaded by the app when a screen is first read, never bundled |
 | FLEURS (Google), the start of the test split in Japanese, Korean, French, English and Mandarin | CC BY 4.0 (Hugging Face dataset card, read 2026-12-20) | https://huggingface.co/datasets/google/fleurs, revision `70bb2e84b976b7e960aa89f1c648e09c59f894dd` | Test set for the model of many languages (`tools/measure_languages.py`) and the re-read models (`tests/recognition/test_rereading_models.py`); in the data folder only, never shipped |
 | LibriVox: Lu Xun, 呐喊 (Call to Arms), 自序, read by Jing Li | Public Domain Mark 1.0 (archive.org metadata, read 2026-12-09) | archive.org item `call_to_arms_jl_librivox` | 5.25 s inside the shipped test WAV (`tests/fixtures/README.md`) |
 | LibriVox: Abraham Lincoln, The Gettysburg Address, read by AMB | Public Domain Mark 1.0 (archive.org metadata, read 2026-12-09) | archive.org item `gettysburgaddress_150anniv_1311_librivox` | 6.4 s inside the shipped test WAV |

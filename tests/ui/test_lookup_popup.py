@@ -6,7 +6,7 @@ from ctypes import wintypes
 import pytest
 import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QFontMetrics, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -140,18 +140,68 @@ def test_while_paused_the_popup_offers_the_switch_window(popup):
 ])
 def test_each_dead_end_says_what_happened_in_words(popup, state, words):
     popup.show_state(state)
-    assert words in popup.message.text() and buttons_shown(popup) == []
+    no_selection = state.kind in (NOTHING_SELECTED, UNREADABLE)  # read it from the screen instead (Josh, 2026-12-29)
+    assert words in popup.message.text() and buttons_shown(popup) == (["Read it from the screen"] if no_selection else [])
 
 
-def test_the_selected_text_shows_at_most_six_lines(popup):
-    ten_lines = "\n".join(f"line {n}" for n in range(1, 11))
-    kept = lookup_popup.first_lines(ten_lines, popup.selected.font(), measure())
-    assert kept == "\n".join(f"line {n}" for n in range(1, 7)) + "…"
+@pytest.mark.parametrize("kind", [ASK_COPY, NOTHING_SELECTED, UNREADABLE])
+def test_read_it_from_the_screen_asks_for_the_box(popup, kind):
+    asked = []
+    popup.screen_asked.connect(lambda: asked.append(True))
+    popup.show_state(LookupState(4, kind))
+    click(popup, "Read it from the screen")
+    assert asked == [True] and popup.choices == []
 
-    paragraph = "word " * 400
-    kept = lookup_popup.first_lines(paragraph, popup.selected.font(), measure())
-    assert kept.endswith("…") and len(kept) < len(paragraph)
-    assert lookup_popup.first_lines("short", popup.selected.font(), measure()) == "short"
+
+def test_after_a_longer_message_the_popup_is_as_small_as_a_new_one(popup):
+    short = LookupState(1, NOTHING_SELECTED)
+    popup.show_state(short)
+    size = popup.size()
+    popup.show_state(LookupState(2, ASK_COPY, history_on=True, cloud_sync_on=True))
+    assert popup.height() > size.height()
+    popup.show_state(short)
+    assert popup.size() == size
+
+
+def test_a_long_text_and_a_long_translation_are_whole_and_scroll(popup):
+    """Josh, 2026-12-29: the hidden part of a long text may hold the mistake to correct."""
+    text, translation = ("\n".join(f"{word} {n}" for n in range(1, 61)) for word in ("line", "行"))
+    popup.show_state(LookupState(1, TRANSLATED, text, translation, "zh-Hans"))
+    for shown, last, lines in ((popup.selected, "line 60", 6), (popup.translation, "行 60", 10)):
+        assert last in shown.text() and shown.scrolls()
+        assert shown.height() <= QFontMetrics(shown.label.font()).lineSpacing() * lines < shown.label.height()
+        bar = shown.verticalScrollBar()
+        popup.show()
+        QTest.qWait(1)
+        assert bar.maximum() == shown.label.height() - shown.viewport().height()  # to the very last line
+        bar.setValue(bar.maximum())
+    popup.show_state(LookupState(2, TRANSLATED, "short", "短", "zh-Hans"))
+    assert not popup.selected.scrolls() and popup.selected.height() == popup.selected.label.height()
+    popup.show_state(LookupState(3, TRANSLATED, text, translation, "zh-Hans"))
+    assert popup.selected.verticalScrollBar().value() == 0  # the next text from its start
+
+
+def test_a_private_part_far_down_is_marked_too(popup):
+    text = "word\n" * 30 + CARD
+    popup.show_state(LookupState(1, PRIVATE, text, private=tuple(find_private(text))))
+    assert f"<b><u>{CARD}</u></b>" in popup.selected.text()
+
+
+def test_a_whole_book_selected_is_shown_in_part(popup):
+    popup.show_state(LookupState(1, TOO_LONG, "word " * 200_000))
+    assert popup.selected.text().endswith("…") and len(popup.selected.text()) < 21_000
+
+
+@pytest.mark.parametrize("box, expected", [
+    ((100, 100, 300, 200), (100, 312)),  # below the box
+    ((100, 500, 300, 250), (100, 188)),  # near the bottom, as a picture in a chat: above it, not over it
+    ((100, 50, 300, 700), (412, 50)),  # tall: right of it
+    ((600, 50, 390, 700), (188, 50)),  # tall and at the right: left of it
+    ((50, 20, 900, 700), (50, 500)),  # nearly the whole screen: over as little of it as can be
+])
+def test_the_popup_sits_beside_the_box_drawn_on_the_screen(box, expected):
+    corner = (box[0] + box[2], box[1] + box[3])  # the pointer, as the drag ends
+    assert popup_place(corner, (400, 300), (0, 0, 1000, 800), 12, box) == expected
 
 
 @pytest.mark.parametrize("pointer, size, expected", [
@@ -162,6 +212,41 @@ def test_the_selected_text_shows_at_most_six_lines(popup):
 ])
 def test_the_popup_opens_by_the_pointer_and_inside_the_work_area(pointer, size, expected):
     assert popup_place(pointer, size, (0, 0, 1000, 800), 12) == expected
+
+
+@pytest.mark.parametrize("box", [(0, 0, 500, 650), (100, 100, 300, 200), (100, 500, 300, 250), (600, 50, 390, 700)])
+def test_the_popup_stays_on_its_side_of_the_box_as_the_translation_comes_in(box):
+    """Josh, 2026-12-29: a box over most of the left half; the popup opened below it, then went to its right."""
+    small, full = (popup_place((0, 0), (400, height), (0, 0, 1000, 800), 12, box, grows_to=380) for height in (90, 380))
+    if box[1] == 500:  # above the box: its lower edge stays
+        assert small[0] == full[0] and small[1] + 90 == full[1] + 380 == 488
+    else:
+        assert small == full
+    if box[3] == 650:
+        assert small == (512, 0)  # right of it from the start
+
+
+def test_a_selection_s_popup_stays_on_its_side_of_the_pointer_too():
+    small, full = (popup_place((300, 500), (400, height), (0, 0, 1000, 800), 12, grows_to=380) for height in (90, 380))
+    assert small[1] + 90 == full[1] + 380 == 488
+    assert popup_place((300, 350), (400, 90), (0, 0, 1000, 700), 12, grows_to=380) == (312, 362)  # room on neither side
+
+
+def test_the_room_kept_is_the_full_popup_s_height(popup):
+    long = "word " * 1000
+    popup.show_state(LookupState(1, TRANSLATED, long, long, "en", "second"))
+    assert abs(popup._tallest() - popup.height()) <= 12
+
+
+def test_without_a_selection_the_screen_hotkey_is_told_as_it_is_set(qapp):
+    """Josh, 2026-12-29: the program probably does not share its selected text."""
+    made = LookupPopup(screen_hotkey=lambda: "Ctrl+Alt+J")
+    for kind in (NOTHING_SELECTED, UNREADABLE):
+        made.show_state(LookupState(1, kind))
+        assert "Ctrl+Alt+J" in made.message.text() and "draw a box" in made.message.text()
+    made.show_state(LookupState(1, PAUSED, "text"))
+    assert "Ctrl+Alt+J" not in made.message.text()
+    made.deleteLater()
 
 
 def test_the_popup_shows_at_once_but_takes_the_keyboard_only_when_told(popup, qapp):
@@ -181,7 +266,8 @@ def test_the_copy_offer_says_what_copying_does(popup, qapp):
     popup.open_at(QPoint(200, 200))
     popup.show_state(LookupState(4, ASK_COPY, history_on=True, cloud_sync_on=False))
 
-    assert buttons_shown(popup) == ["Read it by copying", "Always read it by copying", "Don't copy"]
+    assert buttons_shown(popup) == ["Read it by copying", "Read it from the screen", "Always read it by copying", "Don't copy"]
+    assert "the clipboard is not used" in popup.message.text()
     words = popup.message.text()
     assert "on the clipboard for a moment" in words and "removed from clipboard history" in words
     assert "oldest unpinned entry" in words and "other devices" not in words

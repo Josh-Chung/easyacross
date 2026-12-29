@@ -100,8 +100,9 @@ def test_the_microphone_hotkey_has_its_own_row_beside_the_other_two(page):
 
 def test_the_lookup_hotkey_has_its_own_row_after_the_others(page):
     """Issue #7: Ctrl+Alt+T looks up the selection, changed like the other hotkeys."""
-    assert list(page.hotkey_edits) == ["start_stop_session", "show_hide_window", "toggle_microphone", "lookup"]
-    assert shown(page, "lookup") == "Ctrl+Alt+T"
+    assert list(page.hotkey_edits) == ["start_stop_session", "show_hide_window", "toggle_microphone", "lookup",
+                                       "screen_lookup"]
+    assert shown(page, "lookup") == "Ctrl+Alt+T" and shown(page, "screen_lookup") == "Ctrl+Alt+R"
 
 
 def test_a_recorded_combination_is_said_in_the_hotkeys_own_words(page):

@@ -1,7 +1,6 @@
 # The speech model download window (ui/model_download_window.py, app/model_download.py), Simplified Chinese.
 # Terms: ../terms.toml.
 "Speech model - {app}" = "语音模型 - {app}"
-"Speech model" = "语音模型"
 "Subtitles are recognized on this PC, so what you hear and say never leaves it. That needs a speech model, downloaded once. Nothing is downloaded until you click Download." = "字幕在这台电脑上识别，你听到和说出的内容不会离开它。为此需要一个语音模型，只需下载一次。在你点击“下载”之前，不会下载任何内容。"
 "From" = "来源"
 "Saved in" = "保存位置"
@@ -26,3 +25,8 @@
 "This one recognizes {languages}." = "此模型识别{languages}。"
 "The speech model is in place." = "语音模型已就绪。"
 "The speech model is downloaded and checked." = "语音模型已下载并校验完毕。"
+
+# Screen lookup (docs/screen-lookup.md F4)
+"Screen reading - {app}" = "屏幕取词 - {app}"
+"Reading text from the screen happens on this PC, so the picture never leaves it. That needs a small model, downloaded once. Nothing is downloaded until you click Download." = "屏幕上的文字在这台电脑上识别，所以截图永远不会离开它。这需要一个小模型，只下载一次。点击“下载”之前，不会下载任何内容。"
+"The model is in place: look up from the screen again." = "模型已就绪：请再次使用屏幕取词翻译。"

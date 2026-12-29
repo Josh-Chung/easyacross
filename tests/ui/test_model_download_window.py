@@ -244,3 +244,14 @@ def test_closing_the_window_stops_a_copy_and_the_folder_stays(make_choosing, tmp
     window.close()
     works.pop()()
     assert models.models_root() == tmp_path / "data" / "models" and window.action.isEnabled()
+
+
+def test_the_screen_reader_s_download_says_what_it_is_for_and_its_whole_size(make, monkeypatch, tmp_path):
+    """docs/screen-lookup.md F4: 23 MB for two small models, said as one."""
+    monkeypatch.setattr(models, "models_root", lambda: tmp_path)  # this PC may have them already
+    window = make()
+    window._planner = lambda asked, failing=(): plan_download(asked, failing=failing, free=plenty)
+    window.open(spec=models.screen_models()[1])
+    assert "Screen reading" in window.windowTitle() and "never leaves it" in window.why.text()
+    assert window.size.text() == "23 MB" and window.server.requests == []
+    assert window._in_place(downloaded=True) == "The model is in place: look up from the screen again."

@@ -42,7 +42,8 @@ NAME = "THIRD-PARTY-NOTICES.txt"
 # Packages whose installed copy does not carry the right text by itself.
 # LGPL-3.0 is written as additions to the GPL-3.0, so the two travel together.
 LGPL = ["lgpl-3.0.txt", "gpl-3.0.txt"]
-TEXTS_INSTEAD = {"pyside6-essentials": LGPL, "shiboken6": LGPL}  # their wheels hold only Qt's commercial license
+TEXTS_INSTEAD = {"pyside6-essentials": LGPL, "shiboken6": LGPL,  # their wheels hold only Qt's commercial license
+                 "onnxruntime": ["onnxruntime-LICENSE.txt", "onnxruntime-1.32.0-ThirdPartyNotices.txt"]}
 TEXTS_ADDED = {"lameenc": ["gpl-3.0.txt"]}  # its own file is the LGPL-3.0
 SAME_TEXTS_AS = {"sherpa-onnx-core": "sherpa-onnx"}  # the same project's native part; its wheel has no license file
 LICENSE_FILE = re.compile(r"(LICEN[CS]E|COPYING|NOTICE)", re.IGNORECASE)
