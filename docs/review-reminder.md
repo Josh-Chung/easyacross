@@ -137,7 +137,8 @@ phone, a number on the tray icon, and a wake-up while the app is closed.
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2026-12-30; built 2026-12-30,** waiting for his try.
+**Status: confirmed by Josh, 2026-12-30; built and tried by him
+the same day.**
 
 ### What was measured (Josh's PC, 2026-12-30)
 
@@ -286,6 +287,8 @@ that mark, and never writes it.
   icon: the program file had none of its own. The build now draws the tray's mark
   into both programs (`packaging/make_icon.py`), so Explorer and the Start menu show
   it too.
+- In the clean Sandbox, 0.5.0 updated to this build: the startup entry stayed, and
+  uninstalling removed it.
 
 ### Boundaries and targets
 
