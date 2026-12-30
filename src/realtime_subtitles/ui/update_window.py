@@ -82,13 +82,16 @@ class UpdateWindow(Page):
             self.version.setText(f"{release.version}  ·  {day(release)}")
             self.size.setText(megabytes(release.size))
             self.notes.show_text(news([release] if self._older else between or [release]), settings_font("body"))
-            self.warning.say([t("{version} is older than {own}, and may not understand what {own} saved. Your settings, "
-                                "presets and cards are copied first, into the folder before-going-back beside them.",
+            self.warning.say([t("{version} is an older version. Settings and cards that you changed in {own} may not work "
+                                "in it. So the app first saves a copy of your settings, presets and cards, in the folder "
+                                "before-going-back. You can update to {own} again at any time.",
                                 version=release.version, own=self._own)] if self._older else [])
             self.update_button.setText(t("Go back to {version}", version=release.version) if self._older else t("Update"))
             self.skip.setVisible(offered and not self._older)
             self._show_working(False)
-            self.status.say(t("The app closes, updates itself and opens again. Your settings, keys and saved files stay."))
+            self.status.say(t("The app closes, goes back to {version} and opens again. Your keys and saved files stay.",
+                              version=release.version) if self._older else
+                            t("The app closes, updates itself and opens again. Your settings, keys and saved files stay."))
         self.adjustSize()
         self.show()
         self.raise_()

@@ -140,7 +140,7 @@ class Updates(QObject):
                 or self._kept.version("told") == release.version):
             return
         self._kept.keep(told=release.version)
-        self._notice = t("EasyAcross {version} is ready. Click to see what is new.", version=release.version)
+        self._notice = t("A new version is available: EasyAcross {version}. Click to see what is new.", version=release.version)
         self._say(self._notice)
 
     def said(self, text: str) -> None:

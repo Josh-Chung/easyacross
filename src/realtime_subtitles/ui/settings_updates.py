@@ -82,7 +82,8 @@ class UpdatesPage(Page):
             self.status.say(t("Checking..."))
         else:
             newest = self._releases[0] if self._releases else None
-            self.status.say("" if newest is None else t("The newest version is {version}.", version=newest.version)
+            self.status.say("" if newest is None else t("A new version is available: {version}. You use {own}. Click Install... below to see what is new. "
+                              "Nothing changes until you click Update there.", version=newest.version, own=self._own)
                             if newest.newer_than(self._own) else t("You have the newest version."))
 
     def show_problem(self, text: str) -> None:

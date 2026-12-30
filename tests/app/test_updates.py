@@ -13,7 +13,7 @@ from realtime_subtitles.updates.kept import Kept
 from realtime_subtitles.updates.releases import LIST
 from tests.updates.made_up import KEY, GitHub
 
-READY = "EasyAcross 0.7.0 is ready. Click to see what is new."
+READY = "A new version is available: EasyAcross 0.7.0. Click to see what is new."
 
 
 class World:

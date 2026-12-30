@@ -36,9 +36,9 @@ Josh's choices (2026-12-30):
 
 1. Once a day at most, while it runs, the app asks GitHub which versions of
    EasyAcross are released.
-2. When there is a newer one, one Windows notice says so: "EasyAcross 0.7.0 is
-   ready." Clicking it opens the update window. One notice for each version, and
-   none during a session: it waits until the session stops.
+2. When there is a newer one, one Windows notice says so: "A new version is
+   available: EasyAcross 0.7.0." Clicking it opens the update window. One notice for
+   each version, and none during a session: it waits until the session stops.
 3. While a newer version waits, the tray menu has **Update to 0.7.0...**, which opens
    the same window.
 4. A switch in Settings, **Tell me about new versions**, on by default. With it off,

@@ -55,7 +55,7 @@ def test_several_missed_versions_show_what_is_new_in_each(qapp):
 
 def test_an_older_version_warns_and_cannot_be_skipped(window):
     window.open(OLD, RELEASES, offered=False)
-    assert "0.6.0 is older than 0.7.0" in window.warning.text() and window.skip.isHidden()
+    assert "0.6.0 is an older version." in window.warning.text() and "Your settings" not in window.status.text() and window.skip.isHidden()
     assert window.update_button.text() == "Go back to 0.6.0" and window.later.text() == "Cancel"
     assert window.notes.text().startswith("• Faster 0.6.0.")
 
@@ -128,7 +128,7 @@ def test_the_page_says_how_a_check_went(qapp):
     assert not page.check_button.isEnabled()
     page.show_versions(RELEASES)
     page.show_checking(False)
-    assert page.check_button.isEnabled() and "The newest version is 0.8.0." in page.status.text()
+    assert page.check_button.isEnabled() and "A new version is available: 0.8.0. You use 0.7.0." in page.status.text()
     page.show_versions(RELEASES[1:])
     page.show_checking(False)
     assert "You have the newest version." in page.status.text()
