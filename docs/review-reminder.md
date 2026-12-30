@@ -68,9 +68,10 @@ Josh's choices (2026-12-30):
 
 **Showing and hiding the subtitle window**
 
-13. The window has a **Hide** button in its top right corner, always there while the
-    window is unlocked (Josh, 2026-12-30): at every width, in every theme, during a
-    session too, with or without the mouse over the window. It does
+13. The window has a **Hide** button in its top right corner, always there, at every
+    width and during a session too, with two exceptions (Josh, 2026-12-30): a locked
+    window, and the theme Outline only during a session while the mouse is not over
+    the window. It does
     what Ctrl+Alt+H does today: the window goes, and the app stays in the tray.
 14. Hiding never stops a session: subtitles are still made, and saved where saving
     is on. The button's tooltip says that the app keeps running, and how to bring
@@ -222,7 +223,7 @@ that mark, and never writes it.
 - In a narrow window the row gives way, never **Hide**: **Presets** moves into the
   language menu, as today, a little sooner than now.
 - The theme Outline only clears its buttons away during a session until the mouse is
-  over the window. **Hide** stays there too, alone.
+  over the window, and **Hide** goes and comes back with them.
 - Locked, the window lets every click through to what is behind it, so no button can
   work there, and none shows.
 - The first click also shows that as a notice, once; `review_reminder.json` keeps
@@ -275,7 +276,7 @@ that mark, and never writes it.
   the switch on, and turning the app off in Windows' own list.
 - Every new word and state in the check for English left in Chinese; **Hide**
   seen and clicked at every width, in every theme, with and without a session, in
-  three languages.
+  three languages, and gone in its two exceptions only.
 
 ### Boundaries and targets
 
