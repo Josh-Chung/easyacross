@@ -34,6 +34,12 @@ EasyAcross（易达意）为电脑播放的所有声音和麦克风听到的声�
 3. 安装不需要管理员权限：它只为你一个人安装，装在你自己的文件夹（`%LOCALAPPDATA%\Programs\EasyAcross`）里，并在开始菜单里添加 **EasyAcross**。
 4. 最后一步，保持勾选 **运行 EasyAcross**，然后点击 **完成**。
 
+**怎样确认这是真正的 EasyAcross？** 自己运行安装程序时，电脑上没有任何东西能替你判断，已经装好的 EasyAcross 也不能。所以：
+
+- 只从 [github.com/Josh-Chung/easyacross/releases](https://github.com/Josh-Chung/easyacross/releases) 下载，不要使用聊天或邮件里的链接。
+- 想检查别人发给你的安装文件：打开 PowerShell，输入 `Get-FileHash`、一个空格，再输入用引号括起来的文件路径。它显示的那一长串字符，必须和 Releases 页面上该版本说明末尾的 **SHA-256** 相同，不区分大小写。如果不同，请不要运行这个文件。
+- 从 0.6.0 版开始，请在软件里更新（见第 10 节）。它会替你检查每个新版本的签名。
+
 **如果 Windows 直接阻止，而且没有"仍要运行"：** 这是智能应用控制（Smart App Control），出现在一些新安装的 Windows 11 电脑上。它会阻止未签名的应用，除非微软的服务已经信任这个应用，而且没有办法单独放行某一个应用（微软的[智能应用控制常见问题](https://support.microsoft.com/en-us/windows/smart-app-control-frequently-asked-questions-285ea03d-fa88-4d56-882e-6698afdb7003)和[应用和浏览器控制](https://support.microsoft.com/zh-cn/windows/security/windows-security/app-browser-control-in-the-windows-security-app)页面，2026-12-13 查阅）。查看它是否开启：打开 **Windows 安全中心**，进入 **应用和浏览器控制**，再点击 **智能应用控制设置**。状态会显示为 **开**、**评估模式**（评估期间不阻止任何应用）或 **关**。它开启时，这台电脑无法安装本软件。是否关闭它由你决定，关闭会降低电脑的防护。关闭之后能否不重置 Windows 就重新开启，微软的两个页面说法不一，所以请做好它可能一直保持关闭的准备。
 
 ---
