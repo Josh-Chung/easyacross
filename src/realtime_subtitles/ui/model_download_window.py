@@ -28,6 +28,7 @@ from realtime_subtitles.infra import pinned
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.models import ModelSpec
+from realtime_subtitles.ui.button_keys import esc_presses
 from realtime_subtitles.ui.model_folder import ModelFolder
 from realtime_subtitles.ui.settings_languages import heard
 from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, start_thread, style_sheet
@@ -84,6 +85,7 @@ class ModelDownloadWindow(Page):
         self.action.clicked.connect(self._act)
         self.cancel.clicked.connect(self._cancel)
         self.not_now.clicked.connect(self.close)
+        esc_presses(self, self.not_now)  # hidden while it downloads
         self._progressed.connect(self._show_progress)
         self._unpacking.connect(self._show_unpacking)
         self._finished.connect(self._show_result)
@@ -114,6 +116,7 @@ class ModelDownloadWindow(Page):
         if not self._working:
             self._failing, self._spec = set(failing), spec or models.load_model_spec()
             self._replan()
+            self.action.setFocus()
         self.show()
         self.raise_()
         self.activateWindow()

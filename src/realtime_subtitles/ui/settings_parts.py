@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
-from realtime_subtitles.ui import theme, tokens
+from realtime_subtitles.ui import text_size, theme, tokens
 
 HAIRLINE = 1  # the thinnest line a screen draws: control borders and swatch edges (T1: not a decision)
 JOBS = {"heading": ("size_heading", "weight_bold"), "body": ("size_body", "weight_regular"),
@@ -36,7 +36,7 @@ def settings_font(job: str) -> QFont:
     font = QFont()
     traditional = [tokens.FONT_TRADITIONAL] if wording.language() == wording.TRADITIONAL else []
     font.setFamilies([*traditional, tokens.FONT_FAMILY, tokens.FONT_FALLBACK, *tokens.FONT_SCRIPTS])
-    font.setPointSize(tokens.TYPE_SIZES[size])
+    font.setPointSize(tokens.TYPE_SIZES[size] + text_size.added_points())
     font.setWeight(QFont.Weight(tokens.WEIGHTS[weight]))
     return font
 

@@ -6,19 +6,28 @@ or open; the one link leads to the version's own page.
 """
 
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton
 
 from realtime_subtitles.app.model_download import megabytes
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.cards import BEFORE_GOING_BACK
+from realtime_subtitles.ui import theme
+from realtime_subtitles.ui.button_keys import esc_presses
 from realtime_subtitles.ui.long_text import LongText
 from realtime_subtitles.ui.settings_parts import HelpText, Page, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 from realtime_subtitles.updates.releases import Release, whats_new
 
 STEPS = 1000
-LINES = 14  # of the notes, before they scroll
+TITLE_BAR = 32  # Windows 11's, pixels at 100% scaling
+LINES, FEWEST = 14, 3  # of the notes, before they scroll: as many as the screen has room for
+
+
+def screen_height() -> int:
+    """What a window may take of the screen, its title bar included."""
+    return QGuiApplication.primaryScreen().availableGeometry().height() - 2 * theme.layout()["space_window_margin"]
 
 
 def day(release: Release) -> str:
@@ -75,6 +84,7 @@ class UpdateWindow(Page):
         self.update_button.clicked.connect(self._start)
         self.later.clicked.connect(self._leave)
         self.skip.clicked.connect(self._skip)
+        esc_presses(self, self.later, unless=lambda: self._working)
 
     def open(self, release: Release, releases: list[Release], offered: bool) -> None:
         """This version, with what is new in each one after the version in use; while one downloads, only brought
@@ -92,10 +102,31 @@ class UpdateWindow(Page):
             self._show_working(False)
             self.status.say(t("The app closes, and opens again as {version}.", version=release.version) if self._older else
                             t("The app closes, updates itself and opens again. Your settings, keys and saved files stay."))
+            (self.later if self._older else self.update_button).setFocus()  # going back changes things: never by one key
+            self._fit_notes()
         self.adjustSize()
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def _fit_notes(self) -> None:
+        """Fewer lines where the rest leaves less room, so that the buttons are always on the screen. Going back says
+        so much itself that its notes may not fit at all: they are on the version's page too."""
+        font = settings_font("body")
+        for part in (self.news_heading, self.notes):
+            self._form.setRowVisible(part, True)
+        for lines in range(LINES, FEWEST - 1, -1):
+            self.notes.show_text(self.notes.text(), font, lines)
+            if self._height() <= screen_height():
+                return
+        if self._older:
+            for part in (self.news_heading, self.notes):
+                self._form.setRowVisible(part, False)
+
+    def _height(self) -> int:
+        self._form.invalidate()
+        self.layout().activate()
+        return max(self.sizeHint().height(), self.minimumSizeHint().height()) + TITLE_BAR
 
     def _show_going_back(self) -> None:
         version, own = self._release.version, self._own
