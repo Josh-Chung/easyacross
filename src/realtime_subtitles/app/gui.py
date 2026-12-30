@@ -245,10 +245,11 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.ui.subtitle_window import SubtitleWindow
     from realtime_subtitles.ui.switch_translator import SwitchTranslatorWindow
     from realtime_subtitles.ui.test_my_pc_window import TestMyPcWindow
-    from realtime_subtitles.ui.tray import APP_NAME, Tray
+    from realtime_subtitles.ui.tray import APP_NAME, Tray, app_icon
     from realtime_subtitles.ui.typeface import load_bundled_fonts
     from realtime_subtitles.ui.focus_ring import FocusRing
     from realtime_subtitles.ui.update_window import UpdateWindow
+    from realtime_subtitles.ui.window_icon import give_class_icon
     from realtime_subtitles.updates import install
     from realtime_subtitles.updates.kept import Kept
 
@@ -257,6 +258,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     app.setQuitOnLastWindowClosed(False)  # it lives in the tray
     start_log_file(data_root() / "logs")
     load_bundled_fonts()
+    give_class_icon(app_icon())
     ring = FocusRing()  # noqa: F841 -- kept while the app runs
     settings, startup = load_settings(), WindowsStartup(installed_program())
     settings.setdefault("startup", {})["with_windows"] = startup.on()  # Windows keeps this one, not the settings file
