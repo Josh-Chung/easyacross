@@ -23,6 +23,7 @@ Josh's choices (2026-12-30):
 - **No card due, no notice.**
 - **Opening the app again shows the subtitle window,** and the window gets a
   button that hides it.
+- **The user chooses the notice's time;** 12:00 noon by default.
 
 ### Requirements
 
@@ -36,7 +37,10 @@ Josh's choices (2026-12-30):
 4. No notice during a session: it waits until the session stops.
 5. The notice holds the number only, never the text of a card: other people may
    see the screen, and Windows keeps notices in its notification center.
-6. A switch in Settings, **Remind me when cards are due**, on by default.
+6. A switch in Settings, **Remind me when cards are due**, on by default, and
+   beside it the time, on the hour, 12:00 noon by default. The notice comes at that
+   time, or soon after the app starts or the PC wakes if that is later the same day.
+   The number in the tray menu and in **Lookups...** does not wait for it.
 
 **The tray menu**
 
@@ -88,6 +92,7 @@ no new package. Everything in English, Simplified and Traditional Chinese.
 
 - With a made-up clock: cards due gives exactly one notice that day, also after a
   restart; the next day with cards due gives one more.
+- No notice before the chosen time, one at it, and one soon after a later start.
 - No notice with no cards, none due, a card already answered that day, **Save
   lookups** off, or the switch off.
 - With a session running, no notice; after Stop, the one that waited.
@@ -104,13 +109,14 @@ no new package. Everything in English, Simplified and Traditional Chinese.
 
 ### Open points (Claude's defaults; change any at review)
 
-1. **No notice before 8:00 in the morning.** A day begins at midnight, so without
-   this, someone still at the PC at 0:00 would be reminded at once.
+1. **A new time counts from the same day,** but never brings a second notice that
+   day.
 2. **A card starred today causes no notice by itself.** It is due the same day,
    and a notice minutes after the star would only disturb. It still counts in the
    number.
-3. **No choice of time.** The notice comes at 8:00, or soon after the app starts,
-   whichever is later.
+3. **A missed notice is not made up for.** If the app does not run between the
+   chosen time and midnight, that day has no notice. The cards stay due, and the
+   next day's notice counts them.
 4. **Windows' own rules win.** While Do not disturb is on, Windows puts the notice
    in its notification center without showing it. The app does not go around that.
 5. **The app does not offer to start with Windows by itself.** The guide and the
@@ -123,5 +129,5 @@ no new package. Everything in English, Simplified and Traditional Chinese.
 
 ### Left out
 
-Several reminders a day, a snooze button, a chosen time, reminders by email or on a
+Several reminders a day, a snooze button, different times on different days, reminders by email or on a
 phone, a number on the tray icon, and a wake-up while the app is closed.
