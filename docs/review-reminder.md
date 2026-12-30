@@ -68,7 +68,9 @@ Josh's choices (2026-12-30):
 
 **Showing and hiding the subtitle window**
 
-13. The window has a **Hide** button, at the end of its row of buttons. It does
+13. The window has a **Hide** button in its top right corner, always there while the
+    window is unlocked (Josh, 2026-12-30): at every width, in every theme, during a
+    session too, with or without the mouse over the window. It does
     what Ctrl+Alt+H does today: the window goes, and the app stays in the tray.
 14. Hiding never stops a session: subtitles are still made, and saved where saving
     is on. The button's tooltip says that the app keeps running, and how to bring
@@ -213,11 +215,16 @@ that mark, and never writes it.
 
 **F7. The Hide button** (`ui/window_controls.py`)
 
-- **Hide** at the end of the row. Its tooltip: "The app keeps running in the tray,
+- **Hide** in the top right corner, apart from the row of buttons, so nothing pushes
+  it away or moves it. The status marks end to the left of it. Its tooltip: "The app keeps running in the tray,
   and so does a session. Ctrl+Alt+H or a click on the tray icon brings the window
   back.", with the hotkey the user has set.
-- In a window too narrow for the whole row, **Presets** moves into the language menu
-  first, as today, and then **Hide**.
+- In a narrow window the row gives way, never **Hide**: **Presets** moves into the
+  language menu, as today, a little sooner than now.
+- The theme Outline only clears its buttons away during a session until the mouse is
+  over the window. **Hide** stays there too, alone.
+- Locked, the window lets every click through to what is behind it, so no button can
+  work there, and none shows.
 - The first click also shows that as a notice, once; `review_reminder.json` keeps
   that it was shown.
 
@@ -266,8 +273,9 @@ that mark, and never writes it.
   uninstalling, and kept by an update.
 - By hand, with Josh: a real notice and a click on it, signing in to Windows with
   the switch on, and turning the app off in Windows' own list.
-- Every new word and state in the check for English left in Chinese; the row of
-  buttons at every width, in three languages.
+- Every new word and state in the check for English left in Chinese; **Hide**
+  seen and clicked at every width, in every theme, with and without a session, in
+  three languages.
 
 ### Boundaries and targets
 
