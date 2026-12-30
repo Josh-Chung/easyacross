@@ -1,0 +1,3 @@
+# Signing a release with the YubiKey (docs/app-updates.md F9). In an environment of its own,
+# .venv-release: nothing of it may reach the app's build.
+yubikey-manager==5.9.2

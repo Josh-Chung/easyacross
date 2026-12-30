@@ -26,6 +26,7 @@ from realtime_subtitles.output.lookups_file import masked
 
 DAYS = (1, 3, 7, 14, 30)  # Josh, 2026-12-29
 FILE, COPY, DAMAGED = "lookup_cards.json", "lookup_cards.bak", "lookup_cards.damaged-{number}.json"
+BEFORE_GOING_BACK = "before-going-back"  # the folder with the copy made before an older version (docs/app-updates.md F8)
 _VERSION = 1
 
 
@@ -120,8 +121,9 @@ class Cards:
             self._keep(cards)
 
     def forget_all(self) -> None:
-        """Every card is deleted from the disk, the copy and what was set aside too."""
-        for path in (self._folder / FILE, self._folder / COPY, *self._folder.glob(DAMAGED.format(number="*"))):
+        """Every card is deleted from the disk, the copies and what was set aside too."""
+        for path in (self._folder / FILE, self._folder / COPY, self._folder / BEFORE_GOING_BACK / FILE,
+                     *self._folder.glob(DAMAGED.format(number="*"))):
             path.unlink(missing_ok=True)
         self._cards, self._unstarred = {}, {}
 

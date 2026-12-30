@@ -118,6 +118,26 @@ def test_restart_now_opens_the_app_again_only_once_it_has_finished(monkeypatch, 
     assert main.main([]) == 0 and started[-1] == [str(tmp_path / "EasyAcross.exe")]  # the installed exe
 
 
+def test_an_update_starts_its_installer_once_the_app_has_finished_and_a_blocked_one_opens_the_app(monkeypatch, tmp_path):
+    from realtime_subtitles.app import gui
+    from realtime_subtitles.updates import install
+    from realtime_subtitles.updates.kept import Kept
+
+    started, opened = [], []
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    Kept(tmp_path / "RealtimeSubtitles").keep(installing="0.7.0")
+    monkeypatch.setattr(gui, "run_app", lambda **how: gui.UPDATE)
+    monkeypatch.setattr(main.subprocess, "Popen", lambda command, **options: opened.append(command))
+    monkeypatch.setattr(install, "start", started.append)
+    assert main.main([]) == 0 and started == ["0.7.0"] and opened == []
+
+    def blocked(version):
+        raise OSError("blocked by Windows")
+
+    monkeypatch.setattr(install, "start", blocked)
+    assert main.main([]) == 0 and opened == [main.restart_command()]
+
+
 def test_test_my_pc_speaks_the_language_its_window_gives_it(monkeypatch):
     spoken = []
     monkeypatch.setattr(main.test_my_pc_command, "command", lambda out, minutes=10, report=None, mine=False: spoken.append(language()) or 0)

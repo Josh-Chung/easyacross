@@ -438,6 +438,33 @@ Windows 10 22H2 or Windows 11, x64.
    are kept, no file of the old program is left, the new app starts, and there
    is one Start menu entry and one installed app.
 
+   From 0.6.0 on the app updates itself, so test that too, with the installer of
+   the version before and the new one:
+
+   ```sh
+   .venv/Scripts/python packaging/self_update_gate.py <older installer> <newer installer>
+   ```
+
+   It updates, goes back, and makes updates fail in a clean Sandbox: a file that
+   cannot be written, an app that never closes, an installer killed halfway. After
+   each, the app must be open and whole ([app updates](docs/app-updates.md)).
+
+10. Sign the installer. The app installs only what this project's key signed. The key
+    is in the maintainer's YubiKey, which asks for its PIN and a touch, so only the
+    maintainer can do this step, in a terminal of their own:
+
+    ```sh
+    uv venv .venv-release --python 3.12
+    uv pip install --python .venv-release/Scripts/python.exe --require-hashes -r requirements-release.txt
+    .venv-release/Scripts/python packaging/sign_release.py
+    ```
+
+    It writes `EasyAcross-Setup-<version>.exe.sig` beside the installer. A release
+    needs both files and the tag `v<version>`. Its notes need the heading
+    **What's new**, and under **中文说明** the heading **新变化**: the app shows both.
+    Keep it a draft until both files are
+    uploaded: without the signature, the app does not list the version.
+
 To add a package: record its license in `docs/third-party-licenses.md`
 first, add it to `requirements.in` (or `requirements-dev.in`), and recompile
 with the command at the top of that file.

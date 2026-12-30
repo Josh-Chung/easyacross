@@ -137,6 +137,10 @@ remind_hour = 12
 # in Windows' own Run key (infra/windows_startup.py), never in the settings file
 with_windows = false
 
+[updates]
+# docs/app-updates.md F2: ask GitHub once a day whether there is a new version, and say so
+tell = true
+
 [transcript]
 # TF1-TF2: off by default; when on, plain text on and SRT off
 enabled = false

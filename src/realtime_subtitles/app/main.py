@@ -195,7 +195,21 @@ def main(argv: list[str] | None = None) -> int:
     if code == gui.RESTART:  # Restart now: this copy has finished -- session stopped, hotkeys let go
         subprocess.Popen(restart_command(), close_fds=True)
         return 0
+    if code == gui.UPDATE:  # the same, with the new version's installer first; it opens the app again
+        _start_installer()
+        return 0
     return code
+
+
+def _start_installer() -> None:
+    from realtime_subtitles.infra.settings import user_settings_path
+    from realtime_subtitles.updates import install
+    from realtime_subtitles.updates.kept import Kept
+
+    try:
+        install.start(Kept(user_settings_path().parent).version("installing"))
+    except OSError:  # Windows blocked it: this version opens again, and says that the update did not work
+        subprocess.Popen(restart_command(), close_fds=True)
 
 
 def restart_command() -> list[str]:

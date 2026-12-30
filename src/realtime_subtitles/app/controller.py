@@ -94,6 +94,7 @@ class Controller(QObject):
         self._notices = SessionNotices(settings, window, tray, self.message.emit, lambda: self.running)
         self.message.connect(self._notices.said)
         self.restarting = False  # Restart now, or opened again while it finishes: once finished, the app opens again
+        self.updating = False  # an installer is ready: once finished, main starts it (docs/app-updates.md F5)
         self._quitting = False
         self._generation = 0  # which Start a failure belongs to
         self._live = None  # the background thread's only
@@ -161,6 +162,11 @@ class Controller(QObject):
     def restart(self) -> None:
         """Restart now (a new language): the Quit path, marked so the app opens again once it has finished."""
         self.restarting = True
+        self.quit()
+
+    def update(self) -> None:
+        """The Quit path, marked so the installer starts once it has finished."""
+        self.updating = True
         self.quit()
 
     def wait_idle(self, timeout: float = 30.0) -> None:

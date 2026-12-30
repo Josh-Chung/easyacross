@@ -30,6 +30,7 @@ from realtime_subtitles.ui.settings_presets import PresetsPage
 from realtime_subtitles.ui.settings_saving import SavingPage
 from realtime_subtitles.ui.settings_sources import SourcesPage
 from realtime_subtitles.ui.settings_translation import TranslationPage
+from realtime_subtitles.ui.settings_updates import UpdatesPage
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 
 
@@ -41,7 +42,8 @@ class SettingsWindow(QWidget):
     delete_preset_asked = Signal(str)
 
     def __init__(self, settings: dict, pick_color: Callable | None = None, pick_folder: Callable | None = None,
-                 list_devices: Callable | None = None, meter=None, keys=None, usage: Callable | None = None, startup=None):
+                 list_devices: Callable | None = None, meter=None, keys=None, usage: Callable | None = None, startup=None,
+                 version: str = ""):
         super().__init__(None, Qt.WindowType.Window)
         self.setWindowTitle(t("Settings - {app}", app=APP_NAME))
         self.setWindowIcon(app_icon())
@@ -55,8 +57,10 @@ class SettingsWindow(QWidget):
         self.presets = PresetsPage()
         self.presets.update_asked.connect(self._ask_to_update)
         self.presets.delete_asked.connect(self._ask_to_delete)
+        self.updates = UpdatesPage(settings, version)
         self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
-                                  self.presets, TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder), self._general]
+                                  self.presets, TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder),
+                                  self.updates, self._general]
         self.reset_all_button = QPushButton(t("Reset all settings..."))
         self.reset_all_button.clicked.connect(self._ask_to_reset_all)
         for page in self._resettable():

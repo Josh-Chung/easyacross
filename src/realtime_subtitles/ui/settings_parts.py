@@ -67,6 +67,7 @@ def style_sheet() -> str:
         f" QPushButton:hover {{ background: {c['accent_control']}; color: {c['text_on_accent']}; }}"
         f" QPushButton:default {{ background: {c['accent_control']}; color: {c['text_on_accent']}; }}"  # a question's safe answer
         f" QPushButton:default:hover {{ background: {c['accent_control_hover']}; }}"
+        f" QPushButton:default:disabled {{ background: {c['surface_control']}; }}"
         f" QPushButton:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {c['text_help']}; }}"
         f" QCheckBox:disabled, QLabel:disabled {{ color: {c['text_help']}; }}"
         f" QCheckBox {{ spacing: {gap}px; }}"
@@ -250,13 +251,14 @@ class Page(QWidget):
         self._form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         column.addLayout(self._form)
 
-    def group(self, title: str) -> None:
+    def group(self, title: str) -> QLabel:
         """A heading; the rows after it belong to it, closer to each other than to the next group (H2)."""
         heading = QLabel(title)
         heading.setFont(settings_font("heading"))
         if self._form.rowCount():
             heading.setContentsMargins(0, self._space["space_settings_section"] - self._space["space_settings_row"], 0, 0)
         self._form.addRow(heading)
+        return heading
 
     def row(self, label: str, *widgets: QWidget) -> None:
         """A labeled row; several widgets sit side by side."""
