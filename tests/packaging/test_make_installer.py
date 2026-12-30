@@ -51,9 +51,16 @@ def test_the_whole_build_folder_is_installed():
 
 def test_uninstalling_deletes_the_models_and_the_test_slice_and_nothing_else_of_the_user_s():
     code = SCRIPT.split("[Code]", 1)[1]
-    assert re.findall(r"DelTree\(([^;]+)\);", code) == ["AddBackslash(DataRoot) + 'models', True, True, True",
-                                                       "AddBackslash(DataRoot) + 'test-sets\\ascend-slice', True, True, True"]
-    assert re.findall(r"RemoveDir\(([^;]+)\);", code) == ["AddBackslash(DataRoot) + 'test-sets'"]  # only when empty
+    updating, code = code.split("// The data folder, found as", 1)
+    assert re.findall(r"DelTree\(([^;]+), True, True, True\);", code) == [
+        "AddBackslash(DataRoot) + 'models'", "AddBackslash(DataRoot) + 'updates'",  # a downloaded installer
+        "ExpandConstant('{app}\\') + ASIDE", "ExpandConstant('{app}\\') + REMOVE",  # left by an update stopped halfway
+        "AddBackslash(DataRoot) + 'test-sets\\ascend-slice'"]
+    assert re.findall(r"RemoveDir\(([^;]+)\);", code) == ["ExpandConstant('{app}')", "AddBackslash(DataRoot) + 'test-sets'"]  # only when empty
+    # an update deletes only the program's own parts, by name, in its own folder
+    assert {deleted.split(", True")[0] for deleted in re.findall(r"(?:DelTree|DeleteFile|RemoveDir)\((.+?)\);?(?:  //.*)?\n", updating)} == {
+        "Place", "Folder + Found.Name", "AppFolder + ASIDE", "AppFolder + REMOVE", "ExpandConstant('{app}\\') + ASIDE",
+        "ExpandConstant('{app}\\') + REMOVE"}
     # the data folder found as infra/paths.py finds it: RTS_DATA_DIR, or the user's local app data
     assert "Trim(GetEnv('RTS_DATA_DIR'))" in code and "ExpandConstant('{localappdata}\\RealtimeSubtitles')" in code
     assert "[UninstallDelete]" not in SCRIPT 
