@@ -314,8 +314,8 @@ Windows 10 22H2 or Windows 11, x64.
    language and the language lines go into. With the Outline
    only theme, while a session runs, the buttons show while the mouse is over
    the window. Ctrl+Alt+H (or **Show subtitle window** in the tray menu)
-   shows or hides the window, and the app starts with it as you left it;
-   starting a session shows it. Ctrl+Alt+M turns the
+   shows or hides the window, as **Hide** at its top right does; opening the
+   app, also while it runs, and starting a session show it. Ctrl+Alt+M turns the
    microphone on or off, even while the window is locked. While a source is
    off, the window says "PC audio off" or "Mic off" at its top right.
    Select text in any program and press Ctrl+Alt+T to see its translation
@@ -340,7 +340,10 @@ Windows 10 22H2 or Windows 11, x64.
    and its translation, with a private part you hid saved as `[hidden]`. The
    window then shows earlier days too, and a star beside a lookup makes it a
    card to learn: **Review** asks the cards due, which come back after 1, 3,
-   7, 14 and 30 days ([lookup study](docs/lookup-study.md)).
+   7, 14 and 30 days ([lookup study](docs/lookup-study.md)). Once a day a Windows
+   notice says how many are due, at an hour set in Settings, General; there the
+   app can also be started with Windows, in the tray only
+   ([review reminder](docs/review-reminder.md)).
    The speaker button beside a text, in the popup and in **Lookups...**,
    reads it aloud with a Windows voice; **Slow** reads more slowly
    ([read aloud](docs/read-aloud.md)). A gray button means Windows has no

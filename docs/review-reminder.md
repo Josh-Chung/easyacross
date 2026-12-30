@@ -137,7 +137,7 @@ phone, a number on the tray icon, and a wake-up while the app is closed.
 
 ## Product requirements (PRD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-30; built 2026-12-30,** waiting for his try.
 
 ### What was measured (Josh's PC, 2026-12-30)
 
@@ -145,7 +145,7 @@ phone, a number on the tray icon, and a wake-up while the app is closed.
 |---|---|
 | Can a second copy find the first and tell it? | Yes, in 0.05 ms, with a named Windows event; free again once the first closes it |
 | Does **Hide** fit in the row of buttons? | It adds 58 to 62 pixels. The row then needs 584 of the default window's 640 pixels in English, 533 to 546 in Chinese, before the window's edges |
-| What does the app use while it waits in the tray? | Version 0.5.0, 30 minutes after its start: 0.1% of the CPU, 234 MB of memory. A fresh start is measured on the build |
+| What does the app use while it waits in the tray? | Version 0.5.0, 30 minutes after its start: 0.1% of the CPU, 234 MB of memory. The built app started with Windows: 0.1% once it is up, 20 seconds after the start, and 303 MB |
 
 How Windows keeps startup apps: the list is the registry's
 [Run key](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
@@ -206,7 +206,8 @@ that mark, and never writes it.
 
 **F6. One copy** (`app/one_copy.py`)
 
-- Before anything else is loaded, the app takes a named Windows event. If it is
+- Before anything else is loaded, the app takes a named Windows event, so a second
+  copy ends within a second (8 seconds when it first loaded the rest). If it is
   taken, the new copy signals it and ends; the first shows its subtitle window.
 - Only for the app itself: the command-line checks run beside it as before.
 - **Restart now** lets go of the event before the new copy starts. The app opened
@@ -221,7 +222,8 @@ that mark, and never writes it.
   and so does a session. Ctrl+Alt+H or a click on the tray icon brings the window
   back.", with the hotkey the user has set.
 - In a narrow window the row gives way, never **Hide**: **Presets** moves into the
-  language menu, as today, a little sooner than now.
+  language menu, as today, a little sooner than now; then the language button goes
+  without the language's name.
 - The theme Outline only clears its buttons away during a session until the mouse is
   over the window, and **Hide** goes and comes back with them.
 - Locked, the window lets every click through to what is behind it, so no button can
