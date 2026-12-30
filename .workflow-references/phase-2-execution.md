@@ -2,7 +2,7 @@
 id: phase-2-execution
 scope: "PHASE 2 procedure for building and changing the subtitle tool: planning and stack, red-first building through milestones M1-M6 with their gates, polish and performance targets, debugging, QA and handoff"
 read-when: "Entering PHASE 2 (Settings Contract or PRD confirmed), or a bug fix routing to Step 4"
-depends-on: [audio-and-recognition, translation, subtitle-output, packaging-and-release, visual-presentation, glossary]
+depends-on: [audio-and-recognition, translation, subtitle-output, packaging-and-release, usability, visual-presentation, glossary]
 priority: P0
 tags: [workflow, phase-2, engineering, milestones, qa]
 ---
@@ -247,8 +247,11 @@ The subtitle window, themes, tray, hotkeys, settings, the transcript file,
 the audio file and the save folder
 (`.workflow-references/subtitle-output.md` DI1-DI4, TF1-TF5, AF1-AF5,
 SF1-SF3), under `.workflow-references/visual-presentation.md`, starting with
-its direction rule.
+its direction rule, and `.workflow-references/usability.md`: write the main task
+and its path (UX1) before the window, then build under UX2-UX10.
 **Gate:**
+- usability: the UX12 walks and weighted review are done; no finding blocks the
+  main task; watching real people is BLOCKED until the user reports it;
 - window flags: topmost, and click-through when locked (Win32 extended styles
   read back from the live window);
 - themes: every built-in theme meets the 4.5:1 contrast bar; a user color

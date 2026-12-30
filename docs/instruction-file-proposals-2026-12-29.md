@@ -4,10 +4,11 @@
 `GEMINI.md` and `.workflow-references/`), which agents may not change.
 **From:** the builder agent, after the tool's new name, which Josh confirmed
 on 2026-12-29 ([URD and PRD](rename-easyacross.md)).
-**Status:** waiting.
+**Status:** declined, 2026-12-30: all three items. The instruction files stay
+general, and the project's documents decide the details.
 
 The tool is called **EasyAcross** from version 0.3.0. No rule changes: these
-are names only, and nothing waits for them.
+are names only, and nothing waited for them.
 
 | # | Where | Now | Proposed |
 |---|---|---|---|
