@@ -21,6 +21,8 @@ Josh's choices (2026-12-30):
 
 - **A reminder, and starting with Windows** as a setting ("start with B").
 - **No card due, no notice.**
+- **Opening the app again shows the subtitle window,** and the window gets a
+  button that hides it.
 
 ### Requirements
 
@@ -55,15 +57,27 @@ Josh's choices (2026-12-30):
 
 **One copy at a time**
 
-12. Opening the app while it already runs brings the running one forward instead
-    of starting a second. Today nothing prevents two copies; they would compete
+12. Opening the app while it already runs shows the running app's subtitle window
+    instead of starting a second copy. Today nothing prevents two copies; they would compete
     for the hotkeys and write the same settings and cards. Starting with Windows
     would make that common.
+
+**Showing and hiding the subtitle window**
+
+13. The window has a **Hide** button, at the end of its row of buttons. It does
+    what Ctrl+Alt+H does today: the window goes, and the app stays in the tray.
+14. Hiding never stops a session: subtitles are still made, and saved where saving
+    is on. The button's tooltip says that the app keeps running, and how to bring
+    the window back.
+15. The first time the button is used, one notice says the same, so nobody thinks
+    the app has quit.
+16. A locked window has no buttons, as today; Ctrl+Alt+H and the tray hide it.
 
 ### Privacy
 
 - Nothing new leaves the PC, and no text is written anywhere new.
-- The disk gets one new fact: the date of the last notice.
+- The disk gets two new facts: the date of the last notice, and that the notice
+  about **Hide** was shown.
 
 ### Who and where
 
@@ -81,7 +95,10 @@ no new package. Everything in English, Simplified and Traditional Chinese.
 - With the start switch on, the app is in the tray after signing in to Windows,
   with no window, no session and no audio device open. With it off, or after
   uninstalling, nothing is left in Windows' startup.
-- Opening the app a second time leaves one copy running, and shows it.
+- Opening the app a second time leaves one copy running, with its subtitle window
+  showing, also when the window was hidden.
+- **Hide** hides the window, also during a session, which goes on without losing a
+  line. The button fits at every window width, in all three interface languages.
 - The memory and CPU the app uses while it waits in the tray are measured on
   Josh's PC and told in the guide.
 
@@ -98,6 +115,11 @@ no new package. Everything in English, Simplified and Traditional Chinese.
    in its notification center without showing it. The app does not go around that.
 5. **The app does not offer to start with Windows by itself.** The guide and the
    setting tell about it.
+6. **Opening the app by hand always shows the subtitle window,** also when it was
+   hidden at the last Quit. This changes row 24 of the Settings Contract, where a
+   hidden window stays hidden at the next start: with a **Hide** button, someone
+   would hide the window, quit, open the app again and see nothing. Starting with
+   Windows stays quiet, for those who use lookups only.
 
 ### Left out
 
