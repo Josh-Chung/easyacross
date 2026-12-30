@@ -134,7 +134,10 @@ class SubtitleWindow(QWidget):
         self.offer = OfferBar(self)
         self.offer.accepted.connect(self.offer_accepted)
         self.offer.refused.connect(self.offer_refused)
-        self.offer.gone.connect(self.update)
+        self.no_translator = OfferBar(self, t("Open settings"), t("Not now"), stays=True)
+        self._bars = (self.offer, self.no_translator)  # one shows at a time
+        for bar in self._bars:
+            bar.gone.connect(self.update)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
         self._settle.timeout.connect(self._report_placement)
         self._targets: dict[tuple, float] = {}  # each shown row's top, as its height above the rows' bottom line, by key
@@ -164,7 +167,8 @@ class SubtitleWindow(QWidget):
         self._shadow.setEnabled(look.effect != theme.OUTLINE)  # Outline only strokes each glyph instead
         self._shadow.setColor(QColor(look.effect_color))
         self.controls.set_look(look, self._fonts["tag"])
-        self.offer.set_look(look, self._fonts["tag"], self.controls.styleSheet())
+        for bar in self._bars:
+            bar.set_look(look, self._fonts["tag"], self.controls.styleSheet())
         self.hide_button.setStyleSheet(self.controls.styleSheet())
         self.hide_button.setFont(self._fonts["tag"])
         self._place_buttons()
@@ -182,7 +186,8 @@ class SubtitleWindow(QWidget):
         """Locked: click-through, no buttons. Set on the live window, so it never hides (DI1)."""
         self.locked = locked
         if locked:
-            self.offer.withdraw()  # its buttons could not be clicked
+            for bar in self._bars:
+                bar.withdraw()  # its buttons could not be clicked
         self._show_controls()
         if self.windowHandle() is not None:
             self.windowHandle().setFlag(Qt.WindowType.WindowTransparentForInput, locked)
@@ -221,19 +226,32 @@ class SubtitleWindow(QWidget):
 
     def ask_offer(self, words: str) -> None:
         """A question with Switch and No, under the buttons, until it is answered or its time is over."""
-        self.offer.ask(words)
+        self._show_bar(self.offer, words)
+
+    def show_no_translator(self, words: str) -> None:
+        """Why this session translates nothing, with the way to the settings."""
+        self._show_bar(self.no_translator, words)
+
+    def asks(self) -> bool:
+        return any(not bar.isHidden() for bar in self._bars)
+
+    def _show_bar(self, bar: OfferBar, words: str) -> None:
+        bar.ask(words)
         self._place_offer()
         self.update()
 
     def _place_offer(self) -> None:
         padding = self._space["space_panel_padding"]
-        self.offer.fit(self.width() - 2 * padding)
-        self.offer.move(padding, padding + self.controls.sizeHint().height() + self._space["space_icon_gap"])
+        for bar in self._bars:
+            bar.fit(self.width() - 2 * padding)
+            bar.move(padding, padding + self.controls.sizeHint().height() + self._space["space_icon_gap"])
 
     def set_running(self, running: bool) -> None:
         """Only the button that applies is enabled; stopped, the last lines stay, dimmed (SE3)."""
         self.running = running
         self.controls.set_running(running)
+        if not running:
+            self.no_translator.withdraw()
         self._show_controls()
         self.update()
 
@@ -412,8 +430,9 @@ class SubtitleWindow(QWidget):
         rows_top = area.top() + self._band_height(bool(marks))  # the lines start right under the band
         if marks:
             rows_top = max(rows_top, self._paint_marks(painter, marks, area))  # or under marks moved below it
-        if not self.offer.isHidden():
-            rows_top = max(rows_top, self.offer.geometry().bottom() + space["space_icon_gap"])
+        for bar in self._bars:
+            if not bar.isHidden():
+                rows_top = max(rows_top, bar.geometry().bottom() + space["space_icon_gap"])
         painter.setClipRect(QRectF(bounds.left(), rows_top, bounds.width(), bounds.bottom() - rows_top))
         bottom = area.bottom() - self._band_height(True)  # the band's space again below, so top and bottom match
         reach = max(map(abs, self._starts.values()), default=0.0) * self._remaining  # rows still away from their places

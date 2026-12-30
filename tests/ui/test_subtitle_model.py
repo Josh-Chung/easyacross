@@ -289,3 +289,34 @@ def test_the_loading_row_goes_with_its_source_and_with_the_session():
         model.handle(loading(PC_AUDIO))
         model.handle(ending)
         assert model.rows() == [], ending
+
+
+def test_until_the_first_words_an_open_source_says_it_is_listening():
+    model = SubtitleModel()
+    said = lambda: [(row.source, row.original) for row in model.rows()]
+    model.handle(SessionStarted(sources=(PC_AUDIO, MICROPHONE)))
+    assert said() == []  # no device is open yet
+    model.handle(loading(PC_AUDIO))
+    for source in (MICROPHONE, PC_AUDIO):
+        model.handle(StreamNotice(source, LISTENING, ""))
+    assert said() == [(PC_AUDIO, "Loading the speech model..."), (MICROPHONE, "Listening...")]
+    model.handle(loading(PC_AUDIO, READY))
+    assert said() == [(PC_AUDIO, "Listening..."), (MICROPHONE, "Listening...")]
+    model.handle(StreamNotice(PC_AUDIO, DISCONNECTED, "gone"))
+    assert said() == [(MICROPHONE, "Listening...")]  # its mark says what is wrong
+    model.handle(StreamNotice(PC_AUDIO, LISTENING, ""))
+    model.handle(SourceSwitched(MICROPHONE, False))
+    assert said() == [(PC_AUDIO, "Listening...")]
+    model.handle(RecognitionEvent(PARTIAL, "hel", PC_AUDIO, 0.0, 0.5, ""))
+    assert said() == [(PC_AUDIO, "hel")]
+    model.handle(Line(1, RecognitionEvent(FINAL, "hello", PC_AUDIO, 0.0, 1.0, ""), "", NOT_NEEDED))
+    assert said() == [(PC_AUDIO, "hello")]
+
+
+def test_a_stopped_session_no_longer_says_it_is_listening():
+    model = SubtitleModel()
+    model.handle(SessionStarted(sources=(PC_AUDIO,)))
+    model.handle(StreamNotice(PC_AUDIO, LISTENING, ""))
+    assert len(model.rows()) == 1
+    model.handle(SessionStopped())
+    assert model.rows() == []

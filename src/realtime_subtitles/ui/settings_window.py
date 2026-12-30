@@ -58,8 +58,9 @@ class SettingsWindow(QWidget):
         self.presets.update_asked.connect(self._ask_to_update)
         self.presets.delete_asked.connect(self._ask_to_delete)
         self.updates = UpdatesPage(settings, version)
+        self._translation = TranslationPage(settings, keys, usage)
         self.pages: list[Page] = [LookPage(settings["window"], pick_color), sources, languages,
-                                  self.presets, TranslationPage(settings, keys, usage), SavingPage(settings, pick_folder),
+                                  self.presets, self._translation, SavingPage(settings, pick_folder),
                                   self.updates, self._general]
         self.reset_all_button = QPushButton(t("Reset all settings..."))
         self.reset_all_button.clicked.connect(self._ask_to_reset_all)
@@ -76,11 +77,13 @@ class SettingsWindow(QWidget):
         space = theme.layout()
         self.page_list, self._stack = QListWidget(), QStackedWidget()
         self.page_list.setFont(settings_font("body"))
+        self.page_list.setAccessibleName(t("Pages"))
         for page in self.pages:
             self.page_list.addItem(page.title)
             scroller = QScrollArea()
             scroller.setWidget(page)
             scroller.setWidgetResizable(True)
+            scroller.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes from control to control, and the page follows
             scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self._stack.addWidget(scroller)
             page.changed.connect(self.changed)
@@ -195,6 +198,12 @@ class SettingsWindow(QWidget):
         """All languages... on the subtitle window."""
         self.page_list.setCurrentRow(self.pages.index(self._languages))
         self.open()
+
+    def open_translation(self) -> None:
+        """Open settings, where a session translates nothing: ready for the key."""
+        self.page_list.setCurrentRow(self.pages.index(self._translation))
+        self.open()
+        self._translation.key_edit.setFocus()
 
     def open(self) -> None:
         self.show()

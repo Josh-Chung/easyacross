@@ -25,6 +25,7 @@ class _NameField(QLineEdit):
 
     def __init__(self, text: str = ""):
         super().__init__(text)
+        self.setAccessibleName(t("Preset name"))
         self.setMaxLength(NAME_LENGTH)
         self.setFont(settings_font("body"))
         self.setFixedWidth(_name_width())

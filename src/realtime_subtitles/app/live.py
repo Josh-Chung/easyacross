@@ -310,7 +310,8 @@ def live_command(seconds: float, show_text: bool = True, out=print, translator: 
     engines = create_engines(spec.key, [PC_AUDIO, MICROPHONE], shared=True)
     settings = load_defaults()
     settings["languages"].update(pc_audio=EN_ZH, microphone=EN_ZH)  # what the default model hears
-    provider, problem = chosen_provider(translator or settings["translator"]["provider"], model, region, base_url)
+    provider, problem = chosen_provider(translator or settings["translator"]["provider"], model, region, base_url,
+                                        in_terminal=True)
     if provider is None:
         out(f"  ({problem} Original subtitles continue without translation.)")
     report = run_live(seconds, settings, engines, show_text, out, provider, Usage(usage_file()) if provider else None)

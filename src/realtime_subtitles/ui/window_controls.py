@@ -87,7 +87,7 @@ class WindowControls(QWidget):
         off = QColor(look.surface)  # a source switched off: the panel's own fill, as see-through as it (issue #1)
         off.setAlphaF(disabled.alphaF())
         self.setStyleSheet(
-            f"QPushButton {{ background: {colors['accent_control']}; color: {colors['text_on_accent']}; border: none;"
+            f"QPushButton {{ background: {colors['accent_control']}; color: {colors['text_on_accent']}; border: none; outline: none;"
             f" border-radius: {radius}px; padding: {space['space_icon_gap']}px {space['space_pair_gap']}px; }}"
             f" QPushButton:hover {{ background: {colors['accent_control_hover']}; }}"  # clickable shows by color; the arrow stays
             f" QPushButton:disabled {{ background: {disabled.name(QColor.NameFormat.HexArgb)}; color: {look.disabled_text}; }}"
@@ -132,7 +132,9 @@ class WindowControls(QWidget):
         """What each source speaks and the language lines go into, as the app has them."""
         self.menu.show_choices(spoken, into)
         self._into = f"→ {language_name(into)}  ▾"
-        self.language_button.setToolTip(t("Translate into: {language}", language=language_name(into)))
+        words = t("Translate into: {language}", language=language_name(into))
+        self.language_button.setToolTip(words)
+        self.language_button.setAccessibleName(words)  # its own words may be an arrow alone
         self._fit()
 
     def set_lighter(self, offered: bool, on: bool) -> None:

@@ -210,6 +210,7 @@ class LookupPopup(QFrame):
     def _language_list(self) -> SearchChoice:
         self.language = SearchChoice()
         self.language.setFont(settings_font("body"))
+        self.language.setAccessibleName(t("Translate into"))
         self.language.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # Esc and Enter stay the popup's until it is clicked
         self.language.lineEdit().setPlaceholderText(t("Choose a second language"))
         for code in languages():

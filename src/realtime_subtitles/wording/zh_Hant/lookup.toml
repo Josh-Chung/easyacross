@@ -97,3 +97,5 @@
 "Day" = "日期"
 "{count} cards are due today. Click to review." = "今天有 {count} 張卡片要複習。點擊開始複習。"
 "1 card is due today. Click to review." = "今天有 1 張卡片要複習。點擊開始複習。"
+"Undo" = "復原"
+"Cleared. Closing this window forgets them." = "已清除。關閉此視窗後將無法復原。"

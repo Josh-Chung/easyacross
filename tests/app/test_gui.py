@@ -290,7 +290,7 @@ def test_a_session_s_translator_is_the_chosen_provider_with_its_model_region_and
     told = []
     gui.session_maker(queue.Queue(), Speech(), tmp_path, None)(settings, told.append)
     assert asked == [("custom", "local-model", "", "http://localhost:11434/v1")]
-    assert told == ["No key. Original subtitles continue without translation."]
+    assert told == ["No key."]
 
 
 def test_the_defaults_name_no_model_region_or_base_url_so_each_preset_s_own_is_used():

@@ -67,6 +67,8 @@ FONT_LETTERS = "Segoe UI"
 FONT_SCRIPTS = (FONT_LETTERS, "Malgun Gothic", "Nirmala UI", "Leelawadee UI", "Ebrima", "Gadugi", "Microsoft Himalaya",
                 "Myanmar Text", "MV Boli")
 
+FOCUS_LINE = 2  # the ring around the control the keyboard has reached (ui/focus_ring.py), pixels at 100% scaling
+TARGET_MIN = 24  # the smallest control to click: WCAG 2.2 AA
 RADII = {"radius_panel": 8, "radius_small": 4}  # panels and windows; marks and controls (G4)
 
 # Shadow and outline (T2: two levels)

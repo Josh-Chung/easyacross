@@ -24,6 +24,30 @@ companion files in `.workflow-references/`. The values the app loads are in
    translator -- never switches to a paid provider by itself, and never
    changes a device setting (B1-B3).
 
+## The main task
+
+I want to get information in languages I don't follow well, through listening,
+watching, reading and talking. I need to understand it now, without missing
+what comes next. (Josh, 2026-12-30.)
+
+**Listening, watching and talking** (a video, a meeting, a call):
+
+| Step | What the person sees | When it goes wrong |
+|------|----------------------|--------------------|
+| 1. Opens EasyAcross; the speech has already begun | The subtitle window, with Start | Hidden or lost window: the tray icon, or the hotkey |
+| 2. First time only: gets the speech model and enters a translation key | A window with the size and a Download button; Settings, Translation | A download that breaks off goes on where it stopped; without a key the original lines still show |
+| 3. Presses Start | Start turns gray, Stop lights up | A missing or busy device is named, and the other source goes on |
+| 4. Reads: the words as they are spoken, then the translation beneath | Lines moving up | Lines that cannot be translated are marked, and the original lines go on |
+| 5. Presses Stop; it is finished | Start lights up again; what was saved is in the save folder | A crash keeps every line already saved |
+
+**Reading** (a page, a chat, a picture):
+
+| Step | What the person sees | When it goes wrong |
+|------|----------------------|--------------------|
+| 1. Selects the text and presses the hotkey, or draws a box around text that cannot be selected | A popup beside the text | Nothing could be read: the popup says why and offers another way |
+| 2. Reads the translation | The text and its translation, with Copy and read aloud | A part looks private: it asks before anything is sent. No key: it says where to enter one |
+| 3. Presses Esc; it is finished | The popup goes, and the program they were reading in has the keyboard again | The lookup is still in Lookups |
+
 ## Settings Contract
 
 Confirmed by the user on 2026-12-09: every default as listed, with the

@@ -9,6 +9,9 @@ A source that detects its language and keeps to one that another model hears
 better brings one question (language_offer.py, PRD F15): on the window, or as
 a notice to click where the window is locked or hidden.
 
+A session that starts without a translator, for want of a key say, is told on
+the window, or as a notice to click, with the way to the settings.
+
 When the free limit pauses translation, its notice and a tray item offer the
 switch window (B2).
 
@@ -36,6 +39,7 @@ class SessionNotices(QObject):
     switch_asked = Signal()  # B2: the user asked to see the paid providers
     language_accepted = Signal(str, str)  # Switch: the source and the language it sounds like
     lighter_accepted = Signal()
+    translation_settings_asked = Signal()  # a session translates nothing: the user asked to mend it
 
     def __init__(self, settings: dict, window, tray, say: Callable[[str], None], running: Callable[[], bool]):
         super().__init__()
@@ -46,15 +50,17 @@ class SessionNotices(QObject):
         self._switch_message = None  # the paused notice last shown with its "click to switch" hint
         self._lighter_message = None  # this session's falling-behind notice that offers the lighter way
         self._advised = False  # this session's falling-behind notice is out
+        self._no_translator_message = None  # why this session translates nothing, when it went out as a notice
         self._offers = LanguageOffers()
         self._offer: Offer | None = None  # the question last asked
         self._offer_message = None  # its words, when it went out as a notice
         window.offer_accepted.connect(self._take_offer)
         window.offer_refused.connect(lambda: self._offers.refuse(self._offer))
+        window.no_translator.accepted.connect(self.translation_settings_asked)
         tray.message_clicked.connect(self._message_clicked)
 
     def new_session(self) -> None:
-        self._lighter_message, self._advised = None, False
+        self._lighter_message, self._advised, self._no_translator_message = None, False, None
         self._offers.new_session()
 
     def notice(self, item) -> None:
@@ -68,6 +74,22 @@ class SessionNotices(QObject):
             self._say(self._switch_message if paused else item.message)
         if isinstance(item, StreamNotice) and item.kind == FALLING_BEHIND:
             self._advise(item)
+
+    def no_translator(self, problem: str) -> None:
+        """The session just started has no translator; one is found only at a Start."""
+        if not self._running():
+            return
+        words = t("{problem} Only the original lines show until this is fixed and you press Stop, then Start.",
+                  problem=problem)
+        if self._cannot_ask():
+            self._no_translator_message = t("{notice} Click here to open the settings.", notice=words)
+            self._say(self._no_translator_message)
+        else:
+            self._window.show_no_translator(words)
+
+    def _cannot_ask(self) -> bool:
+        """On the window: a click goes through it, or it is not there."""
+        return self._window.locked or not self._window.isVisible()
 
     def _advise(self, notice: StreamNotice) -> None:
         """Two large models are too much for this PC now: said once a session; only a click changes it."""
@@ -85,7 +107,7 @@ class SessionNotices(QObject):
     def line(self, line) -> None:
         """A finished line, new or with its translation (through the Qt adapter): it may bring the question whether to
         switch to the language it is in (PRD F15)."""
-        if not self._running() or (offer := self._offers.line(line, asking=not self._window.offer.isHidden())) is None:
+        if not self._running() or (offer := self._offers.line(line, asking=self._window.asks())) is None:
             return
         languages = {**self._settings["languages"], offer.source: offer.language}
         if needs({**self._settings, "languages": languages}, offer.source)[0].lighter:  # the same model would go on hearing it
@@ -93,7 +115,7 @@ class SessionNotices(QObject):
         sounds = t("PC audio sounds like {language}.", language=language_name(offer.language)) \
             if offer.source == PC_AUDIO else t("The microphone sounds like {language}.", language=language_name(offer.language))
         self._offer = offer
-        if self._window.locked or not self._window.isVisible():  # a click goes through it, or it is not there
+        if self._cannot_ask():
             self._offer_message = t("{sounds} Click here to switch for better accuracy.", sounds=sounds)
             self._say(self._offer_message)
         else:
@@ -121,6 +143,8 @@ class SessionNotices(QObject):
     def _message_clicked(self) -> None:
         if self._paused and self._last_message == self._switch_message:
             self.switch_asked.emit()
+        elif self._last_message and self._last_message == self._no_translator_message:
+            self.translation_settings_asked.emit()
         elif self._running() and self._last_message == self._lighter_message:
             self.lighter_accepted.emit()
         elif self._running() and self._offer and self._last_message == self._offer_message:

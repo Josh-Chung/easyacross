@@ -56,7 +56,7 @@ def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, u
     lose each other's counts (#7: lookups count into it too).
     """
 
-    def new_session(settings: dict, tell) -> LiveSession:
+    def new_session(settings: dict, tell_no_translator) -> LiveSession:
         for heard in hearing(settings).values():
             if unusable := speech.missing(*heard):
                 raise unusable
@@ -64,7 +64,7 @@ def session_maker(ui: queue.Queue, speech: SpeechModels, default_folder: Path, u
         speech.use(recognition["threads"], recognition["line_closing_silence"])
         provider, problem = provider_for(settings["translator"])
         if provider is None:
-            tell(f"{problem} Original subtitles continue without translation.")
+            tell_no_translator(problem)
         return LiveSession(settings, speech.engine, ui, open_sinks=partial(open_sinks, settings, ui.put, default_folder),
                            provider=provider, usage=usage, release=speech.release, own_voice=own_voice)
 
@@ -247,6 +247,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.ui.test_my_pc_window import TestMyPcWindow
     from realtime_subtitles.ui.tray import APP_NAME, Tray
     from realtime_subtitles.ui.typeface import load_bundled_fonts
+    from realtime_subtitles.ui.focus_ring import FocusRing
     from realtime_subtitles.ui.update_window import UpdateWindow
     from realtime_subtitles.updates import install
     from realtime_subtitles.updates.kept import Kept
@@ -256,6 +257,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     app.setQuitOnLastWindowClosed(False)  # it lives in the tray
     start_log_file(data_root() / "logs")
     load_bundled_fonts()
+    ring = FocusRing()  # noqa: F841 -- kept while the app runs
     settings, startup = load_settings(), WindowsStartup(installed_program())
     settings.setdefault("startup", {})["with_windows"] = startup.on()  # Windows keeps this one, not the settings file
     log_event("app_started", by_windows=by_windows)
@@ -296,6 +298,8 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     study.lookups_changed.connect(lambda: history_window.show_lookups(study.lookups()))
     history_window.folder_asked.connect(controller.open_save_folder)
     history_window.clear_asked.connect(history.clear)
+    history_window.undo_asked.connect(history.undo_clear)
+    history_window.undo_gone.connect(history.forget_cleared)
     aloud.slowly_asked.connect(lambda on: controller.apply_setting("lookups", "read_slowly", on))
     controller.setting_changed.connect(lambda section, key, value: aloud.set_slowly(value)
                                        if (section, key) == ("lookups", "read_slowly") else None)
@@ -332,6 +336,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     controller.hotkey_problem.connect(settings_window.show_hotkey_problem)
     tray.open_settings.connect(settings_window.open)
     window.all_languages_asked.connect(settings_window.open_languages)
+    controller.translation_settings_asked.connect(settings_window.open_translation)
     presets = PresetActions(Presets(presets_path()), controller)
     for menu in (window.controls.presets_menu, tray.presets_menu):
         presets.shown.connect(menu.show_presets)

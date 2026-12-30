@@ -97,3 +97,5 @@
 "Day" = "日期"
 "{count} cards are due today. Click to review." = "今天有 {count} 张卡片要复习。点击开始复习。"
 "1 card is due today. Click to review." = "今天有 1 张卡片要复习。点击开始复习。"
+"Undo" = "撤销"
+"Cleared. Closing this window forgets them." = "已清除。关闭此窗口后将无法恢复。"

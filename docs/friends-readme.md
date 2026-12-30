@@ -398,7 +398,8 @@ slowly, and the app remembers it.
 **Your lookups:** **Lookups...** in the tray menu lists this run's lookups,
 newest first, each with **Copy**, and a search box finds any part of a text or
 its translation. They are kept in memory only: quitting the app or **Clear**
-forgets them. To keep them, turn on **Save lookups** (tray menu, or
+forgets them; **Undo** brings cleared ones back until you close the window.
+To keep them, turn on **Save lookups** (tray menu, or
 **Settings...**, **Saving**; off by default): each lookup is added to that
 day's `lookups_YYYY-MM-DD.txt` in the save folder -- its time, the text and its
 translation, with a private part you hid saved as `[hidden]`. The window then

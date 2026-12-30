@@ -14,7 +14,7 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle,
+    QAbstractButton, QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle,
     QStyleOptionComboBox, QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -70,7 +70,9 @@ def style_sheet() -> str:
         f" QPushButton:default:disabled {{ background: {c['surface_control']}; }}"
         f" QPushButton:disabled, QComboBox:disabled, QSpinBox:disabled {{ color: {c['text_help']}; }}"
         f" QCheckBox:disabled, QLabel:disabled {{ color: {c['text_help']}; }}"
-        f" QCheckBox {{ spacing: {gap}px; }}"
+        f" QPushButton, QCheckBox, QSlider {{ outline: none; }}"  # ui/focus_ring.py shows where the keyboard is
+        f" QCheckBox {{ spacing: {gap}px; min-height: {tokens.TARGET_MIN}px; }}"
+        f" QSlider {{ min-height: {tokens.TARGET_MIN}px; }}"
         f" QCheckBox::indicator {{ width: {tick}px; height: {tick}px; border-radius: {radius}px;"
         f" border: {HAIRLINE}px solid {c['text_help']}; background: {c['surface_control']}; }}"
         f" QCheckBox::indicator:checked {{ background: {c['accent_control']}; border-color: {c['accent_control']}; }}"
@@ -262,6 +264,12 @@ class Page(QWidget):
 
     def row(self, label: str, *widgets: QWidget) -> None:
         """A labeled row; several widgets sit side by side."""
+        for widget in widgets:  # a screen reader says the label with the control; a button has its own words
+            if label and not widget.accessibleName():
+                if isinstance(widget, QAbstractButton):
+                    widget.setAccessibleDescription(label)
+                elif not isinstance(widget, QLabel):
+                    widget.setAccessibleName(label)
         self._form.addRow(self._label(label), self._side_by_side(widgets))
 
     def full_row(self, widget: QWidget) -> None:
