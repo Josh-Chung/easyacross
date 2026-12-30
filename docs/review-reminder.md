@@ -280,6 +280,13 @@ that mark, and never writes it.
   seen and clicked at every width, in every theme, with and without a session, in
   three languages, and gone in its two exceptions only.
 
+### Found in Josh's try, 2026-12-30
+
+- Everything works, but Windows' startup apps and Task Manager showed PyInstaller's
+  icon: the program file had none of its own. The build now draws the tray's mark
+  into both programs (`packaging/make_icon.py`), so Explorer and the Start menu show
+  it too.
+
 ### Boundaries and targets
 
 - **B1-B6:** not touched; no new package or model. No device is opened by a start

@@ -11,7 +11,7 @@ never asks for anything. Clicking the icon brings the window back.
 from functools import partial
 
 from PySide6.QtCore import QObject, QRectF, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from realtime_subtitles.infra.wording import t
@@ -20,28 +20,33 @@ from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.presets_menu import PresetsMenu
 
 APP_NAME = "EasyAcross"
-_ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
+ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
+
+
+def app_mark(size: int) -> QImage:
+    """The app's mark, drawn from the default theme: a subtitle pair on the window's ground. The build draws the
+    programs' own icon from it too (packaging/make_icon.py)."""
+    look = theme.load_look(theme.DEFAULT_THEME)
+    image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(look.surface))
+    corner = size * tokens.RADII["radius_small"] / ICON_SIZES[0]
+    painter.drawRoundedRect(QRectF(0, 0, size, size), corner, corner)
+    bar = size / 8  # the original line: long and bright; the translation beneath: shorter, quieter
+    for color, left, top, width in ((look.original, 0.18, 0.40, 0.64), (look.partial, 0.30, 0.60, 0.40)):
+        painter.setBrush(QColor(color))
+        painter.drawRoundedRect(QRectF(size * left, size * top, size * width, bar), bar / 2, bar / 2)
+    painter.end()
+    return image
 
 
 def app_icon() -> QIcon:
-    """The app's mark, drawn from the default theme: a subtitle pair on the window's ground."""
-    look = theme.load_look(theme.DEFAULT_THEME)
     icon = QIcon()
-    for size in _ICON_SIZES:
-        pixmap = QPixmap(size, size)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(look.surface))
-        corner = size * tokens.RADII["radius_small"] / _ICON_SIZES[0]
-        painter.drawRoundedRect(QRectF(0, 0, size, size), corner, corner)
-        bar = size / 8  # the original line: long and bright; the translation beneath: shorter, quieter
-        for color, left, top, width in ((look.original, 0.18, 0.40, 0.64), (look.partial, 0.30, 0.60, 0.40)):
-            painter.setBrush(QColor(color))
-            painter.drawRoundedRect(QRectF(size * left, size * top, size * width, bar), bar / 2, bar / 2)
-        painter.end()
-        icon.addPixmap(pixmap)
+    for size in ICON_SIZES:
+        icon.addPixmap(QPixmap.fromImage(app_mark(size)))
     return icon
 
 

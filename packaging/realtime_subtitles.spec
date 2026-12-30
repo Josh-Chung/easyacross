@@ -19,8 +19,9 @@ from PyInstaller.utils.hooks import collect_dynamic_libs
 ROOT = Path(SPECPATH).parent
 UI = ROOT / "src" / "realtime_subtitles" / "ui"
 
-sys.path.insert(0, SPECPATH)
+sys.path[:0] = [SPECPATH, str(ROOT / "src")]
 import fetch_fonts  # noqa: E402
+import make_icon  # noqa: E402
 import notices  # noqa: E402
 
 if font_problems := fetch_fonts.problems(fetch_fonts.load_pins(), fetch_fonts.FOLDER):
@@ -59,6 +60,7 @@ a = Analysis(
     ],
 )
 pyz = PYZ(a.pure)
+icon = make_icon.write(Path(workpath) / "EasyAcross.ico")  # the tray's mark; without it, PyInstaller's own
 # Two programs share the folder's files: the app people open, with no console
 # window, and a console one for the command-line checks (--decode-wav and the
 # rest), which the clean-sandbox gate runs (M6; a blind second opinion agreed).
@@ -69,6 +71,7 @@ app = EXE(
     exclude_binaries=True,
     name="EasyAcross",
     console=False,
+    icon=icon,
     upx=False,
 )
 cli = EXE(
@@ -78,6 +81,7 @@ cli = EXE(
     exclude_binaries=True,
     name="EasyAcross-cli",
     console=True,
+    icon=icon,
     upx=False,
 )
 # Qt's software OpenGL renderer (Mesa llvmpipe, 20 MB) stays out: the app
