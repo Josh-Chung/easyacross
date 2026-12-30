@@ -36,7 +36,7 @@ def test_a_newer_version_shows_what_is_new_and_waits_for_the_click(window):
     assert window.version.text().startswith("0.8.0") and window.in_use.text() == "0.7.0"
     assert window.notes.text().startswith("• Faster 0.8.0.") and "0.7.0" not in window.notes.text()
     assert window.notes.label.textFormat() == Qt.TextFormat.PlainText
-    assert window.warning.isHidden() and not window.skip.isHidden() and window.bar.isHidden() and window.asked == []
+    assert window.heading.text() == "Update to 0.8.0" and all(fact.isHidden() for fact in window.going_back) and not window.skip.isHidden() and window.bar.isHidden() and window.asked == []
     window.update_button.click()
     assert window.asked == [("install", "0.8.0")] and not window.update_button.isEnabled() and not window.bar.isHidden()
     window.show_progress(500, 1000)
@@ -53,9 +53,13 @@ def test_several_missed_versions_show_what_is_new_in_each(qapp):
     window.close()
 
 
-def test_an_older_version_warns_and_cannot_be_skipped(window):
+def test_an_older_version_says_what_may_not_work_and_the_way_back_and_cannot_be_skipped(window):
     window.open(OLD, RELEASES, offered=False)
-    assert "0.6.0 is an older version." in window.warning.text() and "Your settings" not in window.status.text() and window.skip.isHidden()
+    assert window.heading.text() == "Go back to 0.6.0" and window.skip.isHidden()
+    assert [fact.text() for fact in window.going_back] == [
+        "Settings and cards that you changed in 0.7.0", "Your keys and saved files",
+        "A copy of your settings, presets and cards, in before-going-back", "Update to 0.7.0 again at any time"]
+    assert not any(fact.isHidden() for fact in window.going_back) and "Your settings" not in window.status.text()
     assert window.update_button.text() == "Go back to 0.6.0" and window.later.text() == "Cancel"
     assert window.notes.text().startswith("• Faster 0.6.0.")
 
@@ -109,10 +113,10 @@ def test_the_page_lists_the_versions_and_opens_the_chosen_one(qapp):
     page.show_versions(RELEASES)
     items = [page.versions.itemText(place) for place in range(page.versions.count())]
     assert [item.split()[0] for item in items] == ["0.8.0", "0.7.0", "0.6.0"]
-    assert "newest" in items[0] and "in use" in items[1] and "Faster 0.8.0" in page.notes.text()
+    assert "newest" in items[0] and "in use" in items[1] and "Faster 0.7.0" in page.notes.text()
+    assert page.versions.currentIndex() == 1 and page.open_button.isHidden()  # the one in use
+    page.versions.setCurrentIndex(0)
     page.open_button.click()
-    page.versions.setCurrentIndex(1)
-    assert page.open_button.isHidden()  # the one in use
     page.versions.setCurrentIndex(2)
     assert page.open_button.text() == "Go back..." and "Faster 0.6.0" in page.notes.text()
     page.open_button.click()
@@ -124,16 +128,25 @@ def test_the_page_lists_the_versions_and_opens_the_chosen_one(qapp):
 def test_the_page_says_how_a_check_went(qapp):
     page, changes = UpdatesPage(copy.deepcopy(load_defaults()), "0.7.0"), []
     page.changed.connect(lambda *change: changes.append(change))
+    assert page.state.text() == "EasyAcross" and page.update_button.isHidden()  # nothing asked yet, nothing claimed
     page.show_checking(True)
-    assert not page.check_button.isEnabled()
+    assert not page.check_button.isEnabled() and page.check_button.text() == "Checking..."
     page.show_versions(RELEASES)
     page.show_checking(False)
-    assert page.check_button.isEnabled() and "A new version is available: 0.8.0. You use 0.7.0." in page.status.text()
+    assert page.check_button.isEnabled() and page.state.text() == "Update available: 0.8.0"
+    assert page.update_button.text() == "Update to 0.8.0..." and not page.update_button.isHidden()
+    asked = []
+    page.version_asked.connect(lambda release: asked.append(release.version))
+    page.versions.setCurrentIndex(2)
+    page.update_button.click()  # always the newest, whatever the list shows
+    assert asked == ["0.8.0"]
     page.show_versions(RELEASES[1:])
     page.show_checking(False)
-    assert "You have the newest version." in page.status.text()
+    assert page.state.text() == "You have the newest version" and page.update_button.isHidden()
+    assert "You use 0.7.0. Checked at" in page.detail.text()
+    page.show_checking(False)
     page.show_problem("no internet")
-    assert "no internet" in page.warning.text()
+    assert "no internet" in page.warning.text() and page.state.text() == "EasyAcross" and "Checked" not in page.detail.text()
     page.tell_box.click()
     assert changes == [("updates", "tell", False)]
     source = UpdatesPage(copy.deepcopy(load_defaults()))

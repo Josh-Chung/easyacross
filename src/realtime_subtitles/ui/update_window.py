@@ -1,7 +1,7 @@
 """The window for one version: what is new in it, and the click that installs it (docs/app-updates.md F6, F8).
 
-Nothing is downloaded before that click. An older version comes with a
-warning first. The notes are shown as plain text, so nothing in them can load
+Nothing is downloaded before that click. For an older version, the
+window says what may not work, what stays and how to return. The notes are shown as plain text, so nothing in them can load
 or open; the one link leads to the version's own page.
 """
 
@@ -11,8 +11,9 @@ from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton
 from realtime_subtitles.app.model_download import megabytes
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.lookup.cards import BEFORE_GOING_BACK
 from realtime_subtitles.ui.long_text import LongText
-from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText, settings_font, style_sheet
+from realtime_subtitles.ui.settings_parts import HelpText, Page, settings_font, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
 from realtime_subtitles.updates.releases import Release, whats_new
 
@@ -46,14 +47,16 @@ class UpdateWindow(Page):
         self.setWindowTitle(t("Update - {app}", app=APP_NAME))
         self.setStyleSheet(style_sheet())
         self._own, self._release, self._working = own, None, False
-        self.group(t("Update"))
+        self.heading = self.group("")
         self.version, self.in_use, self.size = QLabel(), QLabel(own), QLabel()
         self.row(t("Version"), self.version)
         self.row(t("In use"), self.in_use)
         self.row(t("Download"), self.size)
-        self.warning = WarningText()
-        self.full_row(self.warning)
-        self.group(t("What's new"))
+        self.back_heading = self.group(t("What going back changes"))
+        self.going_back = [QLabel() for _ in range(4)]  # one fact on each line, told apart by its label
+        for label, fact in zip((t("May not work"), t("Stays"), t("Saved first"), t("Way back")), self.going_back):
+            self.row(label, fact)
+        self.news_heading = self.group("")
         self.notes = LongText(settings_font("body"), LINES)
         self.notes.label.setTextFormat(Qt.TextFormat.PlainText)
         self.full_row(self.notes)
@@ -68,6 +71,7 @@ class UpdateWindow(Page):
         self.full_row(self.status)
         self.update_button, self.later, self.skip = QPushButton(), QPushButton(), QPushButton(t("Skip this version"))
         self.row("", self.update_button, self.later, self.skip)
+        self.update_button.setDefault(True)
         self.update_button.clicked.connect(self._start)
         self.later.clicked.connect(self._leave)
         self.skip.clicked.connect(self._skip)
@@ -82,20 +86,29 @@ class UpdateWindow(Page):
             self.version.setText(f"{release.version}  ·  {day(release)}")
             self.size.setText(megabytes(release.size))
             self.notes.show_text(news([release] if self._older else between or [release]), settings_font("body"))
-            self.warning.say([t("{version} is an older version. Settings and cards that you changed in {own} may not work "
-                                "in it. So the app first saves a copy of your settings, presets and cards, in the folder "
-                                "before-going-back. You can update to {own} again at any time.",
-                                version=release.version, own=self._own)] if self._older else [])
+            self._show_going_back()
             self.update_button.setText(t("Go back to {version}", version=release.version) if self._older else t("Update"))
             self.skip.setVisible(offered and not self._older)
             self._show_working(False)
-            self.status.say(t("The app closes, goes back to {version} and opens again. Your keys and saved files stay.",
-                              version=release.version) if self._older else
+            self.status.say(t("The app closes, and opens again as {version}.", version=release.version) if self._older else
                             t("The app closes, updates itself and opens again. Your settings, keys and saved files stay."))
         self.adjustSize()
         self.show()
         self.raise_()
         self.activateWindow()
+
+    def _show_going_back(self) -> None:
+        version, own = self._release.version, self._own
+        self.heading.setText(t("Go back to {version}", version=version) if self._older else
+                             t("Update to {version}", version=version))
+        self.news_heading.setText(t("What was new in {version}", version=version) if self._older else t("What's new"))
+        self._form.setRowVisible(self.back_heading, self._older)
+        for fact, text in zip(self.going_back, (
+                t("Settings and cards that you changed in {own}", own=own), t("Your keys and saved files"),
+                t("A copy of your settings, presets and cards, in {folder}",
+                                                                       folder=BEFORE_GOING_BACK), t("Update to {own} again at any time", own=own))):
+            fact.setText(text)
+            self._form.setRowVisible(fact, self._older)
 
     def _show_working(self, on: bool) -> None:
         self._working = on

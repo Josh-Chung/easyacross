@@ -231,14 +231,19 @@ winget needs Microsoft's check for every release.
 
 **F7. Settings, Updates** (`ui/settings_updates.py`)
 
-- **Tell me about new versions**, **Check now**, when it was last checked, and the list
-  of versions with their dates and what is new, each with **Install** or **Go back**.
+- The state first, as the page's heading: **Update available: 0.7.0** or **You have the
+  newest version**, with the version in use and the time of the check. The one button that
+  acts on it, **Update to 0.7.0...**, is right below, in the accent color.
+- Then **Tell me about new versions**, and the list of versions with their dates and what
+  is new, each with **Install...** or **Go back...**. It opens on the version in use.
 - A new row in the Settings Contract. **Reset all settings...** puts the switch back.
 
 **F8. Going back**
 
-- The warning names both versions. Then the settings, presets and cards are copied
-  into `before-going-back` beside them, over an earlier copy.
+- The window's heading is **Go back to 0.6.0**. Four labeled lines say what may not work,
+  what stays, what is copied first and where, and how to return. On the click, the
+  settings, presets and cards are copied into `before-going-back` beside them, over an
+  earlier copy.
 - **Forget all cards...** deletes the cards in the copy too.
 
 **F9. Releasing** (`packaging/sign_release.py`)
@@ -294,7 +299,11 @@ winget needs Microsoft's check for every release.
   0.6.1, then went back. About 37 s each, from opening the old version to the other one
   installed. Settings stayed, and the copy was made before going back. Only the list, the
   signature and the installer were asked for.
-- **Not checked yet:** an update on Josh's PC, and what Windows says there.
+- **On Josh's PC**, the same two test builds over his installed 0.5.0: updated and gone back,
+  the app opened again by itself both times and said so, and Windows showed no warning. He
+  found two places unclear in their design, not their words: the answer after **Check now**
+  looked like help text, far from its button, and going back was one block of text. Both
+  were redesigned as in F7 and F8.
 
 ### Boundaries and targets
 

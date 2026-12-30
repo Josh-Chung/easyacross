@@ -460,8 +460,9 @@ Windows 10 22H2 or Windows 11, x64.
     ```
 
     It writes `EasyAcross-Setup-<version>.exe.sig` beside the installer. A release
-    needs both files, the tag `v<version>`, and the headings **What's new** and
-    **新变化** in its notes, which the app shows. Keep it a draft until both files are
+    needs both files and the tag `v<version>`. Its notes need the heading
+    **What's new**, and under **中文说明** the heading **新变化**: the app shows both.
+    Keep it a draft until both files are
     uploaded: without the signature, the app does not list the version.
 
 To add a package: record its license in `docs/third-party-licenses.md`
