@@ -8,7 +8,7 @@ built, this document replaces that requirement.
 
 ## User requirements (URD)
 
-**Status: waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-30,** with the six open points as they are.
 
 ### The need
 
@@ -131,3 +131,146 @@ no new package. Everything in English, Simplified and Traditional Chinese.
 
 Several reminders a day, a snooze button, different times on different days, reminders by email or on a
 phone, a number on the tray icon, and a wake-up while the app is closed.
+
+## Product requirements (PRD)
+
+**Status: waiting for Josh's review.**
+
+### What was measured (Josh's PC, 2026-12-30)
+
+| Question | Answer |
+|---|---|
+| Can a second copy find the first and tell it? | Yes, in 0.05 ms, with a named Windows event; free again once the first closes it |
+| Does **Hide** fit in the row of buttons? | It adds 58 to 62 pixels. The row then needs 584 of the default window's 640 pixels in English, 533 to 546 in Chinese, before the window's edges |
+| What does the app use while it waits in the tray? | Version 0.5.0, 30 minutes after its start: 0.1% of the CPU, 234 MB of memory. A fresh start is measured on the build |
+
+How Windows keeps startup apps: the list is the registry's
+[Run key](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)
+(read 2026-12-30), a command of at most 260 characters. Turning an app off in
+Windows' own list leaves that entry and marks it in a second key,
+`StartupApproved`, whose form Microsoft does not document. So the app only reads
+that mark, and never writes it.
+
+### Features
+
+**F1. When to remind** (`lookup/reminder.py`, Qt-free)
+
+- One question with a made-up clock in the tests: is it time now? Yes, when the
+  switch is on, the chosen hour has come, a card is due that was not starred
+  today, no session runs, and today was neither reminded nor reviewed.
+- The last day reminded or reviewed is kept in `review_reminder.json` beside the
+  settings: one date for both, since an answered card ends the day's need for a
+  notice. If the file is lost or damaged, the worst is one more notice.
+
+**F2. The notice** (`app/review_reminder.py`)
+
+- Asked 10 seconds after the start, then once a minute, and when a session stops.
+  A minute's look costs next to nothing and also covers a PC that was asleep.
+- "1 card is due today. Click to review." or "5 cards are due today. Click to
+  review.", through the tray's notices as they are now. A click opens
+  **Lookups...** in its review.
+- A click on an older notice, after another has been shown, does nothing, as with
+  the app's other notices. The tray menu still has **Review**.
+
+**F3. The tray menu** (`ui/tray.py`)
+
+- **Review (5 due)** above **Lookups...**, only while cards are due. The number
+  changes with each answer, star and new day.
+
+**F4. Settings, General** (`ui/settings_general.py`)
+
+- A new group **Review**: **Remind me when cards are due**, and **Time** with the 24
+  full hours, shown as the PC shows its time.
+- With **Save lookups** off, a line says that cards need it.
+- In the group **Start-up**: **Start EasyAcross when Windows starts**, with "Only the
+  tray icon appears. No session starts, also when Start a session when the app
+  opens is on."
+- Both are put back by **Restore defaults** and **Reset all settings...**. The date in
+  `review_reminder.json` stays.
+
+**F5. Starting with Windows** (`infra/windows_startup.py`)
+
+- The switch writes or removes one entry, `EasyAcross`, in this user's Run key: the
+  installed program with `--with-windows`. The registry is the only place the
+  choice is kept, so the switch cannot disagree with it.
+- Turned off in Windows' own list, the page says "Turned off in Windows' startup
+  apps", with a button that opens that list. The app never turns itself back on.
+- With `--with-windows`: the tray icon only. No window, no session, no question
+  about a missing speech model; that question comes when a session is started.
+- Run from the source code, the switch is grayed out: there is no installed
+  program to start.
+- The uninstaller removes the entry (`packaging/realtime_subtitles.iss`).
+
+**F6. One copy** (`app/one_copy.py`)
+
+- Before anything else is loaded, the app takes a named Windows event. If it is
+  taken, the new copy signals it and ends; the first shows its subtitle window.
+- Only for the app itself: the command-line checks run beside it as before.
+- **Restart now** lets go of the event before the new copy starts. The app opened
+  while the old copy is still finishing a session opens as soon as that is done.
+- Version 0.5.0 and earlier do not know the event, so the check works between
+  copies from this version on. The installer closes an older copy anyway.
+
+**F7. The Hide button** (`ui/window_controls.py`)
+
+- **Hide** at the end of the row. Its tooltip: "The app keeps running in the tray,
+  and so does a session. Ctrl+Alt+H or a click on the tray icon brings the window
+  back.", with the hotkey the user has set.
+- In a window too narrow for the whole row, **Presets** moves into the language menu
+  first, as today, and then **Hide**.
+- The first click also shows that as a notice, once; `review_reminder.json` keeps
+  that it was shown.
+
+**F8. The window when the app opens** (`app/controller.py`)
+
+- Opened by the user, it always shows the subtitle window. This changes row 24 of
+  the Settings Contract. The `shown` setting stays in the file for now, unread at
+  the start, so going back to an older version still works.
+
+**F9. Words, guide and logs**
+
+- English, Simplified and Traditional Chinese, following the term list.
+- The guides: the reminder, starting with Windows and what it uses, **Hide**, and
+  the "Lookups only" part, which says today that a hidden window stays hidden.
+- The log gets that a notice was shown and how the app was started; never a text.
+
+### Settings Contract
+
+| Row | Change |
+|---|---|
+| 24, Subtitle window shown | Always shown when the user opens the app; not when Windows starts it |
+| New: Review reminder | On, 12:00 noon |
+| New: Start with Windows | Off |
+
+### Known limits
+
+- Do not disturb and Windows' notice settings can keep the notice from showing.
+  Windows then does not tell the app, so that day counts as reminded.
+- No notice while the app does not run.
+
+### Order of work
+
+1. F6 and F8, with F7: opening, hiding, showing.
+2. F1, F2 and F3.
+3. F5, F4 and the uninstaller.
+4. Guides, README, requirements; then Josh tries it.
+
+### Checks
+
+- Each URD success criterion, in the suite; the clock and the registry are made up
+  there, so no test touches Windows' real startup list.
+- The date and hour across midnight, a month's end, a year's end, a clock set back
+  and a PC that slept past the hour.
+- Two real copies of the built app, and **Restart now**.
+- In the clean Sandbox: the entry is there after the switch, gone after
+  uninstalling, and kept by an update.
+- By hand, with Josh: a real notice and a click on it, signing in to Windows with
+  the switch on, and turning the app off in Windows' own list.
+- Every new word and state in the check for English left in Chinese; the row of
+  buttons at every width, in three languages.
+
+### Boundaries and targets
+
+- **B1-B6:** not touched; no new package or model. No device is opened by a start
+  with Windows (B3).
+- **Performance targets changed:** none. No PC test.
