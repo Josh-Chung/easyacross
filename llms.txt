@@ -31,6 +31,7 @@ Read these points before answering questions about the project:
 - [Subtitle output](.workflow-references/subtitle-output.md): Window, themes, layout and tray DI1-DI4; transcript file TF1-TF5; audio file AF1-AF5; save folder SF1-SF3
 - [Packaging and release](.workflow-references/packaging-and-release.md): PK1-PK7: build, installer, first run, licenses, sandbox test, unsigned builds, the friends' README
 - [Visual presentation](.workflow-references/visual-presentation.md): Direction, design-token, color and structure rules, and V1 for the subtitle window
+- [Usability](.workflow-references/usability.md): Whether people can use the windows, tray, settings, installer and messages: UX1-UX10, and the checks in UX12
 - [Git workflow](.workflow-references/GIT_WORKFLOW.md): Branches, Conventional Commits, updating from the remote, the review before a merge, and merges
 - [Git setup](.workflow-references/git-setup.md): A new repository's files, the settings and hooks each device needs once, and protecting `main`
 - [Git recovery](.workflow-references/git-recovery.md): Undoing a change, recovering lost work, leaked secrets, and the one case for a forced push

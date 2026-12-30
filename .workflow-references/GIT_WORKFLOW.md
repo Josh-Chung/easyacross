@@ -37,6 +37,9 @@ no approval and should stay frequent.
 of a clean branch to commits the remote already has, need no approval: they lose
 nothing. Report what came in. A rebase or a real merge does need it.
 
+**Exception -- a merged local branch (A.1):** deleting it needs no approval, because its
+commits are already in the branch it went into.
+
 ### A.0 Default Branch Name Convention
 
 `main` in this file means the repository's real default branch. Detect it once
@@ -52,6 +55,12 @@ because these rules mention it.
 ### A.1 Branch Deletion Protection
 
 **Never delete:** `main`, or the branch you are on.
+
+**A merged local branch:** after a merge the user approved, delete it without asking if
+`<target>`, the branch it went into, is pushed (or has no remote) and
+`git merge-base --is-ancestor <branch> <target>` exits 0. Use `git branch -d`, never `-D`.
+Run the check first: `-d` alone also deletes a pushed branch that was never merged.
+Report the tip SHA. Ask before deleting any other branch, such as one on the remote.
 
 **A branch with unmerged commits:** never delete it on your own initiative --
 only when the user explicitly asks for that branch by name. Before deleting,
@@ -129,7 +138,7 @@ One branch, one logical change.
 
 | Condition | Action |
 |-----------|--------|
-| Branch merged into `main` | Propose deleting the branch; delete on approval |
+| Branch merged into `main` | Delete the local branch without asking, after the check in A.1 |
 | Branch older than a week | Ask the user: ship it, or, if unpushed, bring it up to date (A.9) |
 | Branch name does not fit the work | Not pushed: propose `git branch -m <new-name>`. Pushed: keep the name |
 | Branch ready to merge into `main` | Every accumulated check passes, or each failure is recorded FAILED or BLOCKED with its reason. Run the A-checks with `sh scripts/check-artifact.sh <package>` if the repository has that script; otherwise run the project's own tests |
@@ -284,7 +293,7 @@ with the user.
 | >= 400 lines changed AND logical change complete | After commit, prompt user: create a PR or merge directly |
 | Merging to `main` | Update `main` from the remote (A.9), give the review (A.11), ask once, then `git merge --no-ff <branch>` (visible merge bubble) |
 | Right after the merge | Run `git diff --quiet HEAD^2 HEAD`. Exit 0: the files equal the branch already tested. Exit 1: `main` had moved, and two changes can break each other without a conflict -- run the checks again before proposing the push. If they fail, fix it or undo the merge (A.10) first |
-| After merge completes | Propose pushing `main` and deleting the merged branch; both on approval |
+| After merge completes | Propose pushing `main`; once it is pushed, delete the merged local branch (A.1) |
 
 ### B.2 What Solo Mode Deliberately Skips
 
