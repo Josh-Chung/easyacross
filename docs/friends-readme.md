@@ -46,6 +46,19 @@ Each task below fits on one screen:
 4. At the end, leave **Launch EasyAcross** ticked and click
    **Finish**.
 
+**Is this the real EasyAcross?** Nothing on your PC can tell you this when you run
+an installer yourself, not even an EasyAcross that is already installed. So:
+
+- Download it only from
+  [github.com/Josh-Chung/easyacross/releases](https://github.com/Josh-Chung/easyacross/releases),
+  not from a link in a chat or an email.
+- To check a copy that someone gave you, open PowerShell, type `Get-FileHash`, a
+  space, and the file's path in quotes. The long value it shows must be the same as
+  the **SHA-256** at the end of that version's notes on the Releases page. Capital
+  and small letters do not matter. If it is different, do not run the file.
+- From version 0.6.0 on, update inside the app (section 10). It checks each new
+  version's signature for you.
+
 **If Windows blocks it and shows no Run anyway:** that is Smart App Control,
 found on some newly installed Windows 11 PCs. It blocks unsigned apps unless
 Microsoft's service already trusts them, and it has no way to allow a single
