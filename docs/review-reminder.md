@@ -287,6 +287,8 @@ that mark, and never writes it.
   icon: the program file had none of its own. The build now draws the tray's mark
   into both programs (`packaging/make_icon.py`), so Explorer and the Start menu show
   it too.
+- **Released in 0.6.0** (2026-12-30). **Restart now** was pressed in a built app first: it
+  closed and opened again by itself.
 - In the clean Sandbox, 0.5.0 updated to this build: the startup entry stayed, and
   uninstalling removed it.
 

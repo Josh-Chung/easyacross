@@ -288,6 +288,9 @@ winget needs Microsoft's check for every release.
 
 ### Results (2026-12-30)
 
+**Released in 0.6.0** (2026-12-30), signed with Josh's YubiKey. The release is immutable on
+GitHub: its files can no longer change.
+
 - **The installer** (`packaging/self_update_gate.py`, clean Windows Sandbox): all eight
   rounds as expected: installed, updated, gone back, a file that could not be written, an
   app that never closed, an update after an installer killed halfway, the repair by hand

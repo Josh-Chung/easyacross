@@ -5,8 +5,8 @@ your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
-> **Status: version 0.5.0 is released**
-> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.5.0),
+> **Status: version 0.6.0 is released**
+> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.0),
 > 2026-12-30). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
@@ -15,6 +15,10 @@ sentence, and 14 more languages, and translates into any of 154.
 > installer, the first-run download, Test my PC and the guide for friends)
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
+
+> **New in 0.6.0:** the app updates itself in one click, and can go back to an
+> older version ([app updates](docs/app-updates.md)); it reminds you once a day of
+> cards that are due, and can start with Windows ([review reminder](docs/review-reminder.md)).
 
 > **New in 0.5.0:** learn what you look up ([lookup study](docs/lookup-study.md)):
 > **Lookups...** shows your earlier days, with search; star a lookup, and it comes
@@ -133,9 +137,11 @@ released in [v0.2.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.2.
 ([PRD](docs/read-aloud.md)) and screen lookup ([PRD](docs/screen-lookup.md)): released in
 [v0.4.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.4.0) (2026-12-29). Lookup study
 ([PRD](docs/lookup-study.md)): released in
-[v0.5.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.5.0) (2026-12-30).
+[v0.5.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.5.0) (2026-12-30). The review
+reminder ([PRD](docs/review-reminder.md)) and app updates ([PRD](docs/app-updates.md)): released in
+[v0.6.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.0) (2026-12-30).
 
-Left out of version 1 on purpose: karaoke word timing, auto-update, code signing, macOS and Linux, telling
+Left out of version 1 on purpose: karaoke word timing, auto-update (added in 0.6.0), code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.
 
 ## How this project is built
