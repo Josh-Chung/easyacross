@@ -229,6 +229,9 @@ updated 2026-11-24, read 2026-12-12):
 4. Click **Test**: it sends two fixed test lines (never your speech) and
    shows the replies.
 
+If a session was already running, press **Stop**, then **Start**: a session looks
+for its key only when it starts.
+
 The **Usage this month** line counts what was sent. At 90% the app warns
 you. At the limit, translation pauses with a notice until the next month,
 while the original lines continue. The app never switches to a paid
