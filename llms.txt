@@ -39,6 +39,7 @@ Read these points before answering questions about the project:
 ## Project state
 
 - [Requirements](docs/requirements.md): The product statement and the confirmed Settings Contract (the default settings, each with its rule)
+- [Watching people](docs/watching-people.md): A one-page script for watching three people use the app: what to say, four tasks in English and Chinese, and what to write down
 - [Default settings](config/defaults.toml): The Settings Contract as the values the app loads; no keys, no device names
 - [Data flow diagram](docs/data_flow_diagram.md): Threads, what each data path may and may not carry, the network boundary, the lookup path (selection, copying and clipboard history, the privacy check, the lookup translator, the keep-warm request, the lookups file), and the session, device, translation and quota state machines
 - [Third-party licenses](docs/third-party-licenses.md): Every library, model and tool with its license and source, recorded before it is added
