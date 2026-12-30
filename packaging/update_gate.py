@@ -34,6 +34,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN, ENTRY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "EasyAcross"  # infra/windows_startup.py's
 OLD_FOLDER = r"C:\OldInstaller"
 TIMEOUT_SECONDS = 900
+# Until the old app has its window. Before that Windows cannot ask it to close, and any version's installer stops,
+# with the old app whole: at 15 s, 0.5.0's own installer did too; at 45 s none did (2026-12-30)
+OPEN_SECONDS = 45
 # as version 0.1.0 wrote it: only what the user changed, with no version in the file
 CHOICES = {"window": {"theme": "light_glass", "font_size": 28}, "hotkeys": {"start_stop_session": "Ctrl+Alt+Shift+S"},
            "transcript": {"enabled": True}, "speech_models": {"folder": r"C:\ChosenModels"}}
@@ -123,7 +126,7 @@ def script(old: str, new: str) -> str:
         f'> "{chosen}\\mine.txt" echo the user\'s file\n'
         f'reg add "{RUN}" /v {ENTRY} /t REG_SZ /d made-up-for-this-check /f > nul\n'
         f'start "" "%APP%\\{old_app}.exe"\n'
-        + _pause(15) + _running("old app before the update", old_app)
+        + _pause(OPEN_SECONDS) + _running("old app before the update", old_app)
         + _install(SANDBOX_INSTALLER, new, "install")
         + _running("app right after the update", NEW_APP)
         + f'reg query "{UNINSTALL_KEY}" /v DisplayVersion > %R%\\version.txt 2>&1\n'
