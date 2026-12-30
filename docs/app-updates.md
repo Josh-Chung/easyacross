@@ -10,7 +10,7 @@ update itself, so 0.6.0 is then the last version installed by hand.
 ## User requirements (URD)
 
 **Status: confirmed by Josh, 2026-12-30.** The signature (requirement 8 and Privacy
-and safety) was added the same day, after he asked to use his YubiKey; he confirms it
+and safety) was added the same day, after he asked to use his YubiKey, and confirmed
 with the PRD.
 
 ### The need
@@ -146,7 +146,7 @@ and signing the app for Windows.
 
 ## Product requirements (PRD)
 
-**Status: written 2026-12-30, waiting for Josh's review.**
+**Status: confirmed by Josh, 2026-12-30.**
 
 ### What was measured (Josh's PC, 2026-12-30)
 
@@ -246,9 +246,15 @@ winget needs Microsoft's check for every release.
   needed for each use. The private key never leaves it. The public key goes in the app.
 - Each release: Josh types the PIN and touches the key; the script checks the result
   with the app's own check. The release is a draft until both files are there.
-- **If the YubiKey is lost or breaks:** a new key, and everyone installs one version by
-  hand. A second YubiKey can be added to the list in any release, and then losing one
-  costs nothing.
+- **If the YubiKey is lost or breaks** (Josh has one, 2026-12-30): a new key, and
+  everyone installs one version by hand. Josh tells them himself: the older apps refuse
+  that version with "This version is not signed with a key this app knows. Ask the
+  person who gave you EasyAcross before you install it." They never advise to install
+  it by hand, since a thief of the GitHub account could use the same words.
+- **If it may be in someone else's hands,** the next version drops the old public key.
+  Going back in one click then reaches only the versions signed with the new one.
+- **If the old key still works,** a release signed with it can add the new one: nobody
+  installs by hand. A second YubiKey is added the same way.
 - The releases themselves are locked against later changes, if GitHub's setting for it
   does what its documentation says; Josh turns it on.
 
