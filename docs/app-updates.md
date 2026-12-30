@@ -183,12 +183,13 @@ winget needs Microsoft's check for every release.
 
 **F2. When to check and to tell** (`updates/when.py`, Qt-free; `app/updates.py`)
 
-- One minute after the start, then looked at once an hour: a day since the last check,
-  and the switch on. The check runs on its own thread.
+- One minute after the start, then looked at once an hour: another day than the last
+  check's, and the switch on. The check runs on its own thread.
 - One notice for each new version, never during a session. Not for a skipped version,
   nor for the one the user went back from or an older one than that.
 - What it has to remember is in `updates.json` beside the settings: the day of the last
-  check, and the versions told, skipped, left and being installed.
+  check, and the versions told, skipped, left and being installed. GitHub's last answer is
+  kept beside it, so that a restart on the same day still shows what waits.
 
 **F3. The signature** (`updates/signature.py`)
 
@@ -218,7 +219,7 @@ winget needs Microsoft's check for every release.
   0.7.0.", or that the update failed, what to do, and that the old version still works.
 - Every installer from 0.6.0 on must keep this switch: going back runs the old one.
 - A PC that loses power in the middle can be left without a working app. The installer
-  by hand repairs it, and the guide says so.
+  by hand repairs it, and the guide says so; so does the next update, if the app opens.
 
 **F6. The update window** (`ui/update_window.py`)
 
@@ -279,6 +280,21 @@ winget needs Microsoft's check for every release.
   new one wrote.
 - On Josh's PC: one real update between two test builds, to see what Windows says.
 - The three interface languages, as for every window.
+
+### Results (2026-12-30)
+
+- **The installer** (`packaging/self_update_gate.py`, clean Windows Sandbox): all eight
+  rounds as expected: installed, updated, gone back, a file that could not be written, an
+  app that never closed, an update after an installer killed halfway, the repair by hand
+  after one, and uninstalled. The app was whole and open after each, with nothing left
+  behind. Earlier runs found three faults in recovering from a killed installer; all three
+  are fixed.
+- **The whole chain** (clean Sandbox, two test builds with a made-up key and a made-up
+  GitHub on the PC itself): the app listed, downloaded, checked and installed 0.6.2 over
+  0.6.1, then went back. About 37 s each, from opening the old version to the other one
+  installed. Settings stayed, and the copy was made before going back. Only the list, the
+  signature and the installer were asked for.
+- **Not checked yet:** an update on Josh's PC, and what Windows says there.
 
 ### Boundaries and targets
 

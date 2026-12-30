@@ -269,6 +269,19 @@ flowchart LR
 | Capture threads to the recognizers and the audio file, during a reading | What other programs play; silence for the microphone, and for PC audio where Windows cannot leave the voice out | The app's own voice |
 | Anything to logs | Each step's outcome and time, each keep-warm request's too, the program's file name, how many connections the connector has opened | The text, the translation |
 
+## App updates
+
+The app's only traffic that carries no text of the user's
+([app-updates.md](app-updates.md)).
+
+| Path | Carries | Never carries |
+|---|---|---|
+| App to GitHub's list of releases, once a day while the switch is on, and on **Check now** | A plain request with the app's name | Text, audio, a setting, the version in use, anything that identifies the user or the PC |
+| GitHub to the app | Each version's number, day, notes, size and SHA-256, kept in `updates_list.json` beside the settings | -- |
+| App to GitHub's downloads, on a click only | A request for one version's signature and installer | The same as above |
+| Download to the installer | The file, once the project's signature, the size and the SHA-256 are right, checked again just before it runs | A file that fails a check: it is deleted and never run |
+| Settings folder to `before-going-back`, before an older version | A copy of the settings, presets and cards, one at most; **Forget all cards...** empties it of cards | Keys; anything outside the PC |
+
 ## State machines
 
 ### Session (SE1-SE3)

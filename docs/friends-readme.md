@@ -422,10 +422,34 @@ window shows again; when Windows starts it, only the tray icon does.
 
 ## 10. Updating and uninstalling
 
-**Updating:** the app does not update itself. When there is a new version,
-quit the app (tray menu, **Quit**), download the new installer and run it,
-with the same **More info**, **Run anyway** steps. It replaces the old
-version; your settings, your keys and your save folder stay.
+**Updating:** once a day the app asks GitHub whether there is a new version. If
+there is, a Windows notice says so, and the tray menu has **Update to ...**. The
+window shows what is new:
+
+- **Update** downloads the new version and checks that it is the released one. The
+  app then closes, updates itself and opens again. During a session, it waits until
+  you press **Stop**. Your settings, keys, cards and saved files stay.
+- **Later** closes the window; **Skip this version** waits for the next one.
+
+If an update does not work, the version you had opens again and says so.
+
+**Another version:** **Settings...**, **Updates** lists the versions from 0.6.0 on,
+with what is new in each. If a new one has a problem on your PC, choose an older one
+and click **Go back...**. An older version may not understand everything the newer
+one saved, so the app first copies your settings, presets and cards into the folder
+`before-going-back` in `%APPDATA%\RealtimeSubtitles`.
+
+**What the check sends:** nothing about you. GitHub sees your internet address, as
+any website does. To turn it off, untick **Tell me about new versions** on the same
+page; **Check now** still works.
+
+**Updating by hand** always works too: quit the app (tray menu, **Quit**), download
+the new installer and run it, with the same **More info**, **Run anyway** steps. Do
+this when your version is older than 0.6.0, when Windows blocks the update, or when the
+app does not open after the PC lost power in the middle of an update.
+
+**"This version is not signed with a key this app knows":** do not install it. Ask
+the person who gave you EasyAcross first.
 
 **From Realtime Subtitles (0.1.0 or 0.2.0):** run the new installer in the same
 way. It puts EasyAcross in the old app's place, and your settings, keys, speech
@@ -444,7 +468,8 @@ you can delete that folder.
 
 **Uninstalling:** Windows Settings, **Apps**, then **EasyAcross**,
 then **Uninstall**. It removes the program, its entry in Windows' startup apps,
-the speech models and the test slice. It keeps your save folder, your settings and Test my PC's results:
+the speech models and the test slice. It keeps your save folder, your settings and
+Test my PC's results:
 they are yours to delete. Your keys also stay in Windows Credential Manager;
 to remove one, click **Forget key** in **Settings...**, **Translation**
 before you uninstall.
