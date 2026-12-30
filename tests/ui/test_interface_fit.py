@@ -158,8 +158,10 @@ def test_in_a_narrow_window_presets_moves_into_the_language_menu(qapp, language,
             assert controls.presets_button.isVisible() is stands
             assert [entry.isVisible() for entry in controls._presets_in_menu] == [not stands] * 2
             row = controls.mapTo(window, QPoint(0, 0)).x() + controls.width()
-            assert not stands or row <= width - controls.mapTo(window, QPoint(0, 0)).x()
-        window.resize(controls.sizeHint().width() + 2 * controls.x() + controls.presets_button.sizeHint().width() + 40, 300)
+            assert row < window.hide_button.x()  # beside Hide, never under it (docs/review-reminder.md F7)
+            if stands:
+                whole = controls.sizeHint().width()  # with Presets and the language's name
+        window.resize(whole + 2 * controls.x() + window._hide_room() + 10, 300)
         qapp.processEvents()
         assert controls.presets_button.isVisible()
         window.set_lighter(True, False)  # a button more: the row no longer fits

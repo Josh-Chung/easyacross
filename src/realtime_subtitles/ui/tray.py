@@ -58,6 +58,7 @@ class Tray(QObject):
     lookups_saving_toggled = Signal(bool)  # Save lookups (#7, F6-F7)
     open_save_folder = Signal()
     screen_lookup = Signal()  # draw a box around text on the screen (docs/screen-lookup.md)
+    review_asked = Signal()  # Review, while cards are due (docs/review-reminder.md F3)
     open_lookups = Signal()  # the lookup history window (#7, F5)
     open_settings = Signal()
     test_my_pc = Signal()
@@ -95,6 +96,8 @@ class Tray(QObject):
         self._item(t("Open save folder"), self.open_save_folder.emit)
         self.menu.addSeparator()
         self._item(t("Look up from the screen"), self.screen_lookup.emit)
+        self._review = self._item(t("Review"), self.review_asked.emit)
+        self._review.setVisible(False)
         self._item(t("Lookups..."), self.open_lookups.emit)
         self._item(t("Settings..."), self.open_settings.emit)
         self._item(t("Test my PC"), self.test_my_pc.emit)
@@ -126,6 +129,11 @@ class Tray(QObject):
     def set_paused(self, paused: bool) -> None:
         """While free translation is paused, the menu offers the switch window (B2)."""
         self._switch_item.setVisible(paused)
+
+    def set_due(self, count: int) -> None:
+        """How many cards are due today; with none, the menu has no Review."""
+        self._review.setText(t("Review ({count} due)", count=count))
+        self._review.setVisible(count > 0)
 
     def set_lighter(self, offered: bool, on: bool) -> None:
         """Offered while the sources that are on make a heavy mix; a locked window takes no clicks, so it is here too."""

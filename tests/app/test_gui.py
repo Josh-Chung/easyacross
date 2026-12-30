@@ -176,7 +176,7 @@ def test_a_lookup_remembers_the_program_in_front_and_opens_its_popup_by_the_poin
 
 def test_the_program_with_no_command_opens_the_app(monkeypatch):
     opened = []
-    monkeypatch.setattr(gui, "run_app", lambda: opened.append(True) or 0)
+    monkeypatch.setattr(gui, "run_app", lambda **how: opened.append(True) or 0)
     assert main.main([]) == 0 and opened == [True]
 
 
@@ -265,7 +265,7 @@ def test_a_source_flipped_anywhere_shows_alike_on_the_window_in_the_tray_and_in_
     monkeypatch.setenv("RTS_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr("PySide6.QtWidgets.QApplication", RunningApp(qapp, steps))
     monkeypatch.setattr(controllers, "Controller", lambda *args, **more: keep("controller", build(*args, **more)))
-    monkeypatch.setattr(settings_window, "SettingsWindow", lambda settings: keep("settings", build_settings(
+    monkeypatch.setattr(settings_window, "SettingsWindow", lambda settings, **more: keep("settings", build_settings(
         settings, list_devices=lambda: [], meter=QuietMeter(), keys=NoKeys())))
     monkeypatch.setattr(model_download_window, "ModelDownloadWindow", lambda **asked: keep("download", build_download(**asked)))
     monkeypatch.setattr(hotkeys, "HotkeyHost", FakeHotkeys)

@@ -8,7 +8,8 @@ a few seconds and counts their frames (the milestone M1 gate on the PC).
 --test-my-pc runs Test my PC (RE6): how well this PC keeps up, and what to
 change; its window runs the same command, hidden.
 --read-picture reads the text in a picture file, as a screen lookup does.
-With no command, the desktop app opens (app/gui.py). In the build,
+With no command, the desktop app opens (app/gui.py), or the copy already open
+shows its window (app/one_copy.py). In the build,
 EasyAcross.exe opens the app with no console window, and
 EasyAcross-cli.exe runs the commands in a console.
 """
@@ -25,6 +26,7 @@ import numpy as np
 from realtime_subtitles.app import model_download, read_selection, test_my_pc_command
 from realtime_subtitles.app.capture_test import capture_command
 from realtime_subtitles.app.live import live_command
+from realtime_subtitles.app.one_copy import OneCopy
 from realtime_subtitles.app.record import default_folder, record_command
 from realtime_subtitles.app.selfcheck import write_report
 from realtime_subtitles.app.translate import translate_test_command
@@ -111,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check-clipboard-history", action="store_true",
                       help="copy a marker text, delete it from clipboard history and put your clipboard back "
                            "(changes the clipboard for a moment)")
+    parser.add_argument("--with-windows", action="store_true", help=argparse.SUPPRESS)  # Windows started it at sign-in
     parser.add_argument("--model-dir", type=Path, help="folder with the model files (default: your models folder)")
     parser.add_argument("--out", type=Path, help="also write the decoded finals to this file, as UTF-8")
     parser.add_argument("--record-dir", type=Path, help="folder for --record (default: pc-test in the data folder)")
@@ -177,9 +180,18 @@ def main(argv: list[str] | None = None) -> int:
         from realtime_subtitles.app import check_clipboard_history  # loads the WinRT bindings only when asked
 
         return check_clipboard_history.check_command(sys.stdout)
+    copy = OneCopy()
+    if not copy.first:  # before Qt and the rest are loaded
+        if not args.with_windows:
+            copy.tell()
+        copy.close()
+        return 0
     from realtime_subtitles.app import gui
 
-    code = gui.run_app()
+    try:
+        code = gui.run_app(by_windows=args.with_windows, listen=copy.listen)
+    finally:
+        copy.close()  # before Restart now opens the next one
     if code == gui.RESTART:  # Restart now: this copy has finished -- session stopped, hotkeys let go
         subprocess.Popen(restart_command(), close_fds=True)
         return 0

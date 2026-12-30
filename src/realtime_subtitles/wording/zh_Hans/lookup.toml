@@ -95,3 +95,5 @@
 "The file of starred lookups was damaged. It is kept aside, and the copy from before its last change is used." = "加星标的划词记录文件已损坏。它已另外保留，现在使用的是最后一次更改之前的副本。"
 "All days" = "所有日期"
 "Day" = "日期"
+"{count} cards are due today. Click to review." = "今天有 {count} 张卡片要复习。点击开始复习。"
+"1 card is due today. Click to review." = "今天有 1 张卡片要复习。点击开始复习。"

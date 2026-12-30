@@ -108,9 +108,9 @@ def test_restart_now_opens_the_app_again_only_once_it_has_finished(monkeypatch, 
 
     started = []
     monkeypatch.setattr(main.subprocess, "Popen", lambda command, **options: started.append(command))
-    monkeypatch.setattr(gui, "run_app", lambda: 0)
+    monkeypatch.setattr(gui, "run_app", lambda **how: 0)
     assert main.main([]) == 0 and started == []  # an ordinary Quit opens nothing
-    monkeypatch.setattr(gui, "run_app", lambda: gui.RESTART)
+    monkeypatch.setattr(gui, "run_app", lambda **how: gui.RESTART)
     monkeypatch.delattr(sys, "frozen", raising=False)
     assert main.main([]) == 0 and started == [[sys.executable, "-m", "realtime_subtitles.app.main"]]
     monkeypatch.setattr(sys, "frozen", True, raising=False)

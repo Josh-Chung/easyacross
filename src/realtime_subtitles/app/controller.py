@@ -93,7 +93,8 @@ class Controller(QObject):
         self.running = False
         self._notices = SessionNotices(settings, window, tray, self.message.emit, lambda: self.running)
         self.message.connect(self._notices.said)
-        self.restarting = False  # Restart now: once finished, the app opens again
+        self.restarting = False  # Restart now, or opened again while it finishes: once finished, the app opens again
+        self._quitting = False
         self._generation = 0  # which Start a failure belongs to
         self._live = None  # the background thread's only
         self._tasks = ThreadPoolExecutor(max_workers=1, thread_name_prefix="session")
@@ -101,6 +102,7 @@ class Controller(QObject):
         window.start_requested.connect(self.start)
         window.stop_requested.connect(self.stop)
         window.placement_changed.connect(self._placed)
+        window.hide_requested.connect(lambda: self.set_window_shown(False))
         tray.start_stop.connect(self.toggle_session)
         tray.source_toggled.connect(lambda source, on: self.set_source(source, on))
         window.source_toggled.connect(lambda source, on: self.set_source(source, on))  # PC and Mic (issue #1)
@@ -125,15 +127,22 @@ class Controller(QObject):
 
     # --- the app's life -----------------------------------------------------------------
 
-    def launch(self) -> None:
-        """The window where it was, the hotkeys taken; a session only if asked for (SE1)."""
+    def launch(self, by_windows: bool = False) -> None:
+        """The window where it was, the hotkeys taken; a session only if asked for (SE1). Started by Windows at
+        sign-in: the tray only, never a window or a session (docs/review-reminder.md F5, F8)."""
         self.window.set_locked(self.settings["window"]["locked"])
         self.window.place(self.settings.get("window_positions", {}))
-        self.window.setVisible(self.settings["window"]["shown"])  # as it was left (#7)
+        self.set_window_shown(not by_windows)
         self.tray.icon.show()
         self.apply_hotkeys()
-        self._show_state()
-        on_launch(self.settings["session"]["start_at_launch"], self.start)
+        on_launch(self.settings["session"]["start_at_launch"] and not by_windows, self.start)
+
+    def opened_again(self) -> None:
+        """The user opened the app while it runs: its window shows. Already quitting, it opens once it has finished."""
+        if self._quitting:
+            self.restarting = True
+        else:
+            self.show_window()
 
     def apply_hotkeys(self) -> None:
         for name in HOTKEYS:
@@ -144,6 +153,7 @@ class Controller(QObject):
 
     def quit(self) -> None:
         """Stop the session (SE3), let go of the hotkeys, then finish."""
+        self._quitting = True
         self.stop()
         self.hotkeys.unregister_all()
         self._tasks.submit(self.finished.emit)  # after the stop, in order
@@ -481,8 +491,8 @@ class Controller(QObject):
     # --- the window, the folder, notices --------------------------------------------------
 
     def set_window_shown(self, on: bool) -> None:
-        """Show subtitle window (#7): the tray switch, Ctrl+Alt+H, the tray icon and a Start all come here, so the
-        window, the tray's check mark and the kept setting agree; the app starts with the window as it was left."""
+        """Show subtitle window (#7): the tray switch, Hide, Ctrl+Alt+H, the tray icon and a Start all come here, so the
+        window, the tray's check mark and the kept setting agree."""
         self.window.setVisible(on)
         if on:
             self.window.raise_()

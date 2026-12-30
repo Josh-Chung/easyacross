@@ -168,3 +168,56 @@ def test_reading_slowly_is_the_switch_of_the_popup_too(page):
     assert page.changes == [("lookups", "read_slowly", True)]
     page.reflect("lookups", "read_slowly", False)  # clicked in the popup
     assert not page.read_slowly_box.isChecked() and len(page.changes) == 1
+
+
+class Startup:
+    """Stands in for Windows' startup list."""
+
+    def __init__(self, on=False, blocked=False, possible=True):
+        self.possible, self.now, self.blocked, self.opened = possible, on, blocked, 0
+
+    def on(self):
+        return self.now
+
+    def turned_off_in_windows(self):
+        return self.now and self.blocked
+
+    def open_windows_list(self):
+        self.opened += 1
+
+
+def test_the_reminder_s_switch_and_hour_are_told_and_the_hour_waits_for_the_switch(page):
+    assert page.remind_box.isChecked() and page.hour_box.currentData() == 12 and page.hour_box.count() == 24
+    page.hour_box.setCurrentIndex(page.hour_box.findData(9))
+    page.remind_box.click()
+    assert page.changes == [("lookups", "remind_hour", 9), ("lookups", "remind", False)]
+    assert not page.hour_box.isEnabled()
+    assert "Save lookups" in page.remind_note.text()
+    page.reflect("lookups", "save", True)
+    assert "Save lookups" not in page.remind_note.text()
+
+
+def test_starting_with_windows_shows_what_windows_has(qapp, windows_in):
+    startup = Startup()
+    made = GeneralPage(copy.deepcopy(load_defaults()), startup)
+    changes = []
+    made.changed.connect(lambda *change: changes.append(change))
+    made.show()
+    assert made.with_windows_box.isEnabled() and not made.with_windows_box.isChecked()
+    made.with_windows_box.click()
+    assert changes == [("startup", "with_windows", True)]
+    made.hide()
+    startup.now = startup.blocked = True  # turned on, then off again in Windows' own list
+    made.show()
+    assert made.with_windows_box.isChecked() and made.windows_off_note.isVisible()
+    made.windows_list_button.click()
+    assert startup.opened == 1
+    startup.blocked = False
+    made.hide()
+    made.show()
+    assert not made.windows_off_note.isVisible() and not made.windows_list_row.isVisible() and len(changes) == 1
+    made.close()
+
+
+def test_from_the_source_code_the_switch_is_gray(page):
+    assert not page.with_windows_box.isEnabled()

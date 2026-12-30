@@ -10,7 +10,7 @@ from tests.ui.test_window_controls import grey
 
 ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line",
          "Lighter model for two languages", "Presets", "Show subtitle window", "Lock window", "Reset position", "Save transcript",
-         "Save audio (MP3)", "Save lookups", "Open save folder", "Look up from the screen",
+         "Save audio (MP3)", "Save lookups", "Open save folder", "Look up from the screen", "Review",
          "Lookups...", "Settings...", "Test my PC", "Quit"]
 
 
@@ -114,3 +114,14 @@ def test_clicking_the_icon_brings_the_window_back(tray):
 def test_the_icon_is_drawn_and_named(tray):
     assert not tray.icon.icon().isNull() and tray.icon.toolTip() == "EasyAcross"
     assert tray.icon.contextMenu() is tray.menu
+
+
+def test_review_is_in_the_menu_only_while_cards_are_due(tray):
+    asked = []
+    tray.review_asked.connect(lambda: asked.append(True))
+    assert not tray._review.isVisible()
+    tray.set_due(5)
+    assert tray._review.isVisible() and tray._review.text() == "Review (5 due)"
+    tray._review.trigger()
+    tray.set_due(0)
+    assert asked == [True] and not tray._review.isVisible()

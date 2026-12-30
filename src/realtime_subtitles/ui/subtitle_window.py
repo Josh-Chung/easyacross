@@ -1,6 +1,7 @@
 """The subtitle window: frameless, always on top, painted from the subtitle model (DI1-DI3, V1).
 
-Unlocked, it shows its buttons (window_controls.py), moves when dragged and
+Unlocked, it shows its buttons (window_controls.py) and Hide in its top right
+corner (docs/review-reminder.md F7), moves when dragged and
 resizes from its edges. Locked, it hides them and lets every click through
 to the program beneath: Qt's "transparent for input" flag, set on the live
 window so it never hides or flickers (win32_flags reads it back). Outline
@@ -28,7 +29,7 @@ be hidden.
 
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QFontInfo, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import QGraphicsDropShadowEffect, QWidget
+from PySide6.QtWidgets import QGraphicsDropShadowEffect, QPushButton, QWidget
 
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
@@ -99,11 +100,13 @@ class SubtitleWindow(QWidget):
     lighter_toggled = Signal(bool)
     offer_accepted = Signal()  # Switch or No, under the question that suggests a language (PRD F15)
     offer_refused = Signal()
+    hide_requested = Signal()
 
     def __init__(self, model: SubtitleModel, look: theme.Look, show_source_marks: bool = True):
         super().__init__(None, Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_AlwaysShowToolTips)  # it is seldom the active window
         self.setMouseTracking(True)
         self.model = model
         # the source marks in the interface's language (issue #5); the saved files keep [PC] and [Mic] (TF3)
@@ -125,6 +128,9 @@ class SubtitleWindow(QWidget):
         self.controls.language_chosen.connect(self.language_chosen)
         self.controls.all_languages_asked.connect(self.all_languages_asked)
         self.controls.lighter_toggled.connect(self.lighter_toggled)
+        self.hide_button = QPushButton(t("Hide"), self)  # a widget of its own: the row of buttons never moves it
+        self.hide_button.setCursor(Qt.CursorShape.ArrowCursor)
+        self.hide_button.clicked.connect(self.hide_requested)
         self.offer = OfferBar(self)
         self.offer.accepted.connect(self.offer_accepted)
         self.offer.refused.connect(self.offer_refused)
@@ -159,6 +165,9 @@ class SubtitleWindow(QWidget):
         self._shadow.setColor(QColor(look.effect_color))
         self.controls.set_look(look, self._fonts["tag"])
         self.offer.set_look(look, self._fonts["tag"], self.controls.styleSheet())
+        self.hide_button.setStyleSheet(self.controls.styleSheet())
+        self.hide_button.setFont(self._fonts["tag"])
+        self._place_buttons()
         self._place_offer()
         self._show_controls()
         self._settle_rows()
@@ -182,7 +191,8 @@ class SubtitleWindow(QWidget):
     def _show_controls(self) -> None:
         """Unlocked, Start and Stop show; while a session runs, a theme may ask to show them only under the mouse."""
         waits = self.look.controls_on_hover and self.running  # stopped, they stay, so the user sees it is ready
-        self.controls.setVisible(not self.locked and (self._hovered or not waits))
+        for buttons in (self.controls, self.hide_button):
+            buttons.setVisible(not self.locked and (self._hovered or not waits))
 
     def enterEvent(self, event) -> None:
         self._hovered = True
@@ -305,12 +315,21 @@ class SubtitleWindow(QWidget):
 
     def resizeEvent(self, event) -> None:
         self._text.setGeometry(self.rect())
-        padding = self._space["space_panel_padding"]
-        self.controls.move(padding, padding)
-        self.controls.fit(self.width() - 2 * padding)  # a narrow one has Presets in the language menu (issue #10)
+        self._place_buttons()
         self._place_offer()
         self._settle_rows()  # a new width wraps the lines anew
         self._settle.start()
+
+    def _place_buttons(self) -> None:
+        padding = self._space["space_panel_padding"]
+        self.controls.move(padding, padding)
+        self.controls.fit(self.width() - 2 * padding - self._hide_room())  # a narrow one has Presets in the language menu
+        self.hide_button.adjustSize()
+        self.hide_button.move(self.width() - padding - self.hide_button.width(), padding)
+        self.hide_button.raise_()  # in the narrowest window it lies over the end of the row
+
+    def _hide_room(self) -> int:
+        return self.hide_button.sizeHint().width() + self._space["space_mark_gap"]
 
     def _report_placement(self) -> None:
         rect = self.geometry()
@@ -492,13 +511,13 @@ class SubtitleWindow(QWidget):
     def _mark_rows(self, marks: list[Mark], width: float) -> tuple[float, list[list[Mark]]]:
         """Where the marks go: how far below the band's top their first row is, and their rows, in order.
 
-        One row beside the buttons while every mark fits there, as the band was drawn first. Otherwise
+        One row between the buttons and Hide while every mark fits there, as the band was drawn first. Otherwise
         (issue #8) they start below the buttons -- at the top while locked -- and wrap onto as many rows
         as the panel's width needs, so they never cover a button or run past the panel's left edge."""
         space, metrics = self._space, QFontMetricsF(self._fonts["mark"])
         widths = [metrics.capHeight() + space["space_icon_gap"] + metrics.horizontalAdvance(mark.label) for mark in marks]
         controls = None if self.locked else self.controls.sizeHint()
-        beside = width - (controls.width() + space["space_mark_gap"] if controls else 0.0)
+        beside = width - (controls.width() + space["space_mark_gap"] + self._hide_room() if controls else 0.0)
         if sum(widths) + space["space_mark_gap"] * (len(widths) - 1) <= beside:
             return 0.0, [marks]
         rows, used = [[]], 0.0
@@ -510,15 +529,16 @@ class SubtitleWindow(QWidget):
         return (controls.height() + space["space_line_gap"] if controls else 0.0), rows
 
     def _paint_marks(self, painter: QPainter, marks: list[Mark], area: QRectF) -> float:
-        """Row by row, right to left from the panel's right edge: each mark's icon, then its label (H5).
+        """Row by row, right to left from the panel's right edge, or from Hide beside it: each mark's icon, then its label (H5).
 
         Returns where the marks end, so the lines start below them."""
         font, space = self._fonts["mark"], self._space
         metrics = QFontMetricsF(font)
         icon = metrics.capHeight()
         top, rows = self._mark_rows(marks, area.width())
+        end = area.right() - (self._hide_room() if top == 0 and not self.locked else 0)
         for row in rows:
-            right, baseline = area.right(), area.top() + top + metrics.ascent()
+            right, baseline = end, area.top() + top + metrics.ascent()
             for mark in reversed(row):
                 right -= metrics.horizontalAdvance(mark.label)
                 self._paint_words(painter, QPointF(right, baseline), font, mark.label, self.look.mark)

@@ -35,6 +35,7 @@ class LookupStudy(QObject):
     lookups_changed = Signal()
     cards_changed = Signal()
     saving_changed = Signal(bool)
+    answered = Signal()  # a review's answer is kept
     turn_on_asked = Signal()  # the user's click on Turn on and star
     failed = Signal(str)  # words for the user
     _read = Signal(int, object, bool)  # from the reading thread: (which reading, lookups, whether they are all)
@@ -127,7 +128,10 @@ class LookupStudy(QObject):
 
     def answer(self, card: Card, known: bool) -> bool:
         """Got it (known) or Again; whether the answer is kept."""
-        return self._keep(lambda: self._cards.answer(card, known))
+        kept = self._keep(lambda: self._cards.answer(card, known))
+        if kept:
+            self.answered.emit()
+        return kept
 
     def forget_all(self) -> None:
         self._keep(self._cards.forget_all)

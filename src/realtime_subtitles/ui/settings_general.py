@@ -1,5 +1,6 @@
 """The settings window's General page: the interface language (issue #5), the global hotkeys (DI4), reading a
-selection by copying (issue #7) and starting a session at launch (SE1).
+selection by copying (issue #7), the reminder of cards to review, and what happens at the start: a session (SE1),
+and the app itself with Windows (docs/review-reminder.md F4).
 
 A language is saved at once and shows from the next start: while the chosen
 one differs from the language shown now, the page says so beside Restart
@@ -10,7 +11,7 @@ it is saved; refused, the old combination is taken back, and the reason
 shows beside the field, which goes back to the combination that works.
 """
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QLocale, QTime, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButton
 
@@ -30,8 +31,10 @@ class GeneralPage(Page):
     def title(self) -> str:
         return t("General")
 
-    def __init__(self, settings: dict):
+    def __init__(self, settings: dict, startup=None):
+        """startup: an infra.windows_startup.WindowsStartup; without one, or from the source code, its switch is gray."""
         super().__init__()
+        self._startup, self._starts = startup, dict(settings["startup"])
         self._language = settings["interface"]["language"]
         self._hotkeys = dict(settings["hotkeys"])
         self._session = dict(settings["session"])
@@ -77,7 +80,27 @@ class GeneralPage(Page):
         self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
         self.full_row(self.read_slowly_box)
 
+        self.group(t("Review"))
+        self.remind_box = QCheckBox(t("Remind me when cards are due"))
+        self.full_row(self.remind_box)
+        self.hour_box = QComboBox()
+        for hour in range(24):  # in English as this PC writes its time; in Chinese on 24 hours, never with its AM or PM
+            self.hour_box.addItem(QLocale.system().toString(QTime(hour, 0), QLocale.FormatType.ShortFormat)
+                                  if wording.language() == wording.ENGLISH else f"{hour}:00", hour)
+        self.row(t("Time"), self.hour_box)
+        self.remind_note = HelpText()
+        self.full_row(self.remind_note)
+
         self.group(t("Start-up"))
+        self.with_windows_box = QCheckBox(t("Start EasyAcross when Windows starts"))
+        self.with_windows_box.setEnabled(startup is not None and startup.possible)
+        self.full_row(self.with_windows_box)
+        self.full_row(HelpText(t("Only the tray icon appears, and no session starts by itself.")))
+        self.windows_off_note = WarningText()
+        self.full_row(self.windows_off_note)
+        self.windows_list_button = QPushButton(t("Open Windows' startup apps"))
+        self.windows_list_row = self._side_by_side([self.windows_list_button])
+        self.full_row(self.windows_list_row)
         self.start_at_launch_box = QCheckBox(t("Start a session when the app opens"))
         self.full_row(self.start_at_launch_box)
         self.full_row(HelpText(t("Otherwise the app opens stopped, holding no microphone or speakers, until you press Start.")))
@@ -88,6 +111,9 @@ class GeneralPage(Page):
             ("lookups", "copy_to_read"): (t("Read it by copying when a program cannot share its selection"), self.copy_box),
             ("lookups", "tell_pushed_out"): (self.tell_pushed_out_box.text(), self.tell_pushed_out_box),
             ("lookups", "read_slowly"): (self.read_slowly_box.text(), self.read_slowly_box),
+            ("lookups", "remind"): (self.remind_box.text(), self.remind_box),
+            ("lookups", "remind_hour"): (t("Time"), self.hour_box),
+            ("startup", "with_windows"): (self.with_windows_box.text(), self.with_windows_box),
             ("session", "start_at_launch"): (self.start_at_launch_box.text(), self.start_at_launch_box)}
         self._show()
         self.language_box.currentIndexChanged.connect(self._language_chosen)
@@ -100,6 +126,11 @@ class GeneralPage(Page):
             lambda: self._lookup_setting("copy_to_read", self.copy_box.currentData()))
         self.tell_pushed_out_box.toggled.connect(lambda on: self._lookup_setting("tell_pushed_out", on))
         self.read_slowly_box.toggled.connect(lambda on: self._lookup_setting("read_slowly", on))
+        self.remind_box.toggled.connect(lambda on: self._lookup_setting("remind", on))
+        self.hour_box.currentIndexChanged.connect(lambda: self._lookup_setting("remind_hour", self.hour_box.currentData()))
+        self.with_windows_box.toggled.connect(self._start_with_windows)
+        if startup is not None:
+            self.windows_list_button.clicked.connect(startup.open_windows_list)
 
     def _language_chosen(self) -> None:
         self._language = self.language_box.currentData()
@@ -117,9 +148,22 @@ class GeneralPage(Page):
         self._session["start_at_launch"] = on
         self.changed.emit("session", "start_at_launch", on)
 
+    def _start_with_windows(self, on: bool) -> None:
+        self._starts["with_windows"] = on
+        self.changed.emit("startup", "with_windows", on)
+        self._show()
+
     def _lookup_setting(self, key: str, value) -> None:
         self._lookups[key] = value
         self.changed.emit("lookups", key, value)
+        self._show()
+
+    def showEvent(self, event) -> None:
+        """What Windows has now: its list of startup apps may have been changed there."""
+        super().showEvent(event)
+        if self._startup is not None and self._startup.possible:
+            self._starts["with_windows"] = self._startup.on()
+        self._show()
 
     def show_hotkey_problem(self, name: str, text: str) -> None:
         """Why a combination was refused, beside its field; empty once one is taken."""
@@ -134,6 +178,8 @@ class GeneralPage(Page):
             self._session[key] = value
         elif section == "lookups" and key in self._lookups:
             self._lookups[key] = value
+        elif section == "startup" and key in self._starts:
+            self._starts[key] = value
         elif (section, key) == ("interface", "language"):
             self._language = value
         else:
@@ -165,3 +211,17 @@ class GeneralPage(Page):
         self.read_slowly_box.blockSignals(True)
         self.read_slowly_box.setChecked(bool(self._lookups["read_slowly"]))
         self.read_slowly_box.blockSignals(False)
+        for box, on in ((self.remind_box, self._lookups["remind"]), (self.with_windows_box, self._starts["with_windows"])):
+            box.blockSignals(True)
+            box.setChecked(bool(on))
+            box.blockSignals(False)
+        self.hour_box.blockSignals(True)
+        self.hour_box.setCurrentIndex(self.hour_box.findData(self._lookups["remind_hour"]))
+        self.hour_box.blockSignals(False)
+        self.hour_box.setEnabled(bool(self._lookups["remind"]))
+        self.remind_note.say(t("One notice a day at most, at this time or soon after the app starts. It says how many cards, "
+                               "never their text.") + ("" if self._lookups["save"] else " " + t(
+                                   "Cards need Save lookups, which is off.")))
+        blocked = self._startup is not None and self._startup.turned_off_in_windows()
+        self.windows_off_note.say([t("Turned off in Windows' startup apps, so it does not start.")] if blocked else [])
+        self.windows_list_row.setHidden(not blocked)

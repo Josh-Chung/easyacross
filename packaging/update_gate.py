@@ -9,7 +9,9 @@ is still open: the guide says to quit it first, and not everyone will. The
 check passes when the new version is the one registered, no file of the old
 program is left, the settings and the key are still there, the new app starts
 and stays open, and uninstalling removes the program and the models but
-keeps the settings.
+keeps the settings. An entry that starts the app with Windows is there before
+the update, stays through it, and is gone after uninstalling
+(docs/review-reminder.md F5).
 
 Version 0.3.0 and later: the same check over EasyAcross itself.
 Versions 0.1.0 and 0.2.0 were called Realtime Subtitles (docs/rename-easyacross.md):
@@ -29,6 +31,7 @@ from sandbox_gate import SANDBOX_INSTALLER, SANDBOX_RESULTS, RUN_SCRIPT, UNINSTA
     wait_for, wait_for_sandbox_to_close
 
 ROOT = Path(__file__).resolve().parents[1]
+RUN, ENTRY = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "EasyAcross"  # infra/windows_startup.py's
 OLD_FOLDER = r"C:\OldInstaller"
 TIMEOUT_SECONDS = 900
 # as version 0.1.0 wrote it: only what the user changed, with no version in the file
@@ -63,6 +66,7 @@ def settings_before(old: str) -> dict:
 KEY_ENTRY = "RealtimeSubtitles:microsoft"  # translation/keys.py's name for it
 STEPS = ("old_install", "install", "uninstall")
 EXPECTED = ("app after the start: running", "key: kept", "old model after the update: kept", "program: removed",
+            "startup entry after the update: kept", "startup entry: removed",
             "models: removed", "chosen models folder: removed", "the user's file beside the models: kept", "settings: kept")
 
 
@@ -90,6 +94,10 @@ def _running(label: str, app: str) -> str:
     return find + _check("if not errorlevel 1", label, "running", "not running")
 
 
+def _startup(label: str, yes: str, no: str) -> str:
+    return f'reg query "{RUN}" /v {ENTRY} > nul 2>&1\n' + _check("if not errorlevel 1", label, yes, no)
+
+
 def script(old: str, new: str) -> str:
     """What the Sandbox runs at logon."""
     from realtime_subtitles.recognition import models as model_list
@@ -113,6 +121,7 @@ def script(old: str, new: str) -> str:
         f'mkdir "{chosen_model}"\n'
         f'> "{chosen_file}" echo a stand-in\n'
         f'> "{chosen}\\mine.txt" echo the user\'s file\n'
+        f'reg add "{RUN}" /v {ENTRY} /t REG_SZ /d made-up-for-this-check /f > nul\n'
         f'start "" "%APP%\\{old_app}.exe"\n'
         + _pause(15) + _running("old app before the update", old_app)
         + _install(SANDBOX_INSTALLER, new, "install")
@@ -129,11 +138,13 @@ def script(old: str, new: str) -> str:
         'copy /y "%APPDATA%\\RealtimeSubtitles\\settings.json" "%R%\\new_settings.json" > nul\n'
         f'cmdkey /list | find "{KEY_ENTRY}" > nul\n' + _check("if not errorlevel 1", "key", "kept", "gone")
         + _check(f'if exist "{models}\\x-asr-zh-en-480ms\\encoder.onnx"', "old model after the update", "kept", "gone")
+        + _startup("startup entry after the update", "kept", "gone")
         + _pause(3)
         + '"%APP%\\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="%R%\\uninstall.log"\n'
         + record_exit_code(r"%R%\uninstall_code.txt") + "\n"
         + _pause(20)
         + _check('if exist "%APP%"', "program", "still there", "removed")
+        + _startup("startup entry", "still there", "removed")
         + _check(f'if exist "{models}"', "models", "still there", "removed")
         + _check(f'if exist "{chosen_model}"', "chosen models folder", "still there", "removed")
         + _check(f'if exist "{chosen}\\mine.txt"', "the user's file beside the models", "kept", "gone")

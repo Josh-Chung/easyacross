@@ -6,8 +6,8 @@
 ;
 ; It installs into the user's own Programs folder with no admin rights, adds
 ; a Start menu entry for the app (the windowed EasyAcross.exe), and
-; ships an uninstaller. Uninstalling removes the program, its downloaded
-; models and the test slice Test my PC downloaded; the save folder, the
+; ships an uninstaller. Uninstalling removes the program, its entry in this
+; user's startup apps (docs/review-reminder.md F5), its downloaded models and the test slice Test my PC downloaded; the save folder, the
 ; user's settings and PC-test recordings stay: they are the user's. In a
 ; folder the user chose for the models, the app removes its own files by name.
 ; The installer is unsigned (PK6): the friends' README shows the SmartScreen
@@ -83,6 +83,8 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
+    // the name infra/windows_startup.py gives it; there only if the user turned it on
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'EasyAcross');
     DelTree(AddBackslash(DataRoot) + 'models', True, True, True);
     // only the slice Test my PC fetched; test-sets goes too, but only if nothing else is in it
     DelTree(AddBackslash(DataRoot) + 'test-sets\ascend-slice', True, True, True);

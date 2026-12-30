@@ -402,3 +402,21 @@ def test_no_part_of_the_list_is_a_window_of_its_own_for_a_moment(window, qapp, m
                         lambda button, hidden: (alone.append(button.isWindow()) if not hidden else None, real(button, hidden))[1])
     window.open([lookup("a"), lookup("b")])
     assert alone == [False, False]
+
+
+def test_the_tray_and_the_reminder_open_the_review_itself_and_one_under_way_goes_on(window, study):
+    """docs/review-reminder.md F2, F3."""
+    window.open_review([lookup("a")])  # nothing due after all: the lookups show
+    assert window.isVisible() and window.review.isHidden()
+    window.close()
+    for text in ("a", "b"):
+        study.toggle(lookup(text))
+    window.open_review([lookup("a")])
+    assert window.isVisible() and not window.review.isHidden()
+    first = window.review.text.text()
+    QTest.keyClick(window.review, Qt.Key.Key_Space)
+    QTest.keyClick(window.review, Qt.Key.Key_2)
+    second = window.review.text.text()
+    assert second != first
+    window.open_review([lookup("a")])
+    assert window.review.text.text() == second

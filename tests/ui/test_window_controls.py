@@ -285,3 +285,64 @@ def test_the_buttons_grow_with_their_words_and_the_marks_stay_clear_of_them(wind
     assert controls.width() >= controls.sizeHint().width()
     top, _ = window._mark_rows(window.model.marks(), controls.width())
     assert top >= controls.height()  # as wide as the buttons only: the marks go below them (issue #8)
+
+
+def test_hide_is_there_at_every_width_in_every_language_clear_of_the_other_buttons(qapp):
+    """docs/review-reminder.md F7: the row gives way, never Hide."""
+    from realtime_subtitles.infra import wording
+    from realtime_subtitles.ui.subtitle_model import SubtitleModel
+    from realtime_subtitles.ui.subtitle_window import SubtitleWindow
+
+    for language in wording.LANGUAGES:
+        wording.use(language)
+        made = SubtitleWindow(SubtitleModel(), theme.load_look("dark_glass"))
+        made.set_languages({PC_AUDIO: EN_ZH, MICROPHONE: EN_ZH}, "zh-Hans")
+        made.show()
+        for width in (1600, 960, 640, 560, 480, 420, 300):
+            made.resize(width, 300)
+            qapp.processEvents()
+            hide = made.hide_button
+            assert hide.isVisible() and made.rect().contains(hide.geometry()), (language, width)
+            middle = hide.geometry().center()
+            assert made.childAt(middle) is hide, (language, width)  # a click there reaches it
+            if width >= 480:
+                assert made.controls.geometry().right() < hide.geometry().left(), (language, width)
+        made.close()
+
+
+def test_hide_goes_only_with_the_lock_and_in_outline_only_during_a_session_without_the_mouse(window):
+    asked = []
+    window.hide_requested.connect(lambda: asked.append(True))
+    window.hide_button.click()
+    assert asked == [True]
+    for name in theme.THEMES:
+        window.set_look(theme.load_look(name))
+        for running in (True, False):
+            window.set_running(running)
+            for over in (True, False):
+                mouse(window, over=over)
+                gone = name == "outline_only" and running and not over
+                assert window.hide_button.isVisible() is not gone, (name, running, over)
+    window.set_locked(True)
+    mouse(window, over=True)
+    assert not window.hide_button.isVisible()
+
+
+def test_the_status_marks_end_before_hide(window, qapp):
+    from PySide6.QtCore import QRectF
+
+    marks = window.model.marks()
+    assert marks
+    for width in (1500, 700):
+        window.resize(width, 520)
+        qapp.processEvents()
+        padding = window._space["space_panel_padding"]
+        area = QRectF(window.rect()).adjusted(padding, padding, -padding, -padding)
+        top, _ = window._mark_rows(marks, area.width())
+        ends = []
+        window._paint_words = lambda painter, place, font, words, color: ends.append(
+            place.x() + QFontMetricsF(font).horizontalAdvance(words))
+        window._paint_icon = lambda *drawn: None
+        window._paint_marks(None, marks, area)
+        assert max(ends) <= (window.hide_button.geometry().left() if top == 0 else area.right() + 1), width
+        del window._paint_words, window._paint_icon
