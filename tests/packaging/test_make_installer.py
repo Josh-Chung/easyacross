@@ -108,4 +108,5 @@ def test_the_compiler_is_given_the_version_and_the_script():
     command = make_installer.command(Path("ISCC.exe"), "1.2.3")
     assert command == ["ISCC.exe", "/DAppVersion=1.2.3", str(ROOT / "packaging" / "realtime_subtitles.iss")]
     assert make_installer.installer_path("1.2.3") == ROOT / "build" / "installer" / "EasyAcross-Setup-1.2.3.exe"
+    assert setup("SetupIconFile") == "..\\build\\work\\realtime_subtitles\\EasyAcross.ico"  # where the spec writes it
     assert setup("OutputBaseFilename") == "EasyAcross-Setup-{#AppVersion}" and setup("OutputDir") == "..\\build\\installer"

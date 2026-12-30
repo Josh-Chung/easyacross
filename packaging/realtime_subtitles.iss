@@ -40,6 +40,8 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; The app's mark, drawn by the build (packaging/make_icon.py); without it, the installer shows Inno Setup's own
+SetupIconFile=..\build\work\realtime_subtitles\EasyAcross.ico
 OutputDir=..\build\installer
 OutputBaseFilename=EasyAcross-Setup-{#AppVersion}
 ; Setup speaks Windows' UI language (GetUserDefaultUILanguage, as the app's Follow Windows) when it is
