@@ -99,6 +99,7 @@ class TranslationPage(Page):
             validator.setNotation(QDoubleValidator.Notation.StandardNotation)
             edit.setValidator(validator)
             edit.setPlaceholderText(hint)
+            edit.setAccessibleName(f"{t('Price')}: {hint}")
             edit.editingFinished.connect(self._priced)
         self.price_reset = QPushButton(t("Reset"))
         self.row(t("Price"), self.input_price_edit, self.output_price_edit, self.price_reset)

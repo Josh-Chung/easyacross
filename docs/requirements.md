@@ -24,6 +24,20 @@ companion files in `.workflow-references/`. The values the app loads are in
    translator -- never switches to a paid provider by itself, and never
    changes a device setting (B1-B3).
 
+## The main task
+
+Someone is speaking a language I don't follow well, in a video or a meeting. I
+need to understand it now, without missing what comes next. (Proposed
+2026-12-30; Josh has not confirmed the words yet.)
+
+| Step | What the person sees | When it goes wrong |
+|------|----------------------|--------------------|
+| 1. Opens EasyAcross; the speech has already begun | The subtitle window, with Start | Hidden or lost window: the tray icon, or the hotkey |
+| 2. First time only: gets the speech model and enters a translation key | A window with the size and a Download button; Settings, Translation | A download that breaks off goes on where it stopped; without a key the original lines still show |
+| 3. Presses Start | Start turns gray, Stop lights up | A missing or busy device is named, and the other source goes on |
+| 4. Reads: the words as they are spoken, then the translation beneath | Lines moving up | Lines that cannot be translated are marked, and the original lines go on |
+| 5. Presses Stop; it is finished | Start lights up again; what was saved is in the save folder | A crash keeps every line already saved |
+
 ## Settings Contract
 
 Confirmed by the user on 2026-12-09: every default as listed, with the

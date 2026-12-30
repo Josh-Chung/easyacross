@@ -76,11 +76,13 @@ class SettingsWindow(QWidget):
         space = theme.layout()
         self.page_list, self._stack = QListWidget(), QStackedWidget()
         self.page_list.setFont(settings_font("body"))
+        self.page_list.setAccessibleName(t("Pages"))
         for page in self.pages:
             self.page_list.addItem(page.title)
             scroller = QScrollArea()
             scroller.setWidget(page)
             scroller.setWidgetResizable(True)
+            scroller.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Tab goes from control to control, and the page follows
             scroller.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self._stack.addWidget(scroller)
             page.changed.connect(self.changed)
