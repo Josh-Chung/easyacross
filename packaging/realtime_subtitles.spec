@@ -55,6 +55,8 @@ a = Analysis(
         (str(ROOT / "src" / "realtime_subtitles" / "wording"), "realtime_subtitles/wording"),
         # The Settings Contract's defaults (infra/settings.py)
         (str(ROOT / "config" / "defaults.toml"), "config"),
+        # The app's own version (updates/install.py)
+        (str(ROOT / "pyproject.toml"), "."),
         # The public-domain test WAV for the clean-sandbox test (PK5).
         (str(ROOT / "tests" / "fixtures" / "zh_en_librivox.wav"), "test_audio"),
     ],

@@ -87,7 +87,7 @@ def part_bytes(file: PinnedFile, folder: Path) -> int:
     return part.stat().st_size if part.is_file() else 0
 
 
-def _windows_check() -> ssl.SSLContext | None:
+def windows_check() -> ssl.SSLContext | None:
     """Windows' own certificate check, or None (Python's own) where truststore is not installed."""
     try:
         import truststore
@@ -100,7 +100,7 @@ def open_url(url: str, offset: int = 0):
     """The server's answer from offset on, and where it really starts: 0 when it ignored the range."""
     headers = {"Range": f"bytes={offset}-"} if offset else {}
     response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=READ_SECONDS,
-                                      context=_windows_check())
+                                      context=windows_check())
     return response, (offset if offset and response.status == 206 else 0)
 
 

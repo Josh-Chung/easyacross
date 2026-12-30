@@ -200,6 +200,9 @@ class LookupLink:
 RESTART = 75  # run_app's answer after Restart now, a code Qt never gives itself: main opens the app again
 
 
+UPDATE = 76  # the same, to start the installer that is ready (docs/app-updates.md F5)
+
+
 def hidden_words(hotkey: str) -> str:
     """What hiding the subtitle window does, for the Hide button and the notice at its first click."""
     return t("The app keeps running in the tray, and so does a session. {hotkey} or a click on the tray icon brings the "
@@ -208,7 +211,8 @@ def hidden_words(hotkey: str) -> str:
 
 def run_app(argv: list[str] | None = None, by_windows: bool = False,
             listen: Callable[[Callable[[], None]], None] = lambda asked: None) -> int:
-    """Open the app; returns when the user quits, with RESTART after Restart now. by_windows: Windows started it at
+    """Open the app; returns when the user quits, with RESTART after Restart now and
+    UPDATE when an installer is to start. by_windows: Windows started it at
     sign-in. listen(asked): calls asked each time the user opens the app again."""
     from PySide6.QtWidgets import QApplication
 
@@ -220,6 +224,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.app.read_aloud import ReadAloud
     from realtime_subtitles.app.review_reminder import ReviewReminder
     from realtime_subtitles.app.screen_text import ScreenText
+    from realtime_subtitles.app.updates import Updates
     from realtime_subtitles.infra.log import log_event, start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.presets_file import presets_path
@@ -242,6 +247,9 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.ui.test_my_pc_window import TestMyPcWindow
     from realtime_subtitles.ui.tray import APP_NAME, Tray
     from realtime_subtitles.ui.typeface import load_bundled_fonts
+    from realtime_subtitles.ui.update_window import UpdateWindow
+    from realtime_subtitles.updates import install
+    from realtime_subtitles.updates.kept import Kept
 
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(APP_NAME)
@@ -315,7 +323,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     popup.language_chosen.connect(lookups.choose_language)
     popup.quiet_asked.connect(lambda: controller.apply_setting("lookups", "tell_pushed_out", False))
     pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
-    settings_window = SettingsWindow(settings, startup=startup)
+    settings_window = SettingsWindow(settings, startup=startup, version=install.own_version())
     settings_window.changed.connect(controller.apply_setting)
     settings_window.reset_asked.connect(controller.reset)
     settings_window.restart_asked.connect(controller.restart)
@@ -362,7 +370,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     controller.setting_changed.connect(test_window.reflect)
     controller.running_changed.connect(test_window.set_running)
     controller.finished.connect(test_window.close)  # a running test ends with the app
-    controller.finished.connect(lambda: app.exit(RESTART if controller.restarting else 0))
+    controller.finished.connect(lambda: app.exit(UPDATE if controller.updating else RESTART if controller.restarting else 0))
     told = Told(user_settings_path().parent)
     reminder = ReviewReminder(settings, study, told, lambda: controller.running, controller.message.emit)
     reminder.due_changed.connect(tray.set_due)
@@ -374,6 +382,37 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
         asks.connect(aloud.look_for_voices)
         asks.connect(study.load)
         asks.connect(lambda: history_window.open_review(study.lookups()))
+
+    updates = Updates(settings, Kept(user_settings_path().parent), install.own_version(), lambda: controller.running,
+                      controller.message.emit)
+    update_window, page = UpdateWindow(updates.own), settings_window.updates
+    controller.message.connect(updates.said)
+    controller.running_changed.connect(updates.session_changed)
+    controller.finished.connect(updates.close)
+    controller.finished.connect(update_window.close)
+    tray.message_clicked.connect(updates.clicked)
+
+    def open_version(release) -> None:
+        if release is not None:
+            offer = updates.offer()
+            update_window.open(release, updates.releases, offer is not None and offer.version == release.version)
+
+    updates.open_asked.connect(open_version)
+    tray.update_asked.connect(lambda: open_version(updates.offer()))
+    page.version_asked.connect(open_version)
+    page.check_asked.connect(updates.check_now)
+    updates.listed.connect(page.show_versions)
+    updates.checking.connect(page.show_checking)
+    updates.check_failed.connect(page.show_problem)
+    updates.offer_changed.connect(lambda release: tray.set_update(release.version if release else ""))
+    update_window.install_asked.connect(updates.install)
+    update_window.cancel_asked.connect(updates.cancel)
+    update_window.skip_asked.connect(updates.skip)
+    update_window.page_asked.connect(os.startfile)
+    updates.progressed.connect(update_window.show_progress)
+    updates.waiting.connect(update_window.show_waiting)
+    updates.stopped.connect(update_window.show_stopped)
+    updates.leave.connect(controller.update)
 
     def explain_hide(*changed) -> None:
         window.hide_button.setToolTip(hidden_words(settings["hotkeys"]["show_hide_window"]))
@@ -388,6 +427,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     pump.start()
     controller.launch(by_windows)
     reminder.start()
+    updates.start()
     if not by_windows:  # a missing speech model is asked for at the first Start then
         controller.ask_for_models()
     code = app.exec()

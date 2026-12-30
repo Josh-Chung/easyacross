@@ -65,6 +65,7 @@ class Tray(QObject):
     screen_lookup = Signal()  # draw a box around text on the screen (docs/screen-lookup.md)
     review_asked = Signal()  # Review, while cards are due (docs/review-reminder.md F3)
     open_lookups = Signal()  # the lookup history window (#7, F5)
+    update_asked = Signal()  # while a new version waits (docs/app-updates.md)
     open_settings = Signal()
     test_my_pc = Signal()
     quit = Signal()
@@ -104,6 +105,8 @@ class Tray(QObject):
         self._review = self._item(t("Review"), self.review_asked.emit)
         self._review.setVisible(False)
         self._item(t("Lookups..."), self.open_lookups.emit)
+        self._update = self._item("", self.update_asked.emit)
+        self._update.setVisible(False)
         self._item(t("Settings..."), self.open_settings.emit)
         self._item(t("Test my PC"), self.test_my_pc.emit)
         self.menu.addSeparator()
@@ -139,6 +142,11 @@ class Tray(QObject):
         """How many cards are due today; with none, the menu has no Review."""
         self._review.setText(t("Review ({count} due)", count=count))
         self._review.setVisible(count > 0)
+
+    def set_update(self, version: str) -> None:
+        """The version that waits; with none, the menu has no such line."""
+        self._update.setText(t("Update to {version}...", version=version))
+        self._update.setVisible(bool(version))
 
     def set_lighter(self, offered: bool, on: bool) -> None:
         """Offered while the sources that are on make a heavy mix; a locked window takes no clicks, so it is here too."""

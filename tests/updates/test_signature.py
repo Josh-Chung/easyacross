@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).resolve().parents[2] / "packaging")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
 import sign_release  # noqa: E402
-from signing import MadeUpKey  # noqa: E402
+from tests.updates.signing import MadeUpKey  # noqa: E402
 
 from realtime_subtitles.updates.signature import KEYS, is_ours, signed_text, written  # noqa: E402
 

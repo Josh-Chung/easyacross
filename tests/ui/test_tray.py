@@ -31,7 +31,10 @@ def tray(qapp):
 
 
 def test_the_menu_holds_every_item_in_order(tray):
-    assert labels(tray) == ITEMS
+    tray.set_update("0.7.0")
+    items = labels(tray)
+    assert items.pop(items.index("Settings...") - 1) == "Update to 0.7.0..."  # shown only while a version waits
+    assert items == ITEMS
 
 
 def test_the_menu_shows_the_current_state(tray):
