@@ -33,6 +33,7 @@ class LookupHistory:
     def __init__(self, changed: Callable[[], None] = lambda: None, now: Callable[[], datetime] = datetime.now):
         self._lookups: deque[Lookup] = deque(maxlen=HISTORY_SIZE)
         self._changed, self._now = changed, now
+        self._cleared: list[Lookup] = []  # what the last Clear took, while it can be undone
 
     def add(self, text: str, translation: str, language: str = "", into: str = "",
             hidden: tuple[str, ...] = ()) -> None:
@@ -45,6 +46,17 @@ class LookupHistory:
         return list(self._lookups)
 
     def clear(self) -> None:
-        """Forget every lookup: the history window's Clear."""
+        """Take every lookup away: the history window's Clear. They are forgotten once it can't be undone."""
+        self._cleared = self.lookups()
         self._lookups.clear()
         self._changed()
+
+    def undo_clear(self) -> None:
+        """Put back what the last Clear took, behind the lookups made since."""
+        self._lookups = deque((self.lookups() + self._cleared)[:HISTORY_SIZE], maxlen=HISTORY_SIZE)
+        self._cleared = []
+        self._changed()
+
+    def forget_cleared(self) -> None:
+        """The window with Undo has closed."""
+        self._cleared = []

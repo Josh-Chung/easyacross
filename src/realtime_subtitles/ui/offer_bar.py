@@ -2,6 +2,8 @@
 
 One row with Switch and No, on its own ground so it reads over any program.
 It goes by itself after OFFER_SECONDS; the lines start below it meanwhile.
+A second one says why nothing is translated, with Open settings and Not now,
+and stays until it is answered or the session stops.
 It only asks: what a click does is the app's (controller.py).
 """
 
@@ -23,7 +25,7 @@ class OfferBar(QWidget):
     refused = Signal()
     gone = Signal()  # it shows no more, whatever the reason
 
-    def __init__(self, parent: QWidget):
+    def __init__(self, parent: QWidget, yes: str = "", no: str = "", stays: bool = False):
         super().__init__(parent)
         self._space = theme.layout()
         self.setObjectName("offer")
@@ -35,12 +37,13 @@ class OfferBar(QWidget):
         row.setSpacing(self._space["space_mark_gap"])
         self.words = QLabel(self)
         self.words.setTextFormat(Qt.TextFormat.PlainText)
-        self.switch_button, self.no_button = QPushButton(t("Switch"), self), QPushButton(t("No"), self)
+        self.switch_button, self.no_button = QPushButton(yes or t("Switch"), self), QPushButton(no or t("No"), self)
         self.no_button.setProperty("switch", True)  # outlined, as a source that is off: the second choice
         for widget in (self.words, self.switch_button, self.no_button):
             row.addWidget(widget)
         self.switch_button.clicked.connect(lambda: self._answer(self.accepted))
         self.no_button.clicked.connect(lambda: self._answer(self.refused))
+        self._stays = stays
         self._timer = QTimer(self, singleShot=True, interval=OFFER_SECONDS * 1000)
         self._timer.timeout.connect(self.withdraw)
         self.hide()
@@ -56,7 +59,8 @@ class OfferBar(QWidget):
     def ask(self, words: str) -> None:
         self.words.setText(words)
         self.show()
-        self._timer.start()
+        if not self._stays:
+            self._timer.start()
 
     def fit(self, width: int) -> None:
         """As wide as its words, but never wider than this: then they wrap."""

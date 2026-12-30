@@ -52,3 +52,19 @@ def test_the_history_never_touches_the_disk(monkeypatch):
     history.add("4111 1111 1111 1111", "a card number")
     history.lookups()
     history.clear()
+
+
+def test_a_clear_can_be_undone_behind_newer_lookups_until_it_is_forgotten():
+    history = LookupHistory()
+    for text in ("a", "b"):
+        history.add(text, "")
+    history.clear()
+    history.add("c", "")
+    history.undo_clear()
+    assert [lookup.text for lookup in history.lookups()] == ["c", "b", "a"]
+    history.undo_clear()  # once only
+    assert len(history.lookups()) == 3
+    history.clear()
+    history.forget_cleared()
+    history.undo_clear()
+    assert history.lookups() == []

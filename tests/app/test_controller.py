@@ -624,3 +624,30 @@ def test_the_window_buttons_the_hotkey_and_the_tray_always_show_one_state(app, q
     app.tray.source_toggled.emit(PC_AUDIO, False)
     assert shown_sources(app) == [{PC_AUDIO: False, MICROPHONE: True}] * 2
     app.tray.icon.hide()
+
+
+def test_a_session_without_a_translator_says_why_on_the_window_until_stop_and_leads_to_the_settings(app, qapp):
+    asked, bar = [], app.window.no_translator
+    app.translation_settings_asked.connect(lambda: asked.append(True))
+    app.start()
+    settle(app, qapp)
+    app._no_translator.emit("No key.")
+    assert bar.isVisible() and bar.words.text().startswith("No key.") and "Stop, then Start" in bar.words.text()
+    assert app.messages == [] and app.window.asks()  # no question about a language over it
+    bar.switch_button.click()
+    assert asked == [True] and bar.isHidden()
+    app._no_translator.emit("No key.")
+    app.stop()
+    assert bar.isHidden()
+
+
+def test_a_locked_window_has_that_said_as_a_notice_to_click(app, qapp):
+    asked = []
+    app.translation_settings_asked.connect(lambda: asked.append(True))
+    app.set_locked(True)
+    app.start()
+    settle(app, qapp)
+    app._no_translator.emit("No key.")
+    assert app.window.no_translator.isHidden() and app.messages[-1].startswith("No key.")
+    app.tray.message_clicked.emit()
+    assert asked == [True]

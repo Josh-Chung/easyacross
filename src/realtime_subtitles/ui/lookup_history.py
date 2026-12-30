@@ -128,6 +128,8 @@ class LookupHistoryWindow(QWidget):
     """The lookups from the tray, newest first, each with Copy and a star; search, the cards and their review."""
 
     clear_asked = Signal()
+    undo_asked = Signal()
+    undo_gone = Signal()  # what was cleared can no longer come back
     folder_asked = Signal()  # Open save folder
 
     def __init__(self, copy: Callable[[str], None] | None = None, aloud=None, study=None):
@@ -226,6 +228,9 @@ class LookupHistoryWindow(QWidget):
 
     def _button_row(self) -> QHBoxLayout:
         self.clear, self.folder = QPushButton(t("Clear")), QPushButton(t("Open save folder"))
+        self.undo = QPushButton(t("Undo"))  # beside Clear, so a double click there never brings the lookups back
+        self.undo.hide()
+        self.undo.clicked.connect(self._undo)
         self.forget, self.more = QPushButton(t("Forget all cards...")), QPushButton(t("Show more"))
         self.clear.clicked.connect(self._clear)
         self.folder.clicked.connect(self.folder_asked)
@@ -235,7 +240,7 @@ class LookupHistoryWindow(QWidget):
         self.slow.setHidden(self._aloud is None)
         row = QHBoxLayout()
         row.setSpacing(theme.layout()["space_settings_row"])
-        for widget in (self.more, self.clear, self.folder, self.forget, self.slow):
+        for widget in (self.more, self.clear, self.undo, self.folder, self.forget, self.slow):
             row.addWidget(widget)
         row.addStretch(1)
         return row
@@ -247,6 +252,8 @@ class LookupHistoryWindow(QWidget):
                       t("The lookups of this run, newest first. They are kept in memory only, so quitting the "
                         "app clears them."))
         self._saving = on
+        if on:
+            self._end_undo()
         self._list_days()
         self.clear.setHidden(on)
         self.folder.setHidden(not on)
@@ -309,7 +316,17 @@ class LookupHistoryWindow(QWidget):
 
     def _clear(self) -> None:
         self._stop_reading()
+        self.undo.show()
         self.clear_asked.emit()
+
+    def _undo(self) -> None:
+        self.undo.hide()
+        self.undo_asked.emit()
+
+    def _end_undo(self) -> None:
+        if not self.undo.isHidden():
+            self.undo.hide()
+            self.undo_gone.emit()
 
     def _stop_reading(self) -> None:
         if self._aloud is not None:
@@ -321,6 +338,7 @@ class LookupHistoryWindow(QWidget):
         if not self.isMinimized():
             self._stop_reading()
             self._end_review()
+            self._end_undo()
 
     def open(self, lookups: list[Lookup]) -> None:
         """Shown with these lookups, newest first, tall enough for them within the screen."""
@@ -373,6 +391,8 @@ class LookupHistoryWindow(QWidget):
             return t("Reading earlier days...")
         if words.strip():
             return t("Nothing found.")
+        if not self.undo.isHidden():
+            return t("Cleared. Closing this window forgets them.")
         return t("No starred lookups yet. The star beside a lookup makes it a card to learn.") if self.starred_only.isChecked() \
             else t("No lookups yet.")
 

@@ -98,8 +98,11 @@ def popup(qapp):
 def subtitles(qapp):
     made = SubtitleWindow(SubtitleModel(pairs=4), theme.load_look(theme.DEFAULT_THEME), True)
     made.controls.set_languages({PC_AUDIO: "en", MICROPHONE: "zh-Hans"}, "zh-Hans")
+    made.resize(900, made.natural_height())
     made.show()
     yield "subtitles", made
+    made.show_no_translator("No Microsoft Translator key is kept.")
+    yield "subtitles, no key", made
 
 
 def update(qapp):
@@ -226,5 +229,14 @@ def test_tab_reaches_every_control_of_a_long_page_and_brings_it_into_view(qapp, 
             assert 0 <= top and top + now.height() <= area.viewport().height(), name(now)
         usable = [one for one in controls(page) if one.isEnabled() and one.focusPolicy() & Qt.FocusPolicy.TabFocus]
         assert len(reached) == len(usable) > 10
+    window.close()
+    window.deleteLater()
+
+
+def test_open_settings_leads_to_the_key_field(qapp):
+    for _, window in settings_pages(qapp):
+        pass
+    window.open_translation()
+    assert window.page_list.currentItem().text() == "Translation" and window._translation.key_edit.hasFocus()
     window.close()
     window.deleteLater()

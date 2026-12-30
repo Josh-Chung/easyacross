@@ -344,7 +344,7 @@ def test_the_lookup_popup_shows_no_english_in_any_state(qapp, chinese, monkeypat
             if state.from_screen and state.kind == flow.TRANSLATED:
                 popup.edit()
                 texts += shown_texts(popup, theirs) + [popup.editor.accessibleName()]
-        assert english_left(texts, ["--set-key microsoft", "Win+V", "Ctrl+Alt+R"]) == []  # a command and a key, as typed
+        assert english_left(texts, ["Win+V", "Ctrl+Alt+R"]) == []  # keys, as typed
     finally:
         popup.close()
         popup.deleteLater()
@@ -561,14 +561,14 @@ def test_the_translation_test_s_report_shows_no_english(qapp, chinese, monkeypat
     reports = []
     for provider, model, answer in (("microsoft", "", faithful), ("deepseek", "", faithful), ("custom", "own-model", obeys),
                                     ("custom", "", wrong_language), ("claude", "", refuses)):
-        monkeypatch.setattr(translate, "chosen_provider", lambda *choice, answer=answer: (
+        monkeypatch.setattr(translate, "chosen_provider", lambda *choice, answer=answer, **how: (
             AnsweringProvider(choice[0], answer), ""))
         reports.append(translate.translate_test_command(provider, model)[0])
     monkeypatch.undo()
     monkeypatch.setenv("APPDATA", str(tmp_path))
     monkeypatch.setattr(translate, "load_key", lambda provider: "" if provider == "microsoft" else "made-up-key")
     monkeypatch.setitem(PRESETS, "xai", PRESETS["xai"]._replace(source=""))  # a preset that could not be verified (B4)
-    reports += [translate.chosen_provider(provider)[1] for provider in ("microsoft", "custom", "xai")]
+    reports += [translate.chosen_provider(provider, in_terminal=True)[1] for provider in ("microsoft", "custom", "xai")]
     assert all(reports[-3:])
     data = [*translate.TEST_LINES, IN_ENGLISH, IN_CHINESE, "这个 PR 我等下看", "OK", "own-model", *TRANSLATOR_NAMES,
             "KeyRejected", "401 from the stand-in", "--set-key microsoft", "xai"]

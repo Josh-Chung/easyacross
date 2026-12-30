@@ -34,12 +34,13 @@ def usage_file() -> Path:
     return settings_root() / "usage.json"
 
 
-def chosen_provider(provider: str, model: str = "", region: str = "", base_url: str = "") -> tuple[Provider | None, str]:
-    """The provider with its kept key, or None and why it can't be used."""
+def chosen_provider(provider: str, model: str = "", region: str = "", base_url: str = "",
+                    in_terminal: bool = False) -> tuple[Provider | None, str]:
+    """The provider with its kept key, or None and why it can't be used; in_terminal: with the command that helps."""
     key = load_key(provider)
     if not key and provider != "claude":
-        return None, t("No {provider} key is kept: enter one in Settings, Translation (or run --set-key {name}).",
-                       provider=provider_label(provider), name=provider)
+        problem = t("No {provider} key is kept: enter one in Settings, Translation.", provider=provider_label(provider))
+        return None, problem + (" " + t("Or run {command}.", command=f"--set-key {provider}") if in_terminal else "")
     try:
         return build_provider(provider, key, model, base_url, region), ""
     except ValueError as problem:
@@ -78,7 +79,7 @@ def _cost(provider: str, model: str) -> str:
 
 def translate_test_command(provider: str, model: str = "", region: str = "", base_url: str = "") -> tuple[str, int]:
     """The report, and the exit code: 0 when both lines pass."""
-    made, problem = chosen_provider(provider, model, region, base_url)
+    made, problem = chosen_provider(provider, model, region, base_url, in_terminal=True)
     if made is None:
         return problem, 1
     model = model or (PRESETS[provider].model if provider in PRESETS else "")

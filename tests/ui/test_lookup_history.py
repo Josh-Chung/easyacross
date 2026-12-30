@@ -134,3 +134,20 @@ def test_its_note_says_lookups_are_also_saved_while_save_lookups_is_on(window):
     assert "memory only" not in window.note.text() and "save folder" in window.note.text()
     window.set_saving(False)
     assert "memory only" in window.note.text()
+
+
+def test_a_clear_offers_undo_until_the_window_closes(window):
+    asked, gone = [], []
+    window.undo_asked.connect(lambda: asked.append(True))
+    window.undo_gone.connect(lambda: gone.append(True))
+    window.open([lookup(1, "first", "第一")])
+    assert window.undo.isHidden()
+    window.clear.click()
+    window.show_lookups([])
+    assert window.undo.isVisible() and "Cleared" in window.empty.text()
+    window.undo.click()
+    assert asked == [True] and window.undo.isHidden() and gone == []
+    window.show_lookups([lookup(1, "first", "第一")])
+    window.clear.click()
+    window.close()
+    assert gone == [True] and window.undo.isHidden()

@@ -26,9 +26,11 @@ companion files in `.workflow-references/`. The values the app loads are in
 
 ## The main task
 
-Someone is speaking a language I don't follow well, in a video or a meeting. I
-need to understand it now, without missing what comes next. (Proposed
-2026-12-30; Josh has not confirmed the words yet.)
+I want to get information in languages I don't follow well, through listening,
+watching, reading and talking. I need to understand it now, without missing
+what comes next. (Josh, 2026-12-30.)
+
+**Listening, watching and talking** (a video, a meeting, a call):
 
 | Step | What the person sees | When it goes wrong |
 |------|----------------------|--------------------|
@@ -37,6 +39,14 @@ need to understand it now, without missing what comes next. (Proposed
 | 3. Presses Start | Start turns gray, Stop lights up | A missing or busy device is named, and the other source goes on |
 | 4. Reads: the words as they are spoken, then the translation beneath | Lines moving up | Lines that cannot be translated are marked, and the original lines go on |
 | 5. Presses Stop; it is finished | Start lights up again; what was saved is in the save folder | A crash keeps every line already saved |
+
+**Reading** (a page, a chat, a picture):
+
+| Step | What the person sees | When it goes wrong |
+|------|----------------------|--------------------|
+| 1. Selects the text and presses the hotkey, or draws a box around text that cannot be selected | A popup beside the text | Nothing could be read: the popup says why and offers another way |
+| 2. Reads the translation | The text and its translation, with Copy and read aloud | A part looks private: it asks before anything is sent. No key: it says where to enter one |
+| 3. Presses Esc; it is finished | The popup goes, and the program they were reading in has the keyboard again | The lookup is still in Lookups |
 
 ## Settings Contract
 

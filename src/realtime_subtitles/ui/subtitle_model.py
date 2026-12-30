@@ -87,6 +87,7 @@ class SubtitleModel:
         self._translation: TranslationNotice | None = None
         self._recording = self._saving = False
         self._listening: set[str] | None = None  # the sources listening while a session runs; None while stopped
+        self._open: set[str] = set()  # the sources whose device is open: what is said there will show
 
     def handle(self, item) -> None:
         """One item from the UI queue."""
@@ -130,6 +131,7 @@ class SubtitleModel:
             self.set_saving(transcript=False, audio=False)
             self._streams.clear()
             self._loading.clear()
+            self._open.clear()
             self._translation = None
             self._listening = None
 
@@ -144,6 +146,7 @@ class SubtitleModel:
             return
         if notice.kind in (LISTENING, CAUGHT_UP):
             self._streams.pop(notice.source, None)
+            self._open.add(notice.source)
             return
         if notice.kind == STOPPED:
             self._partials.pop(notice.source, None)
@@ -156,8 +159,18 @@ class SubtitleModel:
         rows += [Row(event.source, event.text, "", PARTIAL_ROW, NONE_STATE, 0, (PARTIAL_ROW, event.source))
                  for event in self._partials.values()]
         rows += [Row(source, words, "", PARTIAL_ROW, NONE_STATE, 0, (PARTIAL_ROW, source))
-                 for source, words in self._loading.items()]
+                 for source, words in self._waiting().items()]
         return rows[-self.pairs:] if self.pairs > 0 else []
+
+    def _waiting(self) -> dict[str, str]:
+        """By source, what stands in for its words: its model loads; or, until the first words of the session, it
+        listens, so an empty window never looks broken."""
+        waiting = dict(self._loading)
+        if self._listening and not self._finals and not self._partials:
+            for source in (PC_AUDIO, MICROPHONE):
+                if source in self._listening & self._open and source not in self._streams:
+                    waiting.setdefault(source, t("Listening..."))
+        return waiting
 
     def marks(self) -> list[Mark]:
         """The status marks, in a fixed order, each with its label."""
@@ -188,5 +201,6 @@ class SubtitleModel:
         self._partials.clear()
         self._loading.clear()
         self._streams.clear()
+        self._open.clear()
         self._translation = None
         self._listening = None

@@ -340,7 +340,8 @@ Windows 10 22H2 or Windows 11, x64.
    push the oldest unpinned entry out of a full history (25 entries), the
    popup says so. Settings, General changes both. **Lookups...** in the
    tray menu lists this run's lookups, newest first, each with **Copy**, and
-   a search box; they are kept in memory only, and **Clear** forgets them.
+   a search box; they are kept in memory only, and **Clear** forgets them, with
+   **Undo** until the window closes.
    **Save lookups** (tray menu, or Settings, Saving; off by default) also adds
    each one to `lookups_YYYY-MM-DD.txt` in the save folder: its time, the text
    and its translation, with a private part you hid saved as `[hidden]`. The

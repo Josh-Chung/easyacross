@@ -70,6 +70,8 @@ class Controller(QObject):
     lookup_asked = Signal()  # the lookup hotkey (#7)
     screen_lookup_asked = Signal()  # the screen lookup hotkey (docs/screen-lookup.md)
     running_changed = Signal(bool)  # a session started or stopped: settings that wait for the next Start say so
+    translation_settings_asked = Signal()  # a session translates nothing: the user asked to mend it
+    _no_translator = Signal(str)  # from the session's thread: why
     offer_switch = Signal()  # B2: the user asked to see the paid providers; only their click in it switches
     model_needed = Signal(object)  # PK3: a ModelNotReady, for the download window
     _start_failed = Signal(int, str)
@@ -109,6 +111,8 @@ class Controller(QObject):
         window.source_toggled.connect(lambda source, on: self.set_source(source, on))  # PC and Mic (issue #1)
         window.language_chosen.connect(lambda key, value: self.set_language(key, value))
         self._notices.switch_asked.connect(self.offer_switch.emit)
+        self._notices.translation_settings_asked.connect(self.translation_settings_asked)
+        self._no_translator.connect(self._notices.no_translator)
         self._notices.language_accepted.connect(lambda source, language: self.set_language(source, language))
         self._notices.lighter_accepted.connect(lambda: self.set_two_at_once(LIGHTER))
         for asks in (window, tray):
@@ -190,7 +194,7 @@ class Controller(QObject):
     def _start_task(self, settings: dict, generation: int) -> None:
         live = None
         try:
-            live = self._new_session(settings, self.message.emit)
+            live = self._new_session(settings, self._no_translator.emit)
             live.start()
         except Exception as error:  # the model, the audio system: never a crash, always a word
             log_event("session_failed", error=type(error).__name__)
