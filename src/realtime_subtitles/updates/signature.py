@@ -15,7 +15,11 @@ import struct
 SUFFIX = ".sig"
 # Public keys, x and y in hex. A signature by any of them counts, so that a new key can be added while the old one
 # still signs. Public by nature: they check signatures and cannot make one.
-KEYS: tuple[str, ...] = ()
+KEYS = (
+    # made 2026-12-30 in the maintainer's YubiKey 5 NFC, slot 9c, PIN and touch for each use
+    "efee9a675571f209f0d6569e79f8ac13160f65e841fefcb1890f77d1e8a84c7c"
+    "1a9b49d3c00926444578d144fcfe1e5b44de047283984304fd6c129e1a508556",
+)
 
 _P256_PUBLIC = 0x31534345  # BCRYPT_ECDSA_PUBLIC_P256_MAGIC (bcrypt.h)
 
