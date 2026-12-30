@@ -99,6 +99,24 @@ Their own dependencies are recorded here when they enter a lock file.
 | pywin32-ctypes | 0.2.3 | BSD-3-Clause |
 | setuptools | 84.2.1 | MIT |
 
+## Signing a release only, never shipped (`requirements-release.txt`)
+
+In an environment of its own, `.venv-release`, which the app's build never sees
+(docs/app-updates.md F9). Read from each package's own metadata, 2026-12-30.
+
+| Package | Version | License |
+|---|---|---|
+| yubikey-manager | 5.9.2 | BSD-2-Clause |
+| fido2 | 2.3.0 | BSD, with parts under Apache-2.0 and MPL-2.0 |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause |
+| pyscard | 2.3.2 | LGPL-2.0-or-later |
+| python-pskc | 1.4 | LGPL-2.0-or-later |
+| pywin32 | 312 | PSF |
+| cffi | 2.1.1 | MIT-0 |
+| click, pycparser, python-dateutil, pywin32-ctypes | 8.5.1, 3.12, 4.0.0, 0.2.3 | BSD-3-Clause |
+| tzdata | 2026.6 | Apache-2.0 |
+| keyring, jaraco.classes, jaraco.context, jaraco.functools, more-itertools | 25.7.0, 3.4.0, 6.1.2, 4.6.0, 11.2.1 | MIT |
+
 ## Tools, not shipped
 
 | Tool | Version | License | Source |

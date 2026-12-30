@@ -50,6 +50,7 @@ logs/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-release/
 venv/
 *.egg-info/
 .pytest_cache/
