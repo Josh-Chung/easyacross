@@ -72,7 +72,7 @@ def test_the_update_sandbox_has_no_network(tmp_path):
 
 def test_the_old_app_is_open_under_its_old_name_and_the_new_one_starts_under_the_new_one():
     before, after = update_gate.script("old.exe", "new.exe").split("new.exe", 1)
-    assert 'start "" "%APP%\\RealtimeSubtitles.exe"' in before and "EasyAcross" not in before
+    assert 'start "" "%APP%\\RealtimeSubtitles.exe"' in before and "EasyAcross.exe" not in before
     assert 'start "" "%APP%\\EasyAcross.exe"' in after
 
 

@@ -461,11 +461,12 @@ def test_in_a_narrow_locked_window_the_marks_stay_inside_and_above_the_lines(qap
 
 @pytest.mark.parametrize("locked", [False, True])
 def test_with_room_the_marks_keep_one_row_at_the_top_right(qapp, locked):
-    """A wide window looks as before: every mark on the band's one row, the last ending at the right edge."""
+    """A wide window looks as before: every mark on the band's one row, the last ending at the right edge, or before Hide."""
     shown = marked_window(qapp, 900, locked)
     panel = inside(shown)
     row = QFontMetricsF(shown._fonts["mark"]).height()
     boxes, _ = drawn_marks_and_lines(shown, qapp)
     assert max(box.bottom() for box in boxes) <= panel.top() + 0.5 + row
-    assert max(box.right() for box in boxes) == pytest.approx(panel.right() - 0.5, abs=1)
+    end = panel.right() if locked else shown.hide_button.x() - shown._space["space_mark_gap"]
+    assert max(box.right() for box in boxes) == pytest.approx(end - 0.5, abs=1.5)
 

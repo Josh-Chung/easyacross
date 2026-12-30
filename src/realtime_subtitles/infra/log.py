@@ -25,6 +25,7 @@ KINDS = {
     # times, never the text
     "reading_started", "reading_ended", "reading_failed", "voices_failed", "own_sound_failed",  # read aloud: never the text either
     "lookups_loaded", "cards_damaged", "cards_not_saved",  # docs/lookup-study.md: counts and times, never a text
+    "app_started", "review_reminded",  # docs/review-reminder.md: whether Windows started it; how many cards
     "screen_read",  # docs/screen-lookup.md: a picture's size and time, never its text
 }
 # device names (B1 allows them), error codes or class names, provider names, a fixed outcome word,

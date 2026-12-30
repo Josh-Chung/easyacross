@@ -63,6 +63,7 @@ class WindowControls(QWidget):
         self.presets_button = QPushButton(f"{t('Presets')}  ▾", self)
         self.presets_button.clicked.connect(lambda: self.presets_menu.popup(self._below(self.presets_button)))
         self._presets_in_menu = self.menu.put_first(self.presets_menu)
+        self._into = ""  # the language button's words
         self._room: int | None = None  # how wide the row may be; not known yet
         self.lighter_button = QPushButton(t("Lighter"), self)
         self.lighter_button.setCheckable(True)
@@ -107,13 +108,20 @@ class WindowControls(QWidget):
         self._fit()
 
     def _fit(self) -> None:
-        """The Presets button shows where the whole row has room; elsewhere its list is in the language menu."""
+        """The Presets button shows where the whole row has room; elsewhere its list is in the language menu. With too
+        little room even so, the language button goes without the language's name, which its menu shows."""
         self.presets_button.show()
-        fits = self._room is None or self.layout().sizeHint().width() <= self._room
+        self.language_button.setText(self._into)
+        fits = self._has_room()
         self.presets_button.setVisible(fits)
+        if not self._has_room():
+            self.language_button.setText("→  ▾")
         for entry in self._presets_in_menu:
             entry.setVisible(not fits)
         self.adjustSize()
+
+    def _has_room(self) -> bool:
+        return self._room is None or self.layout().sizeHint().width() <= self._room
 
     def set_sources(self, sources: dict) -> None:
         """Each source's state as the app has it: shown on PC and Mic without a click going back (issue #1)."""
@@ -123,7 +131,8 @@ class WindowControls(QWidget):
     def set_languages(self, spoken: dict[str, str], into: str) -> None:
         """What each source speaks and the language lines go into, as the app has them."""
         self.menu.show_choices(spoken, into)
-        self.language_button.setText(f"→ {language_name(into)}  ▾")
+        self._into = f"→ {language_name(into)}  ▾"
+        self.language_button.setToolTip(t("Translate into: {language}", language=language_name(into)))
         self._fit()
 
     def set_lighter(self, offered: bool, on: bool) -> None:

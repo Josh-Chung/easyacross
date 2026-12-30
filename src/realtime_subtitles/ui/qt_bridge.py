@@ -13,7 +13,7 @@ on_line, which may suggest a language (PRD F15).
 
 import queue
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 
 from realtime_subtitles.app.lookups import LookupState
 from realtime_subtitles.output.save_folder import SavingNotice
@@ -63,3 +63,9 @@ class UiPump(QObject):
 
     def stop(self) -> None:
         self._timer.stop()
+
+
+class OpenedAgain(QObject):
+    """A later copy asked, on the thread that waits for it: told on the GUI thread (docs/review-reminder.md F6)."""
+
+    asked = Signal()

@@ -17,12 +17,14 @@ import sys
 from datetime import datetime
 from functools import cache, partial
 from pathlib import Path
+from typing import Callable
 
 from realtime_subtitles.app.live import LiveSession
 from realtime_subtitles.app.speech_models import SpeechModels
 from realtime_subtitles.app.two_models import hearing
 from realtime_subtitles.app.translate import provider_for, usage_file
 from realtime_subtitles.infra.settings import load_defaults
+from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.audio_file import AUDIO, AudioFile
 from realtime_subtitles.output.lookups_file import LookupsFile
 from realtime_subtitles.output.save_folder import resolve, session_name
@@ -198,8 +200,16 @@ class LookupLink:
 RESTART = 75  # run_app's answer after Restart now, a code Qt never gives itself: main opens the app again
 
 
-def run_app(argv: list[str] | None = None) -> int:
-    """Open the app; returns when the user quits, with RESTART after Restart now."""
+def hidden_words(hotkey: str) -> str:
+    """What hiding the subtitle window does, for the Hide button and the notice at its first click."""
+    return t("The app keeps running in the tray, and so does a session. {hotkey} or a click on the tray icon brings the "
+             "window back.", hotkey=hotkey)
+
+
+def run_app(argv: list[str] | None = None, by_windows: bool = False,
+            listen: Callable[[Callable[[], None]], None] = lambda asked: None) -> int:
+    """Open the app; returns when the user quits, with RESTART after Restart now. by_windows: Windows started it at
+    sign-in. listen(asked): calls asked each time the user opens the app again."""
     from PySide6.QtWidgets import QApplication
 
     from realtime_subtitles.app.controller import Controller
@@ -208,11 +218,14 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.app.preset_actions import PresetActions
     from realtime_subtitles.app.presets import Presets
     from realtime_subtitles.app.read_aloud import ReadAloud
+    from realtime_subtitles.app.review_reminder import ReviewReminder
     from realtime_subtitles.app.screen_text import ScreenText
-    from realtime_subtitles.infra.log import start_log_file
+    from realtime_subtitles.infra.log import log_event, start_log_file
     from realtime_subtitles.infra.paths import data_root
     from realtime_subtitles.infra.presets_file import presets_path
     from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting, user_settings_path
+    from realtime_subtitles.infra.told import Told
+    from realtime_subtitles.infra.windows_startup import WindowsStartup, installed_program
     from realtime_subtitles.lookup.history import LookupHistory
     from realtime_subtitles.pipeline.own_voice import OwnVoice
     from realtime_subtitles.ui import theme
@@ -220,7 +233,7 @@ def run_app(argv: list[str] | None = None) -> int:
     from realtime_subtitles.ui.lookup_history import LookupHistoryWindow
     from realtime_subtitles.ui.lookup_popup import LookupPopup
     from realtime_subtitles.ui.model_download_window import ModelDownloadWindow
-    from realtime_subtitles.ui.qt_bridge import UiPump
+    from realtime_subtitles.ui.qt_bridge import OpenedAgain, UiPump
     from realtime_subtitles.ui.screen_box import ScreenBox
     from realtime_subtitles.ui.settings_window import SettingsWindow
     from realtime_subtitles.ui.subtitle_model import SubtitleModel
@@ -235,7 +248,9 @@ def run_app(argv: list[str] | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)  # it lives in the tray
     start_log_file(data_root() / "logs")
     load_bundled_fonts()
-    settings = load_settings()
+    settings, startup = load_settings(), WindowsStartup(installed_program())
+    settings.setdefault("startup", {})["with_windows"] = startup.on()  # Windows keeps this one, not the settings file
+    log_event("app_started", by_windows=by_windows)
     start_interface_language(app, settings)  # before any window is built: each takes its words as it is made
     shown = settings["window"]
     model = SubtitleModel(pairs=shown["line_pairs"])
@@ -246,8 +261,17 @@ def run_app(argv: list[str] | None = None) -> int:
     own_voice = OwnVoice()  # one for the whole app: every session keeps from hearing it (docs/read-aloud.md)
     aloud = ReadAloud(own_voice, settings["lookups"]["read_slowly"])
     speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
-    controller = Controller(settings, session_maker(ui, speech, default_folder, usage, own_voice), save_setting,
-                            window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget_choices,
+
+    def save(section: str, key: str, value) -> None:
+        startup.set(value) if section == "startup" else save_setting(section, key, value)
+
+    def forget(gone: Callable[[str, str], bool]) -> None:
+        if gone("startup", "with_windows"):
+            startup.set(False)
+        forget_choices(gone)
+
+    controller = Controller(settings, session_maker(ui, speech, default_folder, usage, own_voice), save,
+                            window, tray, hotkeys, os.startfile, default_folder, speech.missing, forget=forget,
                             save_many=save_choices)
     screen_text = ScreenText()  # its models load at the first use (docs/screen-lookup.md)
     lookups = Lookups(settings, ui.put, usage, notify=ui.put, read_picture=screen_text.read,
@@ -291,7 +315,7 @@ def run_app(argv: list[str] | None = None) -> int:
     popup.language_chosen.connect(lookups.choose_language)
     popup.quiet_asked.connect(lambda: controller.apply_setting("lookups", "tell_pushed_out", False))
     pump = UiPump(ui, model, window, on_notice=controller.notice, on_lookup=link.show, on_line=controller.line)
-    settings_window = SettingsWindow(settings)
+    settings_window = SettingsWindow(settings, startup=startup)
     settings_window.changed.connect(controller.apply_setting)
     settings_window.reset_asked.connect(controller.reset)
     settings_window.restart_asked.connect(controller.restart)
@@ -339,9 +363,33 @@ def run_app(argv: list[str] | None = None) -> int:
     controller.running_changed.connect(test_window.set_running)
     controller.finished.connect(test_window.close)  # a running test ends with the app
     controller.finished.connect(lambda: app.exit(RESTART if controller.restarting else 0))
+    told = Told(user_settings_path().parent)
+    reminder = ReviewReminder(settings, study, told, lambda: controller.running, controller.message.emit)
+    reminder.due_changed.connect(tray.set_due)
+    controller.message.connect(reminder.said)
+    controller.running_changed.connect(reminder.session_changed)
+    controller.finished.connect(reminder.stop)
+    tray.message_clicked.connect(reminder.clicked)
+    for asks in (tray.review_asked, reminder.review_asked):
+        asks.connect(aloud.look_for_voices)
+        asks.connect(study.load)
+        asks.connect(lambda: history_window.open_review(study.lookups()))
+
+    def explain_hide(*changed) -> None:
+        window.hide_button.setToolTip(hidden_words(settings["hotkeys"]["show_hide_window"]))
+
+    explain_hide()
+    controller.setting_changed.connect(explain_hide)  # the hotkey may be another one now
+    window.hide_requested.connect(
+        lambda: controller.message.emit(window.hide_button.toolTip()) if told.explain_hide() else None)
+    again = OpenedAgain()
+    again.asked.connect(controller.opened_again)
+    listen(again.asked.emit)
     pump.start()
-    controller.launch()
-    controller.ask_for_models()
+    controller.launch(by_windows)
+    reminder.start()
+    if not by_windows:  # a missing speech model is asked for at the first Start then
+        controller.ask_for_models()
     code = app.exec()
     pump.stop()
     return code

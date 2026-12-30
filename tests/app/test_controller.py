@@ -315,17 +315,16 @@ def test_the_hotkey_and_the_tray_icon_keep_the_tray_and_the_saved_state_in_step(
     assert len(app.saved) == count
 
 
-def test_the_app_starts_with_the_window_as_it_was_left(app, qapp):
+def test_opened_by_the_user_the_app_shows_its_window_also_when_it_was_left_hidden(app, qapp):
     app.settings["window"]["shown"] = False
     app.launch()
     settle(app, qapp)
-    assert not app.window.isVisible() and not shown_item(app).isChecked()
+    assert app.window.isVisible() and shown_item(app).isChecked()
     app.tray.icon.hide()
 
 
 def test_starting_a_session_shows_a_hidden_window(app, qapp):
-    app.settings["window"]["shown"] = False
-    app.launch()
+    app.launch(by_windows=True)
     app.tray.start_stop.emit()
     assert app.running and app.window.isVisible() and shown_item(app).isChecked()
     assert ("window", "shown", True) in app.saved

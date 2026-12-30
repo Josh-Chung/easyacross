@@ -60,8 +60,9 @@ Josh's choices (2026-12-29):
     the last it is learned: it keeps its star and is not asked again. **Again**
     shows it once more in the same review, and starts from 1 day.
 11. A review can stop at any time; every answer so far is kept.
-12. The app never reminds: no notice, no sound. The number is there when the
-    window is opened.
+12. ~~The app never reminds: no notice, no sound. The number is there when the
+    window is opened.~~ Replaced 2026-12-30: one notice a day
+    ([review-reminder.md](review-reminder.md)).
 
 ### Privacy
 

@@ -11,7 +11,7 @@ never asks for anything. Clicking the icon brings the window back.
 from functools import partial
 
 from PySide6.QtCore import QObject, QRectF, Qt, Signal
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from realtime_subtitles.infra.wording import t
@@ -20,28 +20,33 @@ from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.presets_menu import PresetsMenu
 
 APP_NAME = "EasyAcross"
-_ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
+ICON_SIZES = (16, 20, 24, 32, 40, 48, 64)  # the raster sizes Windows asks for, 100% to 400% scaling
+
+
+def app_mark(size: int) -> QImage:
+    """The app's mark, drawn from the default theme: a subtitle pair on the window's ground. The build draws the
+    programs' own icon from it too (packaging/make_icon.py)."""
+    look = theme.load_look(theme.DEFAULT_THEME)
+    image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(look.surface))
+    corner = size * tokens.RADII["radius_small"] / ICON_SIZES[0]
+    painter.drawRoundedRect(QRectF(0, 0, size, size), corner, corner)
+    bar = size / 8  # the original line: long and bright; the translation beneath: shorter, quieter
+    for color, left, top, width in ((look.original, 0.18, 0.40, 0.64), (look.partial, 0.30, 0.60, 0.40)):
+        painter.setBrush(QColor(color))
+        painter.drawRoundedRect(QRectF(size * left, size * top, size * width, bar), bar / 2, bar / 2)
+    painter.end()
+    return image
 
 
 def app_icon() -> QIcon:
-    """The app's mark, drawn from the default theme: a subtitle pair on the window's ground."""
-    look = theme.load_look(theme.DEFAULT_THEME)
     icon = QIcon()
-    for size in _ICON_SIZES:
-        pixmap = QPixmap(size, size)
-        pixmap.fill(Qt.GlobalColor.transparent)
-        painter = QPainter(pixmap)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(look.surface))
-        corner = size * tokens.RADII["radius_small"] / _ICON_SIZES[0]
-        painter.drawRoundedRect(QRectF(0, 0, size, size), corner, corner)
-        bar = size / 8  # the original line: long and bright; the translation beneath: shorter, quieter
-        for color, left, top, width in ((look.original, 0.18, 0.40, 0.64), (look.partial, 0.30, 0.60, 0.40)):
-            painter.setBrush(QColor(color))
-            painter.drawRoundedRect(QRectF(size * left, size * top, size * width, bar), bar / 2, bar / 2)
-        painter.end()
-        icon.addPixmap(pixmap)
+    for size in ICON_SIZES:
+        icon.addPixmap(QPixmap.fromImage(app_mark(size)))
     return icon
 
 
@@ -58,6 +63,7 @@ class Tray(QObject):
     lookups_saving_toggled = Signal(bool)  # Save lookups (#7, F6-F7)
     open_save_folder = Signal()
     screen_lookup = Signal()  # draw a box around text on the screen (docs/screen-lookup.md)
+    review_asked = Signal()  # Review, while cards are due (docs/review-reminder.md F3)
     open_lookups = Signal()  # the lookup history window (#7, F5)
     open_settings = Signal()
     test_my_pc = Signal()
@@ -95,6 +101,8 @@ class Tray(QObject):
         self._item(t("Open save folder"), self.open_save_folder.emit)
         self.menu.addSeparator()
         self._item(t("Look up from the screen"), self.screen_lookup.emit)
+        self._review = self._item(t("Review"), self.review_asked.emit)
+        self._review.setVisible(False)
         self._item(t("Lookups..."), self.open_lookups.emit)
         self._item(t("Settings..."), self.open_settings.emit)
         self._item(t("Test my PC"), self.test_my_pc.emit)
@@ -126,6 +134,11 @@ class Tray(QObject):
     def set_paused(self, paused: bool) -> None:
         """While free translation is paused, the menu offers the switch window (B2)."""
         self._switch_item.setVisible(paused)
+
+    def set_due(self, count: int) -> None:
+        """How many cards are due today; with none, the menu has no Review."""
+        self._review.setText(t("Review ({count} due)", count=count))
+        self._review.setVisible(count > 0)
 
     def set_lighter(self, offered: bool, on: bool) -> None:
         """Offered while the sources that are on make a heavy mix; a locked window takes no clicks, so it is here too."""

@@ -1,7 +1,10 @@
 """Fixtures shared across test folders."""
 
+import os
+
 import pytest
 
+from realtime_subtitles.app import one_copy
 from realtime_subtitles.infra import wording
 from realtime_subtitles.pctest.test_set import read_wav_16k, slice_dir
 from realtime_subtitles.recognition import models
@@ -21,6 +24,12 @@ def english_interface():
 def chinese_windows(monkeypatch):
     """Every test sees a Chinese Windows, so the languages a new user starts with never depend on this PC (issue #2)."""
     monkeypatch.setattr(choices, "windows_display_language", lambda: "zh-CN")
+
+
+@pytest.fixture(autouse=True)
+def beside_the_user_s_own_app(monkeypatch):
+    """No test finds, or shows, the EasyAcross open on this PC (docs/review-reminder.md F6)."""
+    monkeypatch.setattr(one_copy, "NAME", f"Local\\EasyAcross-test-{os.getpid()}")
 
 
 CHOSEN = models.load_model_spec().key  # the app's default: the PC test's choice (docs/pc-test-report.md)

@@ -18,3 +18,5 @@
 "Microphone: {language}" = "麥克風：{language}"
 "Translate into: {language}" = "翻譯成：{language}"
 "All languages..." = "所有語言..."
+"Hide" = "隱藏"
+"The app keeps running in the tray, and so does a session. {hotkey} or a click on the tray icon brings the window back." = "軟體會繼續在系統匣中執行，進行中的會話也不會停止。按 {hotkey} 或點擊系統匣圖示，可以重新顯示視窗。"

@@ -330,6 +330,12 @@ class LookupHistoryWindow(QWidget):
         self.raise_()
         self.activateWindow()
 
+    def open_review(self, lookups: list[Lookup]) -> None:
+        """Opened at the review of the cards due: from the tray, or a click on the reminder. One under way goes on."""
+        self.open(lookups)
+        if self.review is not None and self.review.isHidden() and self._study.due():
+            self._begin_review()
+
     def show_lookups(self, lookups: list[Lookup]) -> None:
         """The history changed: an open window follows it; a closed one builds nothing until it opens."""
         if self.isVisible():

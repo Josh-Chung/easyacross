@@ -90,7 +90,16 @@ load. Uninstalling removes the models, wherever you keep it.
 
 **Where the app lives:** its icon sits in the taskbar's notification area,
 near the clock (it may hide behind the **^** arrow). Right-click the icon
-for every control; click it to bring the subtitle window back.
+for every control. **Hide**, in the top right corner of the subtitle window,
+hides the window; the app keeps running, and so does a session. To bring the
+window back, click the icon, press **Ctrl+Alt+H**, or open EasyAcross again: it
+never runs twice.
+
+**Start with Windows:** in **Settings...**, **General**, turn on **Start EasyAcross
+when Windows starts** (off by default). When you sign in, only the tray icon
+appears: no window opens, no session starts, and nothing is listened to. It
+uses about 300 MB of memory while it waits. You can also turn it off in
+Windows' own list of startup apps.
 
 ---
 
@@ -123,8 +132,8 @@ A change made while subtitles run applies from the next session.
   translation line beneath it, scrolling up.
 - **Stop:** **Stop session**, or **Ctrl+Alt+S** again.
 - **Show or hide the window:** **Ctrl+Alt+H**, or **Show subtitle window**
-  in the tray menu. A window hidden when you quit stays hidden at the next
-  start.
+  in the tray menu; **Hide** at the window's top right hides it. A session goes
+  on while the window is hidden.
 - **Microphone on or off:** **Ctrl+Alt+M**, which works even while the
   window is locked or hidden.
 - **Move and resize:** drag the window, or drag its edges. **Lock window**
@@ -395,15 +404,19 @@ if it is off, the app asks first.
   learned. **Again** shows it once more in the same review, and starts from 1
   day.
 - A review has 20 cards at most. You can stop at any time: your answers are
-  kept. The app never reminds you.
+  kept.
+- Once a day, from 12:00 noon on, a Windows notice says how many cards are due;
+  click it to review. It comes only when cards are due, and waits while a session
+  runs. **Settings...**, **General** changes the hour or turns it off. It can come
+  only while the app runs, so consider **Start EasyAcross when Windows starts**
+  (section 2). The tray menu shows **Review** and the number all day.
 - **Starred only** lists your cards. Click a star again to take it away;
   **Forget all cards...** deletes them all.
 - The cards stay on your PC, in one file beside your settings.
 
-**Lookups only:** untick **Show subtitle window** in the tray menu. The
-window hides and the app waits in the tray for your lookups; no session is
-needed. The app remembers it, so the window stays hidden at the next start.
-Click the tray icon or press **Ctrl+Alt+H** to bring it back.
+**Lookups only:** click **Hide** on the subtitle window. The app waits in the tray
+for your lookups; no session is needed. When you open the app yourself, the
+window shows again; when Windows starts it, only the tray icon does.
 
 ---
 
@@ -430,8 +443,8 @@ smaller one, so the app asks to download it once (about 134 MB). The old one
 you can delete that folder.
 
 **Uninstalling:** Windows Settings, **Apps**, then **EasyAcross**,
-then **Uninstall**. It removes the program, the speech models and the test
-slice. It keeps your save folder, your settings and Test my PC's results:
+then **Uninstall**. It removes the program, its entry in Windows' startup apps,
+the speech models and the test slice. It keeps your save folder, your settings and Test my PC's results:
 they are yours to delete. Your keys also stay in Windows Credential Manager;
 to remove one, click **Forget key** in **Settings...**, **Translation**
 before you uninstall.
