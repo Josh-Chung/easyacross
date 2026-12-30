@@ -42,6 +42,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; The app's mark, drawn by the build (packaging/make_icon.py); without it, the installer shows Inno Setup's own
 SetupIconFile=..\build\work\realtime_subtitles\EasyAcross.ico
+; Tells Windows at the end that icons have changed. Until 0.5.0 the program had PyInstaller's icon, and the taskbar
+; went on showing that one for later versions; after this message, the app's next start has its own (Josh's PC, 2026-12-31)
+ChangesAssociations=yes
 OutputDir=..\build\installer
 OutputBaseFilename=EasyAcross-Setup-{#AppVersion}
 ; Setup speaks Windows' UI language (GetUserDefaultUILanguage, as the app's Follow Windows) when it is
