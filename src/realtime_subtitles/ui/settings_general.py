@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButto
 from realtime_subtitles.infra import display_language, wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui.hotkeys import from_qt, to_qt
-from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText
+from realtime_subtitles.ui.settings_parts import HelpText, HotkeyField, Page, WarningText
 
 
 def _tell_keys(edit: QKeySequenceEdit, label: str, *changed) -> None:
@@ -71,14 +71,17 @@ class GeneralPage(Page):
                     "toggle_microphone": t("During a session: subtitles for what you say, on or off"),
                     "lookup": t("Select a word or a sentence in any program, then press this: a small window shows its translation."),
                     "screen_lookup": t("Press this, then draw a box around text in a picture or a video: a small window shows its translation.")}
+        # Narrator reads only the name of such a field (Josh, 2027-01-01), so it says what a lookup is
+        spoken = {"lookup": t("Look up the selection: translate the text you selected"),
+                  "screen_lookup": t("Look up from the screen: translate text in a picture or a video")}
         for name, label in hotkeys.items():
-            edit = QKeySequenceEdit()
+            edit = HotkeyField()
             self.purpose(edit, purposes[name])
             edit.setMaximumSequenceLength(1)
             self.hotkey_edits[name] = edit
             self.row(label, edit)
-            edit.keySequenceChanged.connect(partial(_tell_keys, edit, label))
-            self._hotkey_labels[name] = label
+            self._hotkey_labels[name] = spoken.get(name, label)
+            edit.keySequenceChanged.connect(partial(_tell_keys, edit, self._hotkey_labels[name]))
             self.hotkey_warnings[name] = WarningText()
             self.full_row(self.hotkey_warnings[name])
         how = HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24."))

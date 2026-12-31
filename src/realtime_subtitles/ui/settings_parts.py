@@ -14,7 +14,8 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractButton, QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle,
+    QAbstractButton, QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit,
+    QPushButton, QSpinBox, QStyle,
     QStyleOptionComboBox, QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -133,7 +134,7 @@ class Choice(_ComboArrow, QComboBox):
 
 
 class _Typed:
-    """A list one can type in: a screen reader goes to the field inside it, so that field says the list's words too."""
+    """A control with a field inside it, where a screen reader may go: the field says the control's words too."""
 
     def setAccessibleName(self, words: str) -> None:
         super().setAccessibleName(words)
@@ -167,6 +168,13 @@ class SearchChoice(_Typed, Choice):
 
 class FontChoice(_Typed, _ComboArrow, QFontComboBox):
     """The font list in the settings look."""
+
+
+class HotkeyField(_Typed, QKeySequenceEdit):
+    """A field that takes the keys pressed in it."""
+
+    def lineEdit(self) -> QLineEdit:
+        return self.findChild(QLineEdit)
 
 
 class Number(QSpinBox):

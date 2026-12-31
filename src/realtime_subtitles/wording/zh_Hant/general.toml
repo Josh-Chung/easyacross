@@ -40,3 +40,5 @@
 "Some programs do not share the text you select. A lookup can then copy it to read it." = "有些程式不提供選取的文字。這時劃詞可以透過複製來讀取它。"
 "When clipboard history is full, a lookup that copies pushes out its oldest entry." = "剪貼簿歷程記錄已滿時，需要複製的劃詞會擠掉最早的一筆。"
 "For the button that reads a lookup aloud" = "用於朗讀劃詞結果的按鈕"
+"Look up the selection: translate the text you selected" = "劃詞翻譯：翻譯你選取的文字"
+"Look up from the screen: translate text in a picture or a video" = "螢幕取詞翻譯：翻譯圖片或影片裡的文字"
