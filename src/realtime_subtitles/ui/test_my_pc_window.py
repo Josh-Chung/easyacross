@@ -36,6 +36,7 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pctest import test_my_pc as check
 from realtime_subtitles.recognition.engine import EN_ZH, MICROPHONE, PC_AUDIO
 from realtime_subtitles.translation.choices import spoken_now
+from realtime_subtitles.ui.button_keys import esc_presses
 from realtime_subtitles.ui.language_menu import spoken_name
 from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure, style_sheet
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
@@ -143,6 +144,7 @@ class TestMyPcWindow(Page):
         for source, button in self.turn_off.items():
             button.clicked.connect(lambda checked=False, source=source: self._apply(source))
         self.close_button.clicked.connect(self.close)
+        esc_presses(self, self.close_button, unless=lambda: self._process is not None)
         self._line.connect(self._show_line)
         self._ended.connect(self._show_end)
         self._idle()

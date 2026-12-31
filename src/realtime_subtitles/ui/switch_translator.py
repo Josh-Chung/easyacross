@@ -19,6 +19,7 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.translation.keys import PROVIDERS, load_key, provider_label
 from realtime_subtitles.translation.presets import PRESETS, hourly_cost, prices_with
 from realtime_subtitles.translation.quota import MICROSOFT
+from realtime_subtitles.ui.button_keys import esc_presses
 from realtime_subtitles.ui.settings_parts import HelpText, Page, style_sheet
 from realtime_subtitles.ui.settings_translation import CLAUDE, CUSTOM, cost_note, per_hour, sources_on
 from realtime_subtitles.ui.tray import APP_NAME, app_icon
@@ -55,10 +56,12 @@ class SwitchTranslatorWindow(Page):
         self.not_now = QPushButton(t("Not now"))
         self.row("", self.not_now)
         self.not_now.clicked.connect(self.close)
+        esc_presses(self, self.not_now)
 
     def open(self) -> None:
         """Shown with the settings and keys as they are now."""
         self._show()
+        self.not_now.setFocus()  # never on a paid one: one key would switch to it (B2)
         self.show()
         self.raise_()
         self.activateWindow()

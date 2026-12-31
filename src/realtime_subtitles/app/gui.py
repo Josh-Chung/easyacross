@@ -231,9 +231,11 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.infra.settings import forget_choices, load_settings, save_choices, save_setting, user_settings_path
     from realtime_subtitles.infra.told import Told
     from realtime_subtitles.infra.windows_startup import WindowsStartup, installed_program
+    from realtime_subtitles.infra.windows_text_size import text_scale
     from realtime_subtitles.lookup.history import LookupHistory
     from realtime_subtitles.pipeline.own_voice import OwnVoice
-    from realtime_subtitles.ui import theme
+    from realtime_subtitles.ui import text_size, theme
+    from realtime_subtitles.ui.button_keys import EnterPresses
     from realtime_subtitles.ui.hotkeys import HotkeyHost
     from realtime_subtitles.ui.lookup_history import LookupHistoryWindow
     from realtime_subtitles.ui.lookup_popup import LookupPopup
@@ -259,7 +261,8 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     start_log_file(data_root() / "logs")
     load_bundled_fonts()
     give_class_icon(app_icon())
-    ring = FocusRing()  # noqa: F841 -- kept while the app runs
+    text_size.follow(text_scale(), app.primaryScreen().availableGeometry().size().toTuple())  # before any window is built
+    ring, enter = FocusRing(), EnterPresses()  # noqa: F841 -- kept while the app runs
     settings, startup = load_settings(), WindowsStartup(installed_program())
     settings.setdefault("startup", {})["with_windows"] = startup.on()  # Windows keeps this one, not the settings file
     log_event("app_started", by_windows=by_windows)
