@@ -279,12 +279,18 @@ class Page(QWidget):
         self._control = None
         return heading
 
+    def purpose(self, control: QWidget, words: str) -> None:
+        """What it is for, where its name is one word: a tooltip, and what a screen reader says after the name. Said
+        before the control gets its row."""
+        control.setToolTip(words)
+        control.setAccessibleDescription(words)
+
     def row(self, label: str, *widgets: QWidget) -> None:
         """A labeled row; several widgets sit side by side."""
         for widget in widgets:  # a screen reader says the label with the control; a button has its own words
             if label and not widget.accessibleName():
                 if isinstance(widget, QAbstractButton):
-                    widget.setAccessibleDescription(label)
+                    widget.setAccessibleDescription(widget.accessibleDescription() or label)
                 elif not isinstance(widget, QLabel):
                     widget.setAccessibleName(label)
         self._form.addRow(self._label(label), self._side_by_side(widgets))
@@ -307,7 +313,7 @@ class Page(QWidget):
 
         def describe() -> None:
             words = [one.words for one in texts if one.words]
-            control.setAccessibleDescription(" ".join([f"{own}."] * bool(own) + words) if words else own)
+            control.setAccessibleDescription(" ".join([own if own.endswith((".", "。")) else f"{own}."] * bool(own) + words) if words else own)
 
         text.said.connect(describe)
         describe()

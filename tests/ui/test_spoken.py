@@ -46,10 +46,14 @@ def test_settings_say_what_each_control_is_for(qapp):
     assert heard(look.translation_color_reset) == ("Theme color", "Translation line")
     assert heard(look.size_box)[1].startswith("The size of the original line")
     assert heard(sources.one_sentence_box)[1].startswith("Each line holds one sentence")
-    assert heard(general.hotkey_edits["lookup"])[0] == "Look up the selection: Ctrl+Alt+T"
+    assert heard(general.hotkey_edits["lookup"])[0] == "Look up the selection. Hotkey: Ctrl+Alt+T"
     general.hotkey_edits["lookup"].clear()
-    assert heard(general.hotkey_edits["lookup"])[0] == "Look up the selection: No hotkey"
+    assert heard(general.hotkey_edits["lookup"])[0] == "Look up the selection. Hotkey: none"
     assert "asks first" in heard(look.restore_button)[1]
+    unclear = [look.font_box, look.opacity_slider, sources.device_box, sources.channel_box, *general.hotkey_edits.values(),
+               general.copy_box, general.tell_pushed_out_box, general.read_slowly_box]  # by ear, Josh, 2026-12-31
+    assert [heard(one)[0] for one in unclear if not heard(one)[1] or not one.toolTip()] == []
+    assert all("press the keys" in heard(edit)[1] for edit in general.hotkey_edits.values())
     window.close()
 
 

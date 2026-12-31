@@ -53,12 +53,15 @@ class SourcesPage(Page):
 
         self.group(t("Microphone"))
         self.device_box, self.refresh_button = Choice(), QPushButton(t("Refresh"))
+        self.purpose(self.device_box, t("The microphone that the app listens to"))
+        self.purpose(self.refresh_button, t("Look for microphones again"))
         self.row(t("Device"), self.device_box, self.refresh_button)
         self.device_problem = WarningText()
         self.full_row(self.device_problem)
         self.channel_box = Choice()
         for channel, label in {INPUT_1: t("Input 1"), INPUT_2: t("Input 2"), BOTH: t("Both, mixed")}.items():
             self.channel_box.addItem(label, channel)
+        self.purpose(self.channel_box, t("Which socket of the microphone's device to listen to"))
         self.row(t("Input"), self.channel_box)
         self.full_row(HelpText(t("On an audio interface, pick the input your microphone is plugged into: mixing both "
                                  "halves the voice and adds the other input's noise.")))

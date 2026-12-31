@@ -25,7 +25,7 @@ from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText
 
 def _tell_keys(edit: QKeySequenceEdit, label: str, *changed) -> None:
     """The field's name with its keys: a screen reader would read only the name."""
-    edit.setAccessibleName(f"{label}: {edit.keySequence().toString() or t('No hotkey')}")
+    edit.setAccessibleName(t("{action}. Hotkey: {keys}", action=label, keys=edit.keySequence().toString() or t("none")))
 
 
 OWN_NAMES = {wording.ENGLISH: "English", wording.SIMPLIFIED: "简体中文", wording.TRADITIONAL: "繁體中文"}
@@ -66,8 +66,14 @@ class GeneralPage(Page):
         hotkeys = {"start_stop_session": t("Start or stop a session"), "show_hide_window": t("Show or hide the window"),
                    "toggle_microphone": t("Turn the microphone on or off"), "lookup": t("Look up the selection"),
                    "screen_lookup": t("Look up from the screen")}
+        purposes = {"start_stop_session": t("Starts the subtitles, or stops them"),
+                    "show_hide_window": t("Shows the subtitle window, or hides it"),
+                    "toggle_microphone": t("During a session: subtitles for what you say, on or off"),
+                    "lookup": t("Translates the text you selected, in any program"),
+                    "screen_lookup": t("Translates text in a picture or a video: you draw a box around it")}
         for name, label in hotkeys.items():
             edit = QKeySequenceEdit()
+            self.purpose(edit, purposes[name])
             edit.setMaximumSequenceLength(1)
             self.hotkey_edits[name] = edit
             self.row(label, edit)
@@ -75,19 +81,25 @@ class GeneralPage(Page):
             self._hotkey_labels[name] = label
             self.hotkey_warnings[name] = WarningText()
             self.full_row(self.hotkey_warnings[name])
-        self.full_row(HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24.")))
+        how = HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24."))
+        self.full_row(how)  # explains the last field
+        for edit in list(self.hotkey_edits.values())[:-1]:
+            self.explain(edit, how)
 
         self.group(t("Selection translation"))
         self.copy_box = QComboBox()
         for label, choice in ((t("Ask first"), "ask"), (t("Yes"), "yes"), (t("No"), "no")):
             self.copy_box.addItem(label, choice)
+        self.purpose(self.copy_box, t("Some programs do not share the text you select. A lookup can then copy it to read it."))
         self.row(t("Read it by copying when a program cannot share its selection"), self.copy_box)
         self.full_row(HelpText(t("The text is on the clipboard for a moment, where programs that watch the clipboard "
                                  "can see it; then your clipboard is put back and the copy removed from clipboard "
                                  "history. Never in a terminal.")))
         self.tell_pushed_out_box = QCheckBox(t("Tell me when a copy pushes out a clipboard history entry"))
+        self.purpose(self.tell_pushed_out_box, t("When clipboard history is full, a lookup that copies pushes out its oldest entry."))
         self.full_row(self.tell_pushed_out_box)
         self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
+        self.purpose(self.read_slowly_box, t("For the button that reads a lookup aloud"))
         self.full_row(self.read_slowly_box)
 
         self.group(t("Review"))
