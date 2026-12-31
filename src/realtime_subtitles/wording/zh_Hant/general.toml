@@ -30,3 +30,4 @@
 "Only the tray icon appears, and no session starts by itself." = "只顯示系統匣圖示，不會自動開始會話。"
 "Open Windows' startup apps" = "開啟 Windows 的啟動應用程式清單"
 "Turned off in Windows' startup apps, so it does not start." = "已在 Windows 的啟動應用程式中關閉，因此不會啟動。"
+"No hotkey" = "沒有快速鍵"

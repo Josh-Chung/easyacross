@@ -34,6 +34,7 @@ from PySide6.QtWidgets import QGraphicsDropShadowEffect, QPushButton, QWidget
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import placement, theme, tokens
+from realtime_subtitles.ui.spoken import SubtitleWords
 from realtime_subtitles.ui.subtitle_model import (
     FINAL_ROW, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, Mark,
     Row, SubtitleModel,
@@ -117,6 +118,7 @@ class SubtitleWindow(QWidget):
         self.running = False
         self._space = theme.layout()
         self._text = _TextLayer(self)
+        self._spoken = SubtitleWords(self._text)
         self._shadow = QGraphicsDropShadowEffect(self._text)  # one for the window's life: a replaced one never reached the screen
         self._shadow.setBlurRadius(tokens.SHADOW_TEXT_BLUR)
         self._shadow.setOffset(0, 0)
@@ -271,6 +273,7 @@ class SubtitleWindow(QWidget):
             self._glide.start()
         else:
             self._starts, self._remaining = {}, 0.0
+        self._spoken.tell(self.model, self.source_tags)
         self.update()
 
     def _shift(self, key: tuple) -> float:

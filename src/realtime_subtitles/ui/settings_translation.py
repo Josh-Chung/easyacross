@@ -127,7 +127,7 @@ class TranslationPage(Page):
         self.full_row(self.regions_note)
         self.test_button = QPushButton(t("Test"))
         self.row(t("Check"), self.test_button)
-        self.test_result = HelpText()
+        self.test_result = HelpText(live=True)
         self.full_row(self.test_result)
 
         self.group(t("Usage this month"))

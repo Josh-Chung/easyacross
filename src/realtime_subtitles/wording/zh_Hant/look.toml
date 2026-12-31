@@ -23,3 +23,4 @@
 "The translation line reaches only {reached:.1f}:1 against the background; {least}:1 keeps it readable over any video." = "譯文與背景的對比只有 {reached:.1f}:1；達到 {least}:1 才能在任何影片上看清。"
 "The partial line reaches only {reached:.1f}:1 against the background; {least}:1 keeps it readable over any video." = "正在辨識的行與背景的對比只有 {reached:.1f}:1；達到 {least}:1 才能在任何影片上看清。"
 "The source mark reaches only {reached:.1f}:1 against the background; {least}:1 keeps it readable over any video." = "音源標記與背景的對比只有 {reached:.1f}:1；達到 {least}:1 才能在任何影片上看清。"
+"Color: {color}" = "顏色：{color}"

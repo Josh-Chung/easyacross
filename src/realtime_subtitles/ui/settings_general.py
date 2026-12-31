@@ -11,6 +11,8 @@ it is saved; refused, the old combination is taken back, and the reason
 shows beside the field, which goes back to the combination that works.
 """
 
+from functools import partial
+
 from PySide6.QtCore import QLocale, QTime, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButton
@@ -19,6 +21,11 @@ from realtime_subtitles.infra import display_language, wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui.hotkeys import from_qt, to_qt
 from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText
+
+
+def _tell_keys(edit: QKeySequenceEdit, label: str, *changed) -> None:
+    """The field's name with its keys: a screen reader would read only the name."""
+    edit.setAccessibleName(f"{label}: {edit.keySequence().toString() or t('No hotkey')}")
 
 
 OWN_NAMES = {wording.ENGLISH: "English", wording.SIMPLIFIED: "简体中文", wording.TRADITIONAL: "繁體中文"}
@@ -41,6 +48,7 @@ class GeneralPage(Page):
         self._lookups = dict(settings["lookups"])
         self.hotkey_edits: dict[str, QKeySequenceEdit] = {}
         self.hotkey_warnings: dict[str, WarningText] = {}
+        self._hotkey_labels: dict[str, str] = {}
 
         self.group(t("Language"))
         self.language_box = QComboBox()
@@ -63,6 +71,8 @@ class GeneralPage(Page):
             edit.setMaximumSequenceLength(1)
             self.hotkey_edits[name] = edit
             self.row(label, edit)
+            edit.keySequenceChanged.connect(partial(_tell_keys, edit, label))
+            self._hotkey_labels[name] = label
             self.hotkey_warnings[name] = WarningText()
             self.full_row(self.hotkey_warnings[name])
         self.full_row(HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24.")))
@@ -198,6 +208,7 @@ class GeneralPage(Page):
         for name, edit in self.hotkey_edits.items():
             edit.blockSignals(True)
             edit.setKeySequence(QKeySequence(to_qt(self._hotkeys[name])))
+            _tell_keys(edit, self._hotkey_labels[name])
             edit.blockSignals(False)
         self.start_at_launch_box.blockSignals(True)
         self.start_at_launch_box.setChecked(bool(self._session["start_at_launch"]))

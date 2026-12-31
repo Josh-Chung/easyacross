@@ -30,3 +30,4 @@
 "Only the tray icon appears, and no session starts by itself." = "只显示托盘图标，不会自动开始会话。"
 "Open Windows' startup apps" = "打开 Windows 的启动应用列表"
 "Turned off in Windows' startup apps, so it does not start." = "已在 Windows 的启动应用中关闭，因此不会启动。"
+"No hotkey" = "没有快捷键"

@@ -141,6 +141,7 @@ class LookPage(Page):
         for key, button in self._color_buttons.items():
             color = look.original if key == "original_color" else look.translation
             button.setText(color.upper())
+            button.setAccessibleName(t("Color: {color}", color=color.upper()))
             button.setIcon(self._swatch(color))
             getattr(self, f"{key}_reset").setEnabled(bool(shown.get(key)))
         self.contrast_warning.say(theme.contrast_problems(look))
