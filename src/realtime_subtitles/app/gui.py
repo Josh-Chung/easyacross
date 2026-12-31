@@ -261,7 +261,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     start_log_file(data_root() / "logs")
     load_bundled_fonts()
     give_class_icon(app_icon())
-    text_size.follow(text_scale(), app.primaryScreen().availableGeometry().size().toTuple())  # before any window is built
+    text_size.follow(text_scale(), text_size.smallest_room())  # before any window is built
     ring, enter = FocusRing(), EnterPresses()  # noqa: F841 -- kept while the app runs
     settings, startup = load_settings(), WindowsStartup(installed_program())
     settings.setdefault("startup", {})["with_windows"] = startup.on()  # Windows keeps this one, not the settings file
