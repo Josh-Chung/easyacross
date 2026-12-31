@@ -132,7 +132,19 @@ class Choice(_ComboArrow, QComboBox):
         event.ignore()
 
 
-class SearchChoice(Choice):
+class _Typed:
+    """A list one can type in: a screen reader goes to the field inside it, so that field says the list's words too."""
+
+    def setAccessibleName(self, words: str) -> None:
+        super().setAccessibleName(words)
+        self.lineEdit().setAccessibleName(words)
+
+    def setAccessibleDescription(self, words: str) -> None:
+        super().setAccessibleDescription(words)
+        self.lineEdit().setAccessibleDescription(words)
+
+
+class SearchChoice(_Typed, Choice):
     """A long list: typing part of a name finds it. Words that match nothing go back to the choice that holds."""
 
     def __init__(self):
@@ -153,7 +165,7 @@ class SearchChoice(Choice):
         return size + QSize(2 * theme.layout()["space_settings_row"], 0)
 
 
-class FontChoice(_ComboArrow, QFontComboBox):
+class FontChoice(_Typed, _ComboArrow, QFontComboBox):
     """The font list in the settings look."""
 
 

@@ -53,6 +53,9 @@ def test_settings_say_what_each_control_is_for(qapp):
     unclear = [look.font_box, look.opacity_slider, sources.device_box, sources.channel_box, *general.hotkey_edits.values(),
                general.copy_box, general.tell_pushed_out_box, general.read_slowly_box]  # by ear, Josh, 2026-12-31
     assert [heard(one)[0] for one in unclear if not heard(one)[1] or not one.toolTip()] == []
+    assert heard(look.opacity_slider)[0] == "Background: how solid it is, in percent"
+    for typed in (look.font_box, pages["Languages"].choices["translate_into"], pages["Languages"].choices["second"]):
+        assert heard(typed)[0] and heard(typed.lineEdit()) == heard(typed)  # Narrator goes to the field inside
     assert all("press the keys" in heard(edit)[1] for edit in general.hotkey_edits.values())
     window.close()
 

@@ -27,5 +27,6 @@
 "How the subtitle window looks" = "字幕視窗的外觀"
 "The font of the subtitles" = "字幕使用的字型"
 "Back to the font that comes with the app" = "恢復軟體內建的字型"
-"How solid the subtitle window's background is, in percent. Lower shows more of what is behind it." = "字幕視窗背景的不透明程度（百分比）。數值越低，越能看到後面的內容。"
+"Lower shows more of what is behind the subtitle window." = "數值越低，越能看到字幕視窗後面的內容。"
 "How many lines show at once, each with its translation" = "同時顯示多少行，每行都帶譯文"
+"Background: how solid it is, in percent" = "背景：不透明程度（百分比）"

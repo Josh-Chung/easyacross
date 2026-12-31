@@ -69,8 +69,8 @@ class GeneralPage(Page):
         purposes = {"start_stop_session": t("Starts the subtitles, or stops them"),
                     "show_hide_window": t("Shows the subtitle window, or hides it"),
                     "toggle_microphone": t("During a session: subtitles for what you say, on or off"),
-                    "lookup": t("Translates the text you selected, in any program"),
-                    "screen_lookup": t("Translates text in a picture or a video: you draw a box around it")}
+                    "lookup": t("Select a word or a sentence in any program, then press this: a small window shows its translation."),
+                    "screen_lookup": t("Press this, then draw a box around text in a picture or a video: a small window shows its translation.")}
         for name, label in hotkeys.items():
             edit = QKeySequenceEdit()
             self.purpose(edit, purposes[name])

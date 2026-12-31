@@ -74,7 +74,9 @@ class LookPage(Page):
         low, high = tokens.OPACITY_BACKGROUND_RANGE
         self.opacity_slider.setRange(round(low * PERCENT), round(high * PERCENT))
         self.opacity_value = QLabel()
-        self.purpose(self.opacity_slider, t("How solid the subtitle window's background is, in percent. Lower shows more of what is behind it."))
+        self.purpose(self.opacity_slider, t("Lower shows more of what is behind the subtitle window."))
+        # its purpose is in its name: Narrator reads no more of a slider (Josh, 2026-12-31)
+        self.opacity_slider.setAccessibleName(t("Background: how solid it is, in percent"))
         self.row(t("Background"), self.opacity_slider, self.opacity_value)
         self.opacity_help = HelpText()
         self.full_row(self.opacity_help)
