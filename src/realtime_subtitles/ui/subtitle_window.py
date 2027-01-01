@@ -34,11 +34,9 @@ from PySide6.QtWidgets import QGraphicsDropShadowEffect, QPushButton, QWidget
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import placement, theme, tokens
+from realtime_subtitles.ui.mark_icons import draw_icon
 from realtime_subtitles.ui.spoken import SubtitleWords
-from realtime_subtitles.ui.subtitle_model import (
-    FINAL_ROW, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, Mark,
-    Row, SubtitleModel,
-)
+from realtime_subtitles.ui.subtitle_model import FINAL_ROW, RECORDING, Mark, Row, SubtitleModel
 from realtime_subtitles.ui.typeface import font_for, right_to_left, subtitle_font
 from realtime_subtitles.ui.window_bars import WindowBars
 from realtime_subtitles.ui.window_controls import HAIRLINE, WindowControls
@@ -570,36 +568,5 @@ class SubtitleWindow(QWidget):
         """A small shape per mark kind, so a mark is told apart without its color; outlined in Outline only."""
         if self.look.effect == theme.OUTLINE:
             width = HAIRLINE + self._outline_width(self._fonts["mark"])
-            self._icon_shape(painter, kind, box, QColor(self.look.effect_color), width, outlined=True)
-        self._icon_shape(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), HAIRLINE)
-
-    @staticmethod
-    def _icon_shape(painter: QPainter, kind: str, box: QRectF, color: QColor, width: float, outlined: bool = False) -> None:
-        filled = kind in (RECORDING, STREAM_STOPPED, TRANSLATION_PAUSED)
-        pen = QPen(color, width)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen if outlined or not filled else Qt.PenStyle.NoPen)
-        painter.setBrush(color if filled else Qt.BrushStyle.NoBrush)
-        middle = box.center()
-        if kind == RECORDING:  # a dot
-            painter.drawEllipse(box)
-        elif kind == STREAM_STOPPED:  # a stop square
-            painter.drawRect(box)
-        elif kind == TRANSLATION_PAUSED:  # two bars
-            bar = box.width() / 3
-            painter.drawRect(QRectF(box.left(), box.top(), bar, box.height()))
-            painter.drawRect(QRectF(box.right() - bar, box.top(), bar, box.height()))
-        elif kind == SAVING:  # an arrow down
-            painter.drawLine(QPointF(middle.x(), box.top()), QPointF(middle.x(), box.bottom()))
-            painter.drawLine(QPointF(box.left(), middle.y()), QPointF(middle.x(), box.bottom()))
-            painter.drawLine(QPointF(box.right(), middle.y()), QPointF(middle.x(), box.bottom()))
-        elif kind == STREAM_TROUBLE:  # a warning triangle
-            painter.drawPolygon([QPointF(middle.x(), box.top()), box.bottomRight(), box.bottomLeft()])
-        elif kind == KEY_REJECTED_MARK:  # a cross
-            painter.drawLine(box.topLeft(), box.bottomRight())
-            painter.drawLine(box.topRight(), box.bottomLeft())
-        elif kind == SOURCE_OFF:  # a ring with a slash: switched off on purpose
-            painter.drawEllipse(box)
-            slant = box.width() * (1 - 0.5 ** 0.5) / 2  # where the slash meets the ring, at 45 degrees
-            painter.drawLine(QPointF(box.left() + slant, box.top() + slant), QPointF(box.right() - slant, box.bottom() - slant))
+            draw_icon(painter, kind, box, QColor(self.look.effect_color), width, outlined=True)
+        draw_icon(painter, kind, box, QColor(self.look.recording if kind == RECORDING else self.look.mark), HAIRLINE)

@@ -333,6 +333,9 @@ Windows 10 22H2 or Windows 11, x64.
    **Settings...**, Sources, **Turn off by itself** lets go of a forgotten
    microphone after 5, 10 or 30 minutes without words, for that session only
    ([URD and PRD](docs/microphone-off-by-itself.md)); it is off at first.
+   **Hold to talk**, there or in the tray menu, lets a microphone that is off
+   hear you while you hold Right Ctrl, or another key you choose
+   ([URD and PRD](docs/hold-to-talk.md)); also off at first.
    Select text in any program and press Ctrl+Alt+T to see its translation
    in a popup by the mouse pointer, with or without a session (issue #7:
    the [URD](docs/selection-translation.md) and the

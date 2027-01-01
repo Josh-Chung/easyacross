@@ -158,6 +158,18 @@ A change made while subtitles run applies from the next session.
   unlocked. Either can be switched off or on during a session; the other
   keeps running. A source that is off shows "PC audio off" or "Mic off" at
   the window's top right.
+- **When other people talk near you:** turn on **Hold to talk**, in the tray
+  menu or in **Settings...**, **Sources**, and turn the microphone off. Now it
+  hears you only while you hold **Right Ctrl**; the window says "Hearing you".
+  With the microphone on, the key does nothing. You can choose another key
+  under **Sources**. To catch your first word the microphone stays open during
+  a session, so Windows shows it as in use; what it hears while the key is up
+  is dropped at once.
+  - **With Zoom:** choose **F8** as the key. Muted in Zoom, hold **F8** and
+    **Space** together: Zoom and the subtitles both hear you. With Right Ctrl,
+    Zoom stays muted.
+  - **In a program run as administrator,** such as Task Manager, Windows hides
+    the key. Press **Ctrl+Alt+M** there to turn the microphone on.
 - **If you forget the microphone:** in **Settings...**, **Sources**, **Turn
   off by itself** turns it off after 5, 10 or 30 minutes without words. A
   message tells you, and **Turn on** brings it back. What you say while it is

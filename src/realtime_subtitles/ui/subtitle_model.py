@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.save_folder import SAVING_STOPPED, SavingNotice
 from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, Line, SentenceClosed
+from realtime_subtitles.pipeline.hold_to_talk import HEARD, OPEN, WAITING
 from realtime_subtitles.pipeline.session import SavingEnded, SessionStarted, SessionStopped, SourceSwitched
 from realtime_subtitles.pipeline.stream_worker import CAUGHT_UP, LISTENING, LOADING, READY, STOPPED, StreamNotice
 from realtime_subtitles.recognition.engine import MICROPHONE, PARTIAL, PC_AUDIO, RecognitionEvent
@@ -38,6 +39,7 @@ TRANSLATED_STATE, PENDING_STATE, NONE_STATE = "translated", "pending", "none"
 RECORDING, SAVING = "recording", "saving"
 STREAM_TROUBLE, STREAM_STOPPED = "stream_trouble", "stream_stopped"
 TRANSLATION_PAUSED, KEY_REJECTED_MARK = "translation_paused", "key_rejected"
+HEARING_YOU = "hearing_you"  # the microphone is off, and its key is held (docs/hold-to-talk.md)
 SOURCE_OFF = "source_off"  # a source the user switched off (issue #1), not a failure
 _KEEP_FINALS = 32  # more than any window shows
 
@@ -88,6 +90,8 @@ class SubtitleModel:
         self._recording = self._saving = False
         self._listening: set[str] | None = None  # the sources listening while a session runs; None while stopped
         self._open: set[str] = set()  # the sources whose device is open: what is said there will show
+        self._talk: StreamNotice | None = None  # a microphone that is off but ready: its key is up, or down
+        self._waits = ""  # its words while its key was last up
         self._newest: dict[str, int] = {}  # by source, its newest line's number
 
     def handle(self, item) -> None:
@@ -125,6 +129,8 @@ class SubtitleModel:
             if not item.on:
                 self._loading.pop(item.source, None)
                 self._open.discard(item.source)
+                if item.source == MICROPHONE:
+                    self._talk = None
         elif isinstance(item, SavingEnded):  # switched off mid-session: that file is closed
             if item.name == "audio":
                 self._recording = False
@@ -139,6 +145,10 @@ class SubtitleModel:
             self._listening = None
 
     def _stream_notice(self, notice: StreamNotice) -> None:
+        if notice.kind in (OPEN, WAITING, HEARD):
+            self._talk = notice if notice.kind != OPEN else None
+            self._waits = notice.message if notice.kind == WAITING else self._waits
+            return
         if notice.kind == LOADING:
             self._partials.pop(notice.source, None)
             self._loading[notice.source] = notice.message
@@ -183,7 +193,8 @@ class SubtitleModel:
         waiting = dict(self._loading)
         if self._listening and not self._finals and not self._partials:
             for source in (PC_AUDIO, MICROPHONE):
-                if source in self._listening & self._open and source not in self._streams:
+                off = source == MICROPHONE and self._talk  # it waits for its key
+                if source in self._listening & self._open and source not in self._streams and not off:
                     waiting.setdefault(source, t("Listening..."))
         return waiting
 
@@ -197,6 +208,7 @@ class SubtitleModel:
         if self._listening is not None:
             off = {PC_AUDIO: t("PC audio off"), MICROPHONE: t("Mic off")}  # PC audio first, as everywhere
             marks += [Mark(SOURCE_OFF, label) for source, label in off.items() if source not in self._listening]
+            marks += self._talk_mark()
         for source in sorted(self._streams, key=lambda name: name != PC_AUDIO):  # PC audio first
             notice = self._streams[source]
             marks.append(Mark(STREAM_STOPPED if notice.kind == STOPPED else STREAM_TROUBLE, notice.message))
@@ -206,9 +218,16 @@ class SubtitleModel:
                               t("Translation paused") if paused else t("Translator key rejected")))
         return marks
 
+    def _talk_mark(self) -> list[Mark]:
+        if self._talk is None or MICROPHONE not in (self._listening or ()):
+            return []
+        return [Mark(HEARING_YOU if self._talk.kind == HEARD else SOURCE_OFF, self._talk.message)]
+
     def messages(self) -> list[str]:
-        """What the window says about itself now: that it listens or loads, and its marks."""
-        return list(dict.fromkeys([*self._waiting().values(), *(mark.label for mark in self.marks())]))
+        """What the window says about itself now: that it listens or loads, and its marks. A key held to talk says
+        nothing new: a screen reader would talk over the user."""
+        marks = [self._waits if mark.kind == HEARING_YOU else mark.label for mark in self.marks()]
+        return list(dict.fromkeys([*self._waiting().values(), *marks]))
 
     def set_saving(self, transcript: bool, audio: bool) -> None:
         """What the current session writes: set at Start, and when a switch turns off mid-session."""
@@ -218,6 +237,7 @@ class SubtitleModel:
         """A new session: an empty window, no stream, translation or "off" marks."""
         self._finals.clear()
         self._newest.clear()
+        self._talk = None
         self._partials.clear()
         self._loading.clear()
         self._streams.clear()

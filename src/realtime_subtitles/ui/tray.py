@@ -70,6 +70,7 @@ class Tray(QObject):
     test_my_pc = Signal()
     quit = Signal()
     show_window = Signal()
+    hold_to_talk_toggled = Signal(bool)
     one_sentence_toggled = Signal(bool)  # Settings Contract row 17
     lighter_toggled = Signal(bool)  # one lighter model for two languages (issue #2, PRD F16); shown only for a heavy mix
     switch_asked = Signal()  # B2: offered only while free translation is paused; opens the switch window
@@ -86,6 +87,7 @@ class Tray(QObject):
             PC_AUDIO: self._switch(t("PC audio"), partial(self.source_toggled.emit, PC_AUDIO)),
             MICROPHONE: self._switch(t("Microphone"), partial(self.source_toggled.emit, MICROPHONE)),
         }
+        self._hold_to_talk = self._switch(t("Hold to talk"), self.hold_to_talk_toggled.emit)
         self._one_sentence = self._switch(t("One sentence per line"), self.one_sentence_toggled.emit)
         self._lighter = self._switch(t("Lighter model for two languages"), self.lighter_toggled.emit)
         self._lighter.setVisible(False)
@@ -137,6 +139,9 @@ class Tray(QObject):
     def set_paused(self, paused: bool) -> None:
         """While free translation is paused, the menu offers the switch window (B2)."""
         self._switch_item.setVisible(paused)
+
+    def set_hold_to_talk(self, on: bool) -> None:
+        self._hold_to_talk.setChecked(on)
 
     def set_due(self, count: int) -> None:
         """How many cards are due today; with none, the menu has no Review."""

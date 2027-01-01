@@ -29,14 +29,16 @@ from realtime_subtitles.audio.device_monitor import DeviceMonitor
 from realtime_subtitles.audio.devices import INPUT, LOOPBACK
 from realtime_subtitles.audio.host import AudioHost
 from realtime_subtitles.audio.own_sound_left_out import OwnSoundLeftOut, available
+from realtime_subtitles.infra.key_state import key_down
 from realtime_subtitles.infra.log import log_event, start_log_file
 from realtime_subtitles.app.translate import chosen_provider, usage_file
-from realtime_subtitles.app.two_models import hearing, wants_lighter
+from realtime_subtitles.app.two_models import hearing, opened, wants_lighter
 from realtime_subtitles.infra.paths import data_root
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.coordinator import NOT_NEEDED, NOT_TRANSLATED, PENDING, TRANSLATED, Line
 from realtime_subtitles.pipeline.echo_guard import EchoGuardSettings
+from realtime_subtitles.pipeline.hold_to_talk import HoldToTalk
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.session import Session, StreamPlan
 from realtime_subtitles.pipeline.stream_worker import StreamNotice, source_label
@@ -79,7 +81,8 @@ def plan_for(source: str, settings: dict, host, make_engine: MakeEngine, own_voi
 
 def plans_from(settings: dict, host, make_engine: MakeEngine, own_voice: OwnVoice | None = None) -> list[StreamPlan]:
     """The streams the settings switch on (CA1), each with a way to make its engine."""
-    return [plan_for(source, settings, host, make_engine, own_voice) for source in (PC_AUDIO, MICROPHONE) if settings["sources"][source]]
+    return [plan_for(source, settings, host, make_engine, own_voice) for source in (PC_AUDIO, MICROPHONE)
+            if source in opened(settings)]
 
 
 def echo_guard_from(settings: dict) -> EchoGuardSettings | None:
@@ -143,6 +146,8 @@ class LiveSession:
         self._own_voice = own_voice
         self._hears = hearing(settings)  # how each source's engine was made; one switched off keeps its own
         self._release_idle()
+        self._talk = HoldToTalk(key_down)
+        self._set_talk()
         self._host = AudioHost()
         self._monitor = DeviceMonitor(self._on_change)
         self._translator = None
@@ -152,7 +157,7 @@ class LiveSession:
                                 translate=self._translator and self._translator.translate,
                                 echo_guard=echo_guard_from(settings), clean_up=settings["cleanup"]["repeats_and_fillers"],
                                 mute_microphone=settings["echo_guard"]["mute_microphone_while_pc_plays"],
-                                one_sentence=settings["lines"]["one_sentence_per_line"], own_voice=own_voice)
+                                one_sentence=settings["lines"]["one_sentence_per_line"], own_voice=own_voice, talk=self._talk)
 
     def _on_change(self, old, new) -> None:
         started = time.monotonic()
@@ -188,13 +193,37 @@ class LiveSession:
 
     def start_source(self, source: str) -> None:
         self._settings["sources"][source] = True
+        self._set_talk()
+        self._join(source)
+
+    def _join(self, source: str) -> None:
+        if source in self._session.sources:  # a microphone that was ready for hold to talk
+            return
         self._fit(joining=source)  # the other source first: it may make room
         self._session.start_source(plan_for(source, self._settings, self._host, self._make_engine, self._own_voice))
 
     def stop_source(self, source: str) -> None:
         """The other source keeps its engine: a microphone muted for a moment must not make it wait for a model."""
         self._settings["sources"][source] = False
-        self._session.stop_source(source)
+        self._set_talk()
+        self._leave(source)
+
+    def _leave(self, source: str) -> None:
+        if source not in opened(self._settings):  # off, and not ready for hold to talk
+            self._session.stop_source(source)
+
+    def set_hold_to_talk(self, key: str, value) -> None:
+        """A choice of the [hold_to_talk] settings (docs/hold-to-talk.md): a microphone that is off becomes ready, its
+        device open and heard only while the key is down, or lets its device go."""
+        self._settings["hold_to_talk"][key] = value
+        self._set_talk()
+        if MICROPHONE in opened(self._settings):
+            self._join(MICROPHONE)
+        else:
+            self._leave(MICROPHONE)
+
+    def _set_talk(self) -> None:
+        self._talk.set(self._settings["sources"][MICROPHONE], self._settings["hold_to_talk"]["key"])
 
     def saving_off(self, name: str) -> None:
         self._session.saving_off(name)
@@ -232,8 +261,8 @@ class LiveSession:
     def _release_idle(self) -> None:
         """The lighter way keeps no model for a source that is off."""
         if wants_lighter(self._settings):
-            for source, on in self._settings["sources"].items():
-                if not on:
+            for source in self._settings["sources"]:
+                if source not in opened(self._settings):
                     self._release(source)
 
     def set_provider(self, provider) -> bool:
