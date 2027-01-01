@@ -120,7 +120,7 @@ def encoded(tmp_path, monkeypatch, sources):
 
     Sample k is session sample k + START_DELAY_SAMPLES: the encoder's own delay is left out at the start."""
     tap = EncoderTap()
-    monkeypatch.setattr(audio_file, "_new_encoder", lambda: tap)
+    monkeypatch.setattr(audio_file, "_new_encoder", lambda quality: tap)
     clock = Clock()
     audio = open_file(tmp_path, tmp_path / "default", [], clock)
     step = RATE // 2

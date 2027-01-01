@@ -386,6 +386,10 @@ Windows 10 22H2 or Windows 11, x64.
    tray icon for the rest: the two sources, **One sentence per line**, **Show subtitle window**, **Lock window** (click-through),
    saving a transcript, MP3 or lookups, **Look up from the screen**, **Lookups...**, **Settings...**, **Test my PC** and **Quit**.
 
+   **Settings...**, Saving, **Audio quality** chooses how the saved MP3 sounds: Speech
+   (mono, 32 kbps), Films (stereo, 128 kbps) or Music (stereo, 192 kbps)
+   ([URD and PRD](docs/audio-quality.md)).
+
    **Test my PC** checks whether this PC keeps up with live subtitles, and
    says what to change. It runs the speech model on a public test slice
    (12 MB, downloaded the first time and checked against its SHA-256 pins),

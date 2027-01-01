@@ -1,7 +1,8 @@
-"""The tool's own copy of the audio, converted for the recognizer (CA2, CA3).
+"""The tool's own copies of the audio, converted for the recognizer (CA2, CA3) and for the audio file.
 
 A device delivers interleaved float32 frames at its own rate and channel
-count; nothing here touches the device. The result is mono float32.
+count; nothing here touches the device. The recognizer's copy is mono
+float32; the file's may be stereo (docs/audio-quality.md).
 """
 
 from math import ceil, floor, gcd, pi
@@ -45,8 +46,25 @@ def to_mono(frames: np.ndarray, channels: int, choice: str) -> np.ndarray:
     raise ValueError(f"unknown input channel choice: {choice!r}")
 
 
+# What each channel gives the left and the right side, in Windows' order for surround sound: front left and right,
+# center, low effects, back left and right, side left and right. The low effects are left out, as is usual in stereo.
+_LOWER = 0.5 ** 0.5  # 3 dB down, so a voice from the center is as loud as it was
+_SURROUND = {6: ((1, 0, _LOWER, 0, _LOWER, 0), (0, 1, _LOWER, 0, 0, _LOWER)),
+             8: ((1, 0, _LOWER, 0, _LOWER, 0, _LOWER, 0), (0, 1, _LOWER, 0, 0, _LOWER, 0, _LOWER))}
+
+
+def to_sides(frames: np.ndarray, channels: int, choice: str) -> list[np.ndarray]:
+    """Left and right of a device that is heard whole; one alone, for both, of a mono device or a chosen input."""
+    if channels == 1 or choice != ALL_CHANNELS:
+        return [to_mono(frames, channels, choice)]
+    per_channel = np.asarray(frames, dtype=np.float32).reshape(-1, channels)
+    if channels in _SURROUND:
+        return [per_channel @ np.array(weights, dtype=np.float32) for weights in _SURROUND[channels]]
+    return [per_channel[:, 0].copy(), per_channel[:, 1].copy()]
+
+
 class Resampler:
-    """Converts one stream to 16 kHz, chunk by chunk (CA3).
+    """Converts one stream to 16 kHz, or another rate, chunk by chunk (CA3).
 
     Each output sample is a weighted sum of the input samples around its
     time. The weights are a low-pass filter (a sinc shaped by a Hann window),
@@ -55,21 +73,21 @@ class Resampler:
     as feeding it all at once.
     """
 
-    def __init__(self, rate_in: int):
-        self._passthrough = rate_in == RECOGNIZER_RATE
+    def __init__(self, rate_in: int, rate_out: int = RECOGNIZER_RATE):
+        self._passthrough = rate_in == rate_out
         self._received = 0  # input samples received
         self._emitted = 0  # output samples produced
         if self._passthrough:
             return
-        divisor = gcd(rate_in, RECOGNIZER_RATE)
+        divisor = gcd(rate_in, rate_out)
         # Output sample n sits at input position n * down / up; the weights
         # repeat every `up` outputs, so one weight row per phase is enough.
-        self._up, self._down = RECOGNIZER_RATE // divisor, rate_in // divisor
-        cutoff = CUTOFF_FRACTION * min(rate_in, RECOGNIZER_RATE)
+        self._up, self._down = rate_out // divisor, rate_in // divisor
+        cutoff = CUTOFF_FRACTION * min(rate_in, rate_out)
         half_width = FILTER_ZEROS / (2 * cutoff)  # seconds on each side
         firsts, rows = [], []
         for phase in range(self._up):
-            t = phase / RECOGNIZER_RATE
+            t = phase / rate_out
             first = ceil((t - half_width) * rate_in)
             last = floor((t + half_width) * rate_in)
             tau = t - np.arange(first, last + 1) / rate_in

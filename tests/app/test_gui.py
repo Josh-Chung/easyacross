@@ -50,6 +50,16 @@ def test_with_audio_saving_on_its_file_opens_in_the_chosen_folder(settings, tmp_
     assert list(sinks) == ["audio"] and [path.suffix for path in (tmp_path / "chosen").iterdir()] == [".mp3"]
 
 
+def test_the_audio_file_opens_in_the_chosen_quality(settings, tmp_path):
+    settings["audio_file"]["enabled"] = True
+    assert settings["audio_file"]["quality"] == "speech"  # the default
+    for quality, rate in (("speech", 16000), ("films", 48000), ("music", 48000)):
+        settings["audio_file"]["quality"] = quality
+        audio = open_sinks(settings, print, tmp_path / "default")["audio"]
+        audio.close()
+        assert audio.rate == rate
+
+
 def test_one_session_s_transcript_and_audio_files_share_one_name(settings, tmp_path):
     settings["transcript"].update(enabled=True, plain_text=True, srt=True)
     settings["audio_file"]["enabled"] = True

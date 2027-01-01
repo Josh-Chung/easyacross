@@ -255,13 +255,24 @@ class WarningText(QLabel):
         self.say([])
 
     def say(self, problems: list[str]) -> None:
-        self.setText("".join(_rich(problem, t("Warning:")) for problem in problems))
+        lead = self._lead()
+        self.setText("".join(_rich(problem, lead) for problem in problems))
         self.setMinimumHeight(0)  # as in HelpText
         self.setMinimumHeight(self.heightForWidth(self.width()) if problems else 0)
         self.setHidden(not problems)
-        self.words = " ".join(f"{t('Warning:')} {problem}" for problem in problems)
+        self.words = " ".join(f"{lead} {problem}" for problem in problems)
         self.said.emit()
         self._announcer.say([self.words])
+
+    def _lead(self) -> str:
+        return t("Warning:")
+
+
+class NoticeText(WarningText):
+    """What a change just made does, where nothing is wrong: it stands out from the help around it as a warning does."""
+
+    def _lead(self) -> str:
+        return t("Note:")
 
 
 class Page(QWidget):

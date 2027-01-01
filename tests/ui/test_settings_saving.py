@@ -80,7 +80,7 @@ def test_a_switch_turned_on_mid_session_says_it_waits_for_the_next_session(page)
     page.set_running(True)
     assert page.audio_note.isHidden() and page.transcript_note.isHidden()
     page.audio_box.setChecked(True)
-    assert not page.audio_note.isHidden() and NEXT_SESSION in page.audio_note.text()
+    assert not page.audio_note.isHidden() and page.audio_note.words.startswith("Note: ") and NEXT_SESSION in page.audio_note.words
     assert page.transcript_note.isHidden()
     page.audio_box.setChecked(False)  # off takes effect at once (SE2)
     assert page.audio_note.isHidden()
@@ -95,14 +95,14 @@ def test_a_switch_that_was_on_at_start_says_nothing_when_turned_off_and_on_again
     page.transcript_box.setChecked(False)
     assert page.transcript_note.isHidden()
     page.transcript_box.setChecked(True)  # its file was closed: the next one opens at the next Start
-    assert not page.transcript_note.isHidden()
+    assert page.transcript_note.words.startswith("Note: ") and not page.transcript_note.isHidden()
 
 
 def test_a_folder_changed_mid_session_waits_for_the_next_session(page, tmp_path):
     page.set_running(True)
     page.picked.append(str(tmp_path))
     page.browse_button.click()
-    assert not page.folder_note.isHidden() and NEXT_SESSION in page.folder_note.text()
+    assert not page.folder_note.isHidden() and page.folder_note.words.startswith("Note: ") and NEXT_SESSION in page.folder_note.words
 
 
 def test_a_switch_flipped_in_the_tray_shows_here_without_being_sent_back(page):
@@ -126,3 +126,39 @@ def test_save_lookups_applies_from_the_next_lookup_so_a_session_never_makes_it_w
     assert all(note.isHidden() for note in (page.transcript_note, page.audio_note, page.folder_note))
     page.reflect("lookups", "save", False)  # switched in the tray
     assert not page.lookups_box.isChecked() and page.changes == [("lookups", "save", True)]
+
+
+def test_each_audio_quality_says_its_numbers_and_an_hour_s_size(page):
+    from realtime_subtitles.output.audio_file import QUALITIES
+
+    shown = {page.quality_box.itemData(index): page.quality_box.itemText(index) for index in range(page.quality_box.count())}
+    assert list(shown) == list(QUALITIES) and page.quality_box.currentData() == "speech"
+    for name, quality in QUALITIES.items():
+        assert f"({quality.kbps} kbps, {'mono' if quality.channels == 1 else 'stereo'})" in shown[name]
+        said = int(shown[name].split("about ")[1].split(" MB")[0])
+        assert abs(said - quality.kbps * 0.45) < 1
+
+
+def test_the_audio_quality_waits_until_audio_saving_is_on_and_says_what_changed(page):
+    assert not page.quality_box.isEnabled()
+    page.audio_box.setChecked(True)
+    page.quality_box.setCurrentIndex(2)
+    assert page.quality_box.isEnabled() and page.changes[-1] == ("audio_file", "quality", "music")
+    page.reflect("audio_file", "quality", "a name from a newer version")
+    assert page.quality_box.currentData() == "speech" and page.changes[-1] == ("audio_file", "quality", "music")
+
+
+def test_a_quality_changed_while_a_file_is_written_says_it_waits_for_the_next_session(page):
+    page.audio_box.setChecked(True)
+    page.quality_box.setCurrentIndex(1)
+    assert page.quality_note.isHidden()
+    page.set_running(True)
+    page.quality_box.setCurrentIndex(2)
+    assert page.quality_note.words.startswith("Note: This applies from the next session") and not page.quality_note.isHidden()
+    assert page.quality_note.font().pixelSize() > page.quality_help.font().pixelSize() or (
+        page.quality_note.font().pointSizeF() > page.quality_help.font().pointSizeF())  # not one more line of help
+    page.quality_box.setCurrentIndex(1)  # back to what the file has
+    assert page.quality_note.isHidden()
+    page.quality_box.setCurrentIndex(2)
+    page.audio_box.setChecked(False)  # the file is closed
+    assert page.quality_note.isHidden()

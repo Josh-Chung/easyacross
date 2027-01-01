@@ -158,6 +158,8 @@ srt = false
 [audio_file]
 # AF1-AF2: off by default; when on, one mixed MP3 per session
 enabled = false
+# How it sounds (docs/audio-quality.md): speech (32 kbps, mono), films (128 kbps, stereo) or music (192 kbps, stereo)
+quality = "speech"
 
 [save_folder]
 # SF1: {Documents} is the user's Windows Documents folder

@@ -43,7 +43,8 @@ def open_sinks(settings: dict, notify, default_folder: Path) -> dict:
         sinks["transcript"] = TranscriptFiles(chosen, default_folder, started, transcript["plain_text"], transcript["srt"],
                                               notify=notify, name=name)
     if settings["audio_file"]["enabled"]:
-        sinks[AUDIO] = AudioFile(chosen, default_folder, started, notify=notify, name=name)
+        sinks[AUDIO] = AudioFile(chosen, default_folder, started, notify=notify, name=name,
+                                 quality=settings["audio_file"]["quality"])
     return sinks
 
 

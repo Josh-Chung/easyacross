@@ -67,7 +67,7 @@ microphone on Input 1.
 | 10 | Window | Dark glass theme, bottom center of the main screen, three line pairs, unlocked | DI1-DI3 |
 | 11 | Hotkeys | Ctrl+Alt+S start/stop session; Ctrl+Alt+H show/hide the window; Ctrl+Alt+M microphone on/off, also while the window is locked or hidden (added 2026-12-18, [source-switches.md](source-switches.md)); Ctrl+Alt+T look up the selected text, with or without a session (added 2026-12-19, [selection-translation-prd.md](selection-translation-prd.md)); Ctrl+Alt+R look up text in a box drawn on the screen (added 2026-12-29, [screen-lookup.md](screen-lookup.md)) -- checked at registration, and a combination Windows refuses is reported for the user to replace | DI4 |
 | 12 | Transcript saving | Off; when on, plain text on and SRT off | TF1, TF2 |
-| 13 | Audio saving | Off; when on, one mixed MP3 per session | AF1, AF2 |
+| 13 | Audio saving | Off; when on, one mixed MP3 per session. Audio quality: Speech (mono, 32 kbps, about 15 MB an hour), Films (stereo, 128 kbps, about 58 MB) or Music (stereo, 192 kbps, about 86 MB); a change applies from the next session (Josh, 2027-01-01, [audio-quality.md](audio-quality.md)) | AF1, AF2 |
 | 14 | Save folder | `Documents\EasyAcross\`; whoever used the app before version 0.3.0 and chose no folder keeps `Documents\Realtime Subtitles\` | SF1 |
 | 15 | PC test plan | A licensed public code-switching slice, about 5 minutes of the user's mixed speech, 5 minutes of PC audio; about 30-45 minutes of the user's time | RE4 |
 | 16 | Clean up repeats and fillers | On, both sources: stumble repeats and the filler sounds 呃, um, uh, er, erm leave every line before it is shown, translated or saved; anything unsure stays (added 2026-12-10) | [repeated-word-cleanup.md](repeated-word-cleanup.md) |

@@ -40,7 +40,8 @@ while its key is up (pipeline/hold_to_talk.py).
 Everything leaves through one queue: RecognitionEvents and StreamNotices.
 While audio saving is on, the session's audio file (output/audio_file.py)
 gets the same 16 kHz audio the recognizer hears, silence included, each
-piece at its place on the session's clock (AF2, AF3).
+piece at its place on the session's clock (AF2, AF3); in full quality it gets
+a copy of its own (pipeline/full_copy.py).
 """
 
 import queue
@@ -58,6 +59,7 @@ from realtime_subtitles.audio.host import DevicesChanged
 from realtime_subtitles.audio.watchdog import silence_frames_needed
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.pipeline.full_copy import full_copy
 from realtime_subtitles.pipeline.hold_to_talk import OPEN, WAITING, HoldToTalk
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
@@ -185,6 +187,7 @@ class StreamWorker:
         self._clean_up = clean_up
         self._retry_seconds = retry_seconds
         self._tap = tap  # the session's audio file, or None: tap.add(source, position, samples)
+        self._full = full_copy(tap, source)  # the copy a file in full quality wants instead of the recognizer's
         self._own_voice = own_voice or OwnVoice()  # with none given, one that never speaks
         self._talk = talk  # the microphone's: whether what it hears may go on; None for a source always heard
         self._told = (OPEN, "")  # the talk state the window knows
@@ -254,12 +257,16 @@ class StreamWorker:
     def _put(self, samples: np.ndarray, position: int) -> int:
         """Hand on audio that starts at position on the session's clock; returns how many samples."""
         self._backlog.put(samples)
-        if self._tap is not None:
+        if self._tap is not None and self._full is None:
             self._tap.add(self._source, position, samples)
         return samples.size
 
     def _put_silence(self, count: int, position: int) -> int:
-        return self._put(np.zeros(count, dtype=np.float32), position) if count > 0 else 0
+        if count <= 0:
+            return 0
+        if self._full is not None:
+            self._full.silence_until(position + count)
+        return self._put(np.zeros(count, dtype=np.float32), position)
 
     def _without_own_voice(self, frames: np.ndarray, left_out: bool) -> np.ndarray:
         """What was just read, or as much silence if it may hold the app's voice. The first read after the voice may
@@ -284,6 +291,8 @@ class StreamWorker:
 
     def _capture(self) -> None:
         written = round(self._joined_at * RECOGNIZER_RATE)  # 16 kHz samples, counted on the session's clock
+        if self._full is not None:
+            self._full.silence_until(written)
         stream, resampler, retry_at = None, None, 0.0
         heard_at = 0.0  # session time of the device's last packet, for the watchdog (CA4)
         after_change = False  # Windows' devices changed since this stream last had its device
@@ -297,6 +306,8 @@ class StreamWorker:
                         stream = self._open(after_change)
                         if stream is not None:
                             resampler, after_change = Resampler(stream.device.sample_rate), False
+                            if self._full is not None:
+                                self._full.opened(stream.device.sample_rate)
                             continue
                         retry_at = time.monotonic() + self._retry_delay()
                     self._stopping.wait(POLL_SECONDS)
@@ -320,9 +331,12 @@ class StreamWorker:
                     heard_at = time.monotonic() - self._session_start  # now, not elapsed: a busy PC can hold a read up
                     choice = ALL_CHANNELS if stream.device.kind == LOOPBACK else self._input_channel
                     samples = resampler.process(to_mono(frames, stream.device.channels, choice))
+                    converted = samples.size
                     if (owed := getattr(stream, "owed", None)) is not None:  # it came another way than before
                         owed = round(owed * RECOGNIZER_RATE / stream.device.sample_rate)
                         samples = on_the_clock(settled(samples, owed), written, heard_at)
+                    if self._full is not None:
+                        self._full.sound(frames, stream.device.channels, choice, moved=samples.size - converted)
                     written += self._put(samples, written)
                     continue
                 if stream.device.kind == LOOPBACK:  # nothing plays: feed silence (CA4)
