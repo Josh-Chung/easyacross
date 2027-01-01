@@ -7,7 +7,7 @@ half of Josh's choice C. The first half is
 
 ## User requirements (URD)
 
-**Status: draft, waiting for Josh's review.**
+**Status: confirmed by Josh, 2027-01-01.**
 
 ### The need
 
@@ -38,9 +38,8 @@ while it is on (his own idea, at the review of the first draft).
 4. **The last word is not lost.** It is heard for 0.3 seconds after the key is
    let go. Then the sentence ends as a line in the usual way.
 5. **What is said with the microphone off and the key up goes nowhere.** It is
-   dropped in memory:
-   never recognized, shown, translated or saved. A saved audio file has
-   silence there, so its times stay right.
+   dropped in memory: never recognized, shown, translated or saved. A saved
+   audio file has silence there, so its times stay right.
 6. **The key is chosen on the Sources page:** Right Ctrl (the default), Right
    Alt, Right Shift, F8 or F9. The program in front gets the key too.
 7. **The window shows the state:** "Mic off: hold Right Ctrl to talk" while the
@@ -107,3 +106,110 @@ None is touched. Less is heard, never more (B1), and no device setting changes
 
 - Telling the user's voice from other voices (B6).
 - Hold to talk for PC audio; buttons of a mouse or a headset.
+
+## Product requirements (PRD)
+
+**Status: draft, waiting for Josh's review.**
+
+Path A (build), on `feat/hold-to-talk`.
+
+### The design
+
+**In a session the microphone has three states, not two:** on, ready and off.
+Ready is new: its device is open, and what it hears is dropped unless the key
+is down. Hold to talk turns "off" into "ready". The user's own switch stays
+on or off, so presets, the next Start and the timer need no new rule.
+
+**The sound is dropped as soon as it is read,** in the capture thread, before
+the recognizer and the audio file, where the app's own voice is already left
+out (`pipeline/own_voice.py`). Silence of the same length takes its place.
+Nothing later has to know, so nothing later can leak it.
+
+**The capture thread looks at the key itself,** after each read of the device,
+about every 10 ms; a first trial never waited more than 16 ms between two
+looks. So no click or repaint in the window can delay a press.
+
+### Features
+
+**F1. The key** (new `pipeline/hold_to_talk.py`, `infra/key_state.py`)
+
+- One small object holds the key and whether the microphone is on, and answers
+  "is it heard now?". Heard means: on, or the key down, or let go less than
+  0.3 s ago.
+- Windows is asked about the one chosen key, and only in the ready state. The
+  function that asks is given to it, so tests press no real key.
+
+**F2. Ready** (`app/live.py`, `pipeline/session.py`, `pipeline/stream_worker.py`)
+
+- Mic off with hold to talk on: the stream goes on, ready. Mic on: heard at
+  once, with no device to open. Hold to talk turned off while ready: the
+  device is let go, as Mic off does today.
+- A session that starts with the microphone off opens it ready.
+- The microphone's speech model stays loaded, so a press never waits for it. A
+  missing one is offered for download as for a microphone that is on.
+- When "Turn off by itself" ends, the microphone becomes ready.
+
+**F3. The marks** (`ui/subtitle_model.py`)
+
+- "Mic off: hold Right Ctrl to talk" with today's ring and slash; "Hearing
+  you" with a filled dot inside a ring. They reach the window on the queue the
+  lines use. They are not logged, and not announced at each press.
+
+**F4. The switch and the key** (`config/defaults.toml`, `app/controller.py`,
+`ui/tray.py`, `ui/settings_sources.py`)
+
+- `[hold_to_talk] enabled = false` and `key = "right_ctrl"`; the others are
+  `right_alt`, `right_shift`, `f8` and `f9`. An unknown key counts as Right
+  Ctrl. An existing install starts at off, with nothing to migrate.
+- A check box and a list under the microphone's settings, each with its
+  purpose; the switch also in the tray, under Microphone. Help: "While the
+  microphone is off, hold the key to be heard. To catch your first word the
+  microphone stays open during a session, so Windows shows it as in use; what
+  it hears while the key is up is dropped at once."
+- Restore defaults and Reset all settings know both. Presets do not hold them.
+
+**F5. Words and documents:** both Chinese catalogs, a Settings Contract row,
+`README.md`, both friends' guides, the data flow diagram, `llms.txt` and
+`MEMORY.md`.
+
+### First, a split of its own
+
+`ui/subtitle_window.py` has 560 bytes left under the 32 KB ceiling, and the new
+mark must be drawn there. So drawing the marks' icons moves to
+`ui/mark_icons.py` first, in its own commit, with no change to see.
+`app/controller.py` has about 2 KB left: the new logic goes in its own file,
+and its size is checked after each edit.
+
+### Boundaries, targets and rules
+
+- **Boundaries touched: none.** B1: what is dropped is never kept. B3: the
+  device is opened as today.
+- **Targets changed: none. PC-test impact: none:** a ready microphone costs the
+  processor and memory about what one that is on costs today.
+- **Rules:** CA1, CA3, SE2, SE3, DI3, DI4, UX10.
+
+### Checks, each seen to fail before its code
+
+- **No leak:** with the key up, a loud known sound reaches neither the
+  recognizer nor the audio file, which get silence of the same length.
+- **Whole words:** the first piece read after the press and all of the 0.3 s
+  after the release get through.
+- **The three states:** every change between them, by Mic, the hotkey, the
+  tray, Settings and the timer; in a running session, at Start, and with the
+  key already down. With hold to talk off, the device is let go.
+- **Only when needed:** no key is asked about while stopped, on, or with the
+  switch off. The log holds no press.
+- **The marks,** the two settings, three languages, and the usual gates.
+
+### Checked by hand
+
+Josh tries a test version: with the microphone off, one sentence with the key
+up and one with it down; then with the microphone on; then another key. He
+looks that the first and the last word are there. Nothing is merged before
+that.
+
+### Still to measure
+
+Whether Windows hides the key while a program run as administrator is in
+front. The result changes no design: if it does, the guides and the help say
+so, and Ctrl+Alt+M still works there.
