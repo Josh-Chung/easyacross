@@ -61,6 +61,7 @@ from realtime_subtitles.ui.tray import APP_NAME, Tray
 from tests.app.test_controller import app, settle  # noqa: F401 -- the controller with fake sessions and hotkeys
 from tests.app.test_model_download import FakeServer, tiny_spec
 from tests.app.test_test_my_pc_command import SLICE, Lines, Server, ready  # noqa: F401 -- the slice served, the model in place
+from tests.ui.other_meanings import OTHER_MEANINGS
 from tests.ui.test_test_my_pc_window import FakeCheck, Later
 
 SCRIPTS = (SIMPLIFIED, TRADITIONAL)
@@ -600,15 +601,6 @@ def terms_in(key: str) -> list[str]:
             found.append(term)
             rest = pattern.sub(" ", unnamed)
     return found
-
-
-# A word that is a key term in one meaning only, used here in another; each with what it means instead.
-OTHER_MEANINGS = {
-    ("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24.", "key"):
-        "the keyboard's keys (按键), not a provider's key",
-    ("Each provider's preset", "preset"): "the model a provider comes with, not the user's own preset",
-    ("the {provider} preset is unverified, so it is disabled", "preset"): "the same",
-}
 
 
 def catalog_lines(script: str) -> dict[str, str]:
