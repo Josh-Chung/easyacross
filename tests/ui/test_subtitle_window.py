@@ -15,6 +15,7 @@ from realtime_subtitles.pipeline.session import SessionStarted
 from realtime_subtitles.pipeline.stream_worker import FALLING_BEHIND, StreamNotice
 from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC_AUDIO, SHORT_LABELS, RecognitionEvent
 from realtime_subtitles.ui import theme, tokens
+from realtime_subtitles.ui.mark_icons import draw_icon
 from realtime_subtitles.ui.subtitle_model import (
     KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, SubtitleModel,
 )
@@ -377,7 +378,7 @@ def test_every_mark_kind_has_an_icon_of_its_own(qapp):
         image = QImage(24, 24, QImage.Format.Format_ARGB32)
         image.fill(Qt.GlobalColor.transparent)
         painter = QPainter(image)
-        SubtitleWindow._icon_shape(painter, kind, QRectF(4, 4, 16, 16), QColor("white"), 1.5)
+        draw_icon(painter, kind, QRectF(4, 4, 16, 16), QColor("white"), 1.5)
         painter.end()
         shapes[kind] = bytes(image.constBits())
     assert [kind for kind, shape in shapes.items() if not any(shape)] == []  # none left blank
