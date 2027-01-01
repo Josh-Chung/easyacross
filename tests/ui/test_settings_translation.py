@@ -196,7 +196,7 @@ def test_a_provider_changed_mid_session_waits_for_the_next_session(make):
     page = make()
     page.set_running(True)
     page.provider_box.setCurrentIndex(page.provider_box.findData("deepseek"))
-    assert not page.provider_note.isHidden() and NEXT_SESSION in page.provider_note.text()
+    assert not page.provider_note.isHidden() and page.provider_note.words.startswith("Note: ") and NEXT_SESSION in page.provider_note.words
 
 
 # --- Each AI preset's price, editable by the user (TR7) ------------------------------------------

@@ -78,8 +78,7 @@ of a file already saved.
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2027-01-01; built; checked by Josh, 2027-01-02, with two
-changes (below), which he has still to see.**
+**Status: confirmed by Josh, 2027-01-01; built; checked by Josh, 2027-01-02.**
 
 Path A (build), on `feat/audio-quality`.
 
@@ -131,7 +130,9 @@ device change.
   readers.
 - Changed while a file is being written, it says that it applies from the next
   session: a line with a bold "Note:" in the body style, right under the choice
-  and above the help, so it is not lost among the help (Josh, 2027-01-02).
+  and above the help, so it is not lost among the help (Josh, 2027-01-02). The
+  same message about other settings, on the Saving, Sources and Translation
+  pages, has the same style.
 - In Chinese, Speech is 对话 / 對話, "dialogue" (Josh, 2027-01-02).
 - Restore defaults and Reset all settings know it. Presets do not hold it, as
   they hold nothing about saving.
@@ -208,7 +209,8 @@ compares them: the difference is heard, with no clicks or gaps, and the voice on
 his microphone is in the middle. Nothing is merged before that.
 
 Josh, 2027-01-02, in a test version: Films sounds better than Speech and is in
-stereo; Films and Music sound different; left and right are correct in both; his
-voice is on both sides, from input 1 of his interface; no clicks or gaps; the
+stereo; Films and Music sound different; left and right are correct in both; the
+voice is on both sides, from input 1 of the audio interface; no clicks or gaps; the
 subtitles worked as usual. Two things to change, both done: the Chinese word for
-Speech, and the note about the next session, which was hard to notice.
+Speech, and the note about the next session, which was hard to notice. Josh saw
+both changes in a second test version the same day and approved them.

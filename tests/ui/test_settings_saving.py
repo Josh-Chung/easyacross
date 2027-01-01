@@ -80,7 +80,7 @@ def test_a_switch_turned_on_mid_session_says_it_waits_for_the_next_session(page)
     page.set_running(True)
     assert page.audio_note.isHidden() and page.transcript_note.isHidden()
     page.audio_box.setChecked(True)
-    assert not page.audio_note.isHidden() and NEXT_SESSION in page.audio_note.text()
+    assert not page.audio_note.isHidden() and page.audio_note.words.startswith("Note: ") and NEXT_SESSION in page.audio_note.words
     assert page.transcript_note.isHidden()
     page.audio_box.setChecked(False)  # off takes effect at once (SE2)
     assert page.audio_note.isHidden()
@@ -95,14 +95,14 @@ def test_a_switch_that_was_on_at_start_says_nothing_when_turned_off_and_on_again
     page.transcript_box.setChecked(False)
     assert page.transcript_note.isHidden()
     page.transcript_box.setChecked(True)  # its file was closed: the next one opens at the next Start
-    assert not page.transcript_note.isHidden()
+    assert page.transcript_note.words.startswith("Note: ") and not page.transcript_note.isHidden()
 
 
 def test_a_folder_changed_mid_session_waits_for_the_next_session(page, tmp_path):
     page.set_running(True)
     page.picked.append(str(tmp_path))
     page.browse_button.click()
-    assert not page.folder_note.isHidden() and NEXT_SESSION in page.folder_note.text()
+    assert not page.folder_note.isHidden() and page.folder_note.words.startswith("Note: ") and NEXT_SESSION in page.folder_note.words
 
 
 def test_a_switch_flipped_in_the_tray_shows_here_without_being_sent_back(page):

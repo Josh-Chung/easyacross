@@ -54,7 +54,7 @@ class SavingPage(Page):
         self.group(t("Transcript"))
         self.transcript_box = QCheckBox(t("Save a transcript of each session"))
         self.full_row(self.transcript_box)
-        self.transcript_note = HelpText()
+        self.transcript_note = NoticeText()
         self.full_row(self.transcript_note)
         self.plain_text_box, self.srt_box = QCheckBox(t("Plain text (.txt)")), QCheckBox(t("Subtitles (.srt)"))
         self.row(t("Formats"), self.plain_text_box, self.srt_box)
@@ -65,7 +65,7 @@ class SavingPage(Page):
         self.group(t("Audio"))
         self.audio_box = QCheckBox(t("Save the session's audio as MP3, both sources mixed"))
         self.full_row(self.audio_box)
-        self.audio_note = HelpText()
+        self.audio_note = NoticeText()
         self.full_row(self.audio_note)
         self.quality_box = Choice()
         for name, words in _qualities().items():
@@ -95,7 +95,7 @@ class SavingPage(Page):
         self.row(t("Save folder"), self.folder_path)
         self.browse_button, self.default_button = QPushButton(t("Browse...")), QPushButton(t("Default folder"))
         self.row("", self.browse_button, self.default_button)
-        self.folder_note = HelpText()
+        self.folder_note = NoticeText()
         self.full_row(self.folder_note)
         self.onedrive_warning = WarningText()
         self.full_row(self.onedrive_warning)
@@ -169,8 +169,8 @@ class SavingPage(Page):
         self.quality_box.setEnabled(bool(audio["enabled"]))
         waits = t("This applies from the next session, so each session's files share one clock.")
         for section, note in (("transcript", self.transcript_note), ("audio_file", self.audio_note)):
-            note.say(waits if self._running and self._values[section]["enabled"] and section not in self._open_files
-                     else "")
+            note.say([waits] if self._running and self._values[section]["enabled"] and section not in self._open_files
+                     else [])
         writing = self._running and "audio_file" in self._open_files
         self.quality_note.say([t("This applies from the next session: one file keeps one quality.")]
                               if writing and audio["quality"] != self._started_quality else [])
@@ -179,7 +179,7 @@ class SavingPage(Page):
         shown = QFontMetrics(settings_font("body")).elidedText(whole, Qt.TextElideMode.ElideMiddle, measure() // 2)
         self.folder_path.setText(whole if shown == whole else shown)
         self.folder_path.setToolTip(whole)
-        self.folder_note.say(waits if self._running and folder != self._started_folder else "")
+        self.folder_note.say([waits] if self._running and folder != self._started_folder else [])
         self.onedrive_warning.say([t("This folder is inside OneDrive, which uploads what is saved there. Choose a local "
                                      "folder to keep transcripts, audio and lookups on this PC.")]
                                   if in_onedrive(Path(resolve(folder))) else [])

@@ -24,7 +24,7 @@ from realtime_subtitles.translation.keys import PROVIDERS, load_key, masked, pro
 from realtime_subtitles.translation.presets import (INPUT_TOKENS_PER_FINAL, OUTPUT_TOKENS_PER_FINAL, PRESETS, PRICES,
                                                     FINALS_PER_HOUR, hourly_cost, prices_with)
 from realtime_subtitles.translation.quota import FREE_CHARACTERS, MICROSOFT, WARN_SHARE, Usage
-from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure
+from realtime_subtitles.ui.settings_parts import Choice, HelpText, NoticeText, Page, WarningText, measure
 
 CUSTOM, CLAUDE = "custom", "claude"
 MAX_PRICE = 10_000.0  # $ per million tokens: far above any listed price, so only a typing slip is refused
@@ -108,7 +108,7 @@ class TranslationPage(Page):
                            self.price_reset)
         self.price_note = HelpText()
         self.full_row(self.price_note)
-        self.provider_note = HelpText()
+        self.provider_note = NoticeText()
         self.full_row(self.provider_note)
 
         self.group(t("Key"))
@@ -267,8 +267,8 @@ class TranslationPage(Page):
         self.region_help.say(t("Region: only for a regional Microsoft resource; leave it empty for a Global one.")
                              if provider == MICROSOFT else "")
         self._show_price(provider)
-        self.provider_note.say(t("This applies from the next session: the running session keeps its translator.")
-                               if self._running and self._choice() != self._started else "")
+        self.provider_note.say([t("This applies from the next session: the running session keeps its translator.")]
+                               if self._running and self._choice() != self._started else [])
         try:
             kept = self.keys.load(provider)
         except Exception as error:

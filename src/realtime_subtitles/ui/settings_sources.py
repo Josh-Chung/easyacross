@@ -27,7 +27,7 @@ from realtime_subtitles.infra.wording import t
 from realtime_subtitles.pipeline.hold_to_talk import key_label
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.level_meter import LevelBar, MicLevel, hints
-from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure
+from realtime_subtitles.ui.settings_parts import Choice, HelpText, NoticeText, Page, WarningText, measure
 
 OPTIONS = (("microphone", "device"), ("microphone", "input_channel"),
            ("echo_guard", "mute_microphone_while_pc_plays"), ("cleanup", "repeats_and_fillers"), ("recognition", "threads"))
@@ -76,7 +76,7 @@ class SourcesPage(Page):
         self.meter_problem, self.meter_note = WarningText(), HelpText()
         self.full_row(self.meter_problem)
         self.full_row(self.meter_note)
-        self.device_note = HelpText()
+        self.device_note = NoticeText()
         self.full_row(self.device_note)
         self.headphones_note = HelpText(t("With speakers, the microphone hears the PC audio again, so a line can show "
                                           "twice. The tool drops most such echoes; headphones avoid them."))
@@ -124,7 +124,7 @@ class SourcesPage(Page):
         self.threads_note = HelpText(t("The processor threads speech recognition uses, shared by both sources. "
                                        "Test my PC finds out whether this PC needs 1."))
         self.full_row(self.threads_note)
-        self.options_note = HelpText()
+        self.options_note = NoticeText()
         self.full_row(self.options_note)
 
         self.resets = {
@@ -241,8 +241,8 @@ class SourcesPage(Page):
             control.blockSignals(False)
         now, started = self._options(), self._started
         waits = t("This applies from the next session: the running session keeps what it opened with.")
-        self.device_note.say(waits if self._running and now[:2] != started[:2] else "")
-        self.options_note.say(waits if self._running and now[2:] != started[2:] else "")
+        self.device_note.say([waits] if self._running and now[:2] != started[:2] else [])
+        self.options_note.say([waits] if self._running and now[2:] != started[2:] else [])
 
     def _fill_devices(self, chosen: str) -> None:
         inputs = [device for device in self._devices or [] if device.kind == INPUT]

@@ -121,7 +121,7 @@ def test_a_device_or_channel_changed_mid_session_waits_for_the_next_session(make
     page.set_running(True)
     assert page.device_note.isHidden()
     page.channel_box.setCurrentIndex(page.channel_box.findData("input2"))
-    assert not page.device_note.isHidden() and NEXT_SESSION in page.device_note.text()
+    assert not page.device_note.isHidden() and page.device_note.words.startswith("Note: ") and NEXT_SESSION in page.device_note.words
     page.set_running(False)
     assert page.device_note.isHidden()
 
@@ -169,7 +169,7 @@ def test_recognition_threads_changed_mid_session_apply_from_the_next_session(mak
     page = make()
     page.set_running(True)
     page.threads_box.setCurrentIndex(page.threads_box.findData(1))
-    assert not page.options_note.isHidden() and NEXT_SESSION in page.options_note.text()
+    assert not page.options_note.isHidden() and page.options_note.words.startswith("Note: ") and NEXT_SESSION in page.options_note.words
 
 
 def test_threads_chosen_by_test_my_pc_show_here_without_being_sent_back(make):
@@ -200,7 +200,8 @@ def test_a_recognition_option_changed_mid_session_waits_for_the_next_session(mak
     page = make()
     page.set_running(True)
     page.cleanup_box.setChecked(False)
-    assert not page.options_note.isHidden() and NEXT_SESSION in page.options_note.text() and page.device_note.isHidden()
+    assert not page.options_note.isHidden() and page.options_note.words.startswith("Note: ") and NEXT_SESSION in page.options_note.words
+    assert page.device_note.isHidden()
 
 
 def test_the_level_meter_reads_the_chosen_microphone_while_the_page_shows(make, qapp):
