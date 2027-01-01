@@ -88,12 +88,14 @@ class SubtitleModel:
         self._recording = self._saving = False
         self._listening: set[str] | None = None  # the sources listening while a session runs; None while stopped
         self._open: set[str] = set()  # the sources whose device is open: what is said there will show
+        self._newest: dict[str, int] = {}  # by source, its newest line's number
 
     def handle(self, item) -> None:
         """One item from the UI queue."""
         if isinstance(item, Line):
             if item.number not in self._finals:  # its final; a translation comes back as the same line (issue #6)
                 self._partials.pop(item.final.source, None)
+                self._newest[item.final.source] = item.number
             self._finals[item.number] = item
             while len(self._finals) > _KEEP_FINALS:
                 del self._finals[next(iter(self._finals))]
@@ -122,6 +124,7 @@ class SubtitleModel:
             (self._listening.add if item.on else self._listening.discard)(item.source)
             if not item.on:
                 self._loading.pop(item.source, None)
+                self._open.discard(item.source)
         elif isinstance(item, SavingEnded):  # switched off mid-session: that file is closed
             if item.name == "audio":
                 self._recording = False
@@ -151,6 +154,18 @@ class SubtitleModel:
         if notice.kind == STOPPED:
             self._partials.pop(notice.source, None)
         self._streams[notice.source] = notice
+
+    def hears(self, source: str) -> bool:
+        """What is said there now will show: it listens, its device open and its speech model loaded."""
+        return source in (self._listening or ()) and source in self._open and source not in self._loading
+
+    def is_speaking(self, source: str) -> bool:
+        """A sentence from it is in progress."""
+        return source in self._partials
+
+    def newest_line(self, source: str) -> int:
+        """Its newest line's number; 0 before its first line of the session."""
+        return self._newest.get(source, 0)
 
     def rows(self) -> list[Row]:
         """The visible rows, oldest first: the newest pairs, then the sentences still being spoken."""
@@ -202,6 +217,7 @@ class SubtitleModel:
     def reset(self) -> None:
         """A new session: an empty window, no stream, translation or "off" marks."""
         self._finals.clear()
+        self._newest.clear()
         self._partials.clear()
         self._loading.clear()
         self._streams.clear()

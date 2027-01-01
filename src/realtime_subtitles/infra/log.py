@@ -17,7 +17,7 @@ KINDS = {
     "session_started", "session_stopped",
     "listening", "busy", "disconnected", "falling_behind", "caught_up", "stopped", "loading", "ready", "silenced",
     "devices_changed", "device_reopened", "device_watch_failed",
-    "echo_dropped",
+    "echo_dropped", "microphone_rested",
     "not_translated", "translation_warned", "translation_paused", "translation_resumed", "translation_switched", "key_rejected",
     "saving_moved", "saving_stopped",
     "hotkey_refused", "session_failed", "settings_reset", "preset_applied",

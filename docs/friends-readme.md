@@ -158,6 +158,11 @@ A change made while subtitles run applies from the next session.
   unlocked. Either can be switched off or on during a session; the other
   keeps running. A source that is off shows "PC audio off" or "Mic off" at
   the window's top right.
+- **If you forget the microphone:** in **Settings...**, **Sources**, **Turn
+  off by itself** turns it off after 5, 10 or 30 minutes without words. A
+  message tells you, and **Turn on** brings it back. What you say while it is
+  off is not shown or saved, so this is **Never** at first. It cannot tell
+  voices apart: other people's words keep the microphone on too.
 
 **Languages:** the button with an arrow on the window, such as
 **→ English**, chooses them, also during a session. **Settings...**,

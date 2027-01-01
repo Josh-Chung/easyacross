@@ -103,6 +103,9 @@ def subtitles(qapp):
     yield "subtitles", made
     made.show_no_translator("No Microsoft Translator key is kept.")
     yield "subtitles, no key", made
+    made.no_translator.withdraw()
+    made.show_microphone_off("The microphone turned off after 5 minutes without words.")
+    yield "subtitles, microphone off", made
 
 
 def update(qapp):

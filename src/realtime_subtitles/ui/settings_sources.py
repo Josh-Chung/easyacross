@@ -9,7 +9,8 @@ The device, the channel and the recognition options (the threads among
 them, Settings Contract row 18) are read at Start, so a
 change made during a session says it applies from the next session -- all
 but one sentence per line, which a running session takes at the end of the
-line in progress (Settings Contract row 17).
+line in progress (Settings Contract row 17), and the time after which the
+microphone turns itself off.
 The level meter reads the chosen microphone while the page shows and no
 session runs (ui/level_meter.py says why), so the gain knob can be set (CA2).
 """
@@ -18,6 +19,7 @@ from typing import Callable
 
 from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton
 
+from realtime_subtitles.app.quiet_microphone import MINUTES, NEVER
 from realtime_subtitles.audio.convert import BOTH, INPUT_1, INPUT_2
 from realtime_subtitles.audio.devices import INPUT, AudioDevice, find_device, list_wasapi_devices
 from realtime_subtitles.infra.wording import t
@@ -77,6 +79,15 @@ class SourcesPage(Page):
         self.headphones_note = HelpText(t("With speakers, the microphone hears the PC audio again, so a line can show "
                                           "twice. The tool drops most such echoes; headphones avoid them."))
         self.full_row(self.headphones_note)
+        self.off_after_box = Choice()
+        self.off_after_box.addItem(t("Never"), NEVER)
+        for minutes in MINUTES:
+            self.off_after_box.addItem(t("After {minutes} minutes", minutes=minutes), minutes)
+        self.purpose(self.off_after_box, t("Turns the microphone off after a time without words"))
+        self.row(t("Turn off by itself"), self.off_after_box)
+        self.full_row(HelpText(t("When the microphone hears no words for this long, it turns off until you turn it on "
+                                 "again or start a new session. What you say while it is off is not shown or saved. "
+                                 "Other people's words keep it on too.")))
 
         self.group(t("Recognition"))
         self.one_sentence_box = QCheckBox(t("One sentence per line"))
@@ -106,6 +117,7 @@ class SourcesPage(Page):
             ("sources", MICROPHONE): (t("Microphone"), self.source_boxes[MICROPHONE]),
             ("microphone", "device"): (t("Device"), lambda device: device or t("Windows default")),
             ("microphone", "input_channel"): (t("Input"), self.channel_box),
+            ("microphone", "off_after_minutes"): (t("Turn off by itself"), self.off_after_box),
             ("lines", "one_sentence_per_line"): (self.one_sentence_box.text(), self.one_sentence_box),
             ("echo_guard", "mute_microphone_while_pc_plays"): (self.mute_box.text(), self.mute_box),
             ("cleanup", "repeats_and_fillers"): (self.cleanup_box.text(), self.cleanup_box),
@@ -116,6 +128,8 @@ class SourcesPage(Page):
         self.device_box.currentIndexChanged.connect(lambda index: self._set("microphone", "device", self.device_box.itemData(index)))
         self.channel_box.currentIndexChanged.connect(
             lambda index: self._set("microphone", "input_channel", self.channel_box.itemData(index)))
+        self.off_after_box.currentIndexChanged.connect(
+            lambda index: self._set("microphone", "off_after_minutes", self.off_after_box.itemData(index)))
         self.refresh_button.clicked.connect(self.refresh_devices)
         self.mute_box.toggled.connect(lambda on: self._set("echo_guard", "mute_microphone_while_pc_plays", on))
         self.cleanup_box.toggled.connect(lambda on: self._set("cleanup", "repeats_and_fillers", on))
@@ -184,7 +198,7 @@ class SourcesPage(Page):
 
     def _show(self) -> None:
         """Every control shows the settings as they are now, without saying anything back."""
-        controls = (*self.source_boxes.values(), self.device_box, self.channel_box, self.mute_box, self.cleanup_box,
+        controls = (*self.source_boxes.values(), self.device_box, self.channel_box, self.off_after_box, self.mute_box, self.cleanup_box,
                     self.one_sentence_box, self.threads_box)
         for control in controls:
             control.blockSignals(True)
@@ -193,6 +207,7 @@ class SourcesPage(Page):
         chosen = self._values["microphone"]["device"]
         self._fill_devices(chosen)
         self.channel_box.setCurrentIndex(max(0, self.channel_box.findData(self._values["microphone"]["input_channel"])))
+        self.off_after_box.setCurrentIndex(max(0, self.off_after_box.findData(self._values["microphone"]["off_after_minutes"])))
         device = find_device(self._devices, INPUT, chosen) if self._devices else None
         self.channel_box.setEnabled(device is None or device.channels > 1)
         self.mute_box.setChecked(bool(self._values["echo_guard"]["mute_microphone_while_pc_plays"]))
