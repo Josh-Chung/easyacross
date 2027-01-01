@@ -23,11 +23,12 @@ In **Settings...**, **Saving**, under **Save audio (MP3)**, **Audio quality**:
 
 | Choice | Sound | Size |
 |---|---|---|
-| **Speech** (the default) | As today: mono, 32 kbps | About 15 MB an hour |
-| **Films** | Full sound, stereo, 128 kbps | About 58 MB an hour |
-| **Music** | Full sound, stereo, 192 kbps | About 86 MB an hour |
+| **Speech (32 kbps)**, the default | As today: mono | About 15 MB an hour |
+| **Films (128 kbps)** | Full sound, stereo | About 58 MB an hour |
+| **Music (192 kbps)** | Full sound, stereo | About 86 MB an hour |
 
-- Each choice shows its size, and no technical word such as kbps.
+- Each choice shows its kbps, for those who know the number (Josh, 2027-01-01),
+  and its size, for everyone.
 - Still one MP3 for each session, with both sources mixed. With Films and Music
   the microphone is in full quality too, in the middle of the stereo sound.
 - A change during a session applies from the next session, and the setting says
@@ -122,9 +123,10 @@ device change.
 - `[audio_file] quality = "speech"`; the others are `films` and `music`. An
   existing install starts at Speech, with nothing to migrate.
 - **Audio quality** under the audio switch, usable while the switch is on:
-  "Speech: about 15 MB an hour", "Films: full sound, about 58 MB an hour",
-  "Music: full sound, best quality, about 86 MB an hour". It has a purpose for
-  tooltips and screen readers.
+  "Speech (32 kbps): about 15 MB an hour", "Films (128 kbps): about 58 MB an
+  hour", "Music (192 kbps): about 86 MB an hour". A help line says that Films and
+  Music keep the full sound in stereo. It has a purpose for tooltips and screen
+  readers.
 - Changed while a file is being written, it says that it applies from the next
   session.
 - Restore defaults and Reset all settings know it. Presets do not hold it, as
