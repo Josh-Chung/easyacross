@@ -21,7 +21,7 @@ from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.output.audio_file import SPEECH
 from realtime_subtitles.output.save_folder import in_onedrive, resolve
-from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure, settings_font
+from realtime_subtitles.ui.settings_parts import Choice, HelpText, NoticeText, Page, WarningText, measure, settings_font
 
 FILES = {"transcript": "transcript", "audio_file": "audio"}  # the setting's section -> the file it opens
 
@@ -72,11 +72,11 @@ class SavingPage(Page):
             self.quality_box.addItem(words, name)
         self.purpose(self.quality_box, t("How the saved audio sounds, and how big its file is"))
         self.row(t("Audio quality"), self.quality_box)
+        self.quality_note = NoticeText()  # above the help: news is read first
+        self.full_row(self.quality_note)
         self.quality_help = HelpText(t("Speech is clear for voices. Films and Music keep the full sound, with a left and "
                                        "a right side. The subtitles are the same with each."))
         self.full_row(self.quality_help)
-        self.quality_note = HelpText()
-        self.full_row(self.quality_note)
         self.consent_note = HelpText(t("Recording other people can need their consent where you live."))
         self.headphones_note = HelpText(t("With speakers, the microphone hears the PC audio too, so the file holds it "
                                           "twice, slightly delayed; headphones avoid that."))
@@ -172,8 +172,8 @@ class SavingPage(Page):
             note.say(waits if self._running and self._values[section]["enabled"] and section not in self._open_files
                      else "")
         writing = self._running and "audio_file" in self._open_files
-        self.quality_note.say(t("This applies from the next session: one file keeps one quality.")
-                              if writing and audio["quality"] != self._started_quality else "")
+        self.quality_note.say([t("This applies from the next session: one file keeps one quality.")]
+                              if writing and audio["quality"] != self._started_quality else [])
         folder = self._values["save_folder"]["path"]
         whole = str(resolve(folder))
         shown = QFontMetrics(settings_font("body")).elidedText(whole, Qt.TextElideMode.ElideMiddle, measure() // 2)

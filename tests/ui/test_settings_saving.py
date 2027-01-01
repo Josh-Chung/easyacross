@@ -154,7 +154,9 @@ def test_a_quality_changed_while_a_file_is_written_says_it_waits_for_the_next_se
     assert page.quality_note.isHidden()
     page.set_running(True)
     page.quality_box.setCurrentIndex(2)
-    assert "applies from the next session" in page.quality_note.text() and not page.quality_note.isHidden()
+    assert page.quality_note.words.startswith("Note: This applies from the next session") and not page.quality_note.isHidden()
+    assert page.quality_note.font().pixelSize() > page.quality_help.font().pixelSize() or (
+        page.quality_note.font().pointSizeF() > page.quality_help.font().pointSizeF())  # not one more line of help
     page.quality_box.setCurrentIndex(1)  # back to what the file has
     assert page.quality_note.isHidden()
     page.quality_box.setCurrentIndex(2)
