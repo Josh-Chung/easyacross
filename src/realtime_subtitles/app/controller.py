@@ -121,6 +121,7 @@ class Controller(QObject):
         self._notices.lighter_accepted.connect(lambda: self.set_two_at_once(LIGHTER))
         for asks in (window, tray):
             asks.lighter_toggled.connect(lambda on: self.set_two_at_once(LIGHTER if on else ACCURATE))
+        tray.hold_to_talk_toggled.connect(lambda on: self.set_hold_to_talk("enabled", on))
         tray.one_sentence_toggled.connect(lambda on: self.set_one_sentence(on))
         tray.window_shown_toggled.connect(lambda on: self.set_window_shown(on))
         tray.lock_toggled.connect(lambda on: self.set_locked(on))
@@ -251,6 +252,8 @@ class Controller(QObject):
             self.set_lookups_saving(value)
         elif (section, key) == ("lines", "one_sentence_per_line"):
             self.set_one_sentence(value)
+        elif section == "hold_to_talk":
+            self.set_hold_to_talk(key, value)
         elif section == "hotkeys":
             self.set_hotkey(key, value)
         elif section == "languages":
@@ -305,6 +308,22 @@ class Controller(QObject):
         if self.running:
             self._tasks.submit(self._source_task, source, on)
         self._show_state()
+
+    def set_hold_to_talk(self, key: str, value) -> None:
+        """key: "enabled" or "key" (docs/hold-to-talk.md). In a running session at once."""
+        change = ("hold_to_talk", key, value)
+        if self._must_wait(change, self._heard_after(change, MICROPHONE) if value is True and self.running else []):
+            self.setting_changed.emit(*change[:2], self.settings["hold_to_talk"][key])  # the switch goes back
+            self._show_state()
+            return
+        self._remember(*change)
+        if self.running:
+            self._tasks.submit(self._hold_to_talk_task, key, value)
+        self._show_state()
+
+    def _hold_to_talk_task(self, key: str, value) -> None:
+        if self._live is not None:
+            self._live.set_hold_to_talk(key, value)
 
     def _microphone_rests(self, minutes: int) -> None:
         """It turned itself off, for this session only: its stream stops as at a click, and the user's choice stays."""
@@ -593,6 +612,7 @@ class Controller(QObject):
         lighter = mixed and wants_lighter(self.settings)
         self.window.set_lighter(mixed and self.running, lighter)
         self.tray.set_lighter(mixed, lighter)
+        self.tray.set_hold_to_talk(self.settings["hold_to_talk"]["enabled"])
         self.window.set_sources(self._quiet.sources())
         self.tray.set_state(self.running, self._quiet.sources(), self.settings["window"]["locked"],
                             self.settings["transcript"]["enabled"], self.settings["audio_file"]["enabled"],

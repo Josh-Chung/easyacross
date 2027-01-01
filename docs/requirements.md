@@ -90,6 +90,7 @@ microphone on Input 1.
 | 32 | Start with Windows | Off; on, the app starts in the tray only when the user signs in: no window, no session. Kept in Windows' own Run key, not in the settings file (Josh, 2026-12-30, [review-reminder.md](review-reminder.md) F5) | Review reminder |
 | 33 | Tell me about new versions | On: once a day the app asks GitHub which versions are released, and one notice names a new one, never during a session. Nothing is downloaded or installed without a click; an installer runs only with the project's signature. Any version from 0.6.0 on can be chosen, an older one after a warning and a copy of the settings, presets and cards (Josh, 2026-12-30, [app-updates.md](app-updates.md)) | App updates |
 | 34 | The microphone turns off by itself | Never; or after 5, 10 or 30 minutes without a line from it. For that session only: the Sources choice (row 7) stays, and the next Start opens it again. One message with Turn on; it never turns on by itself (Josh, 2027-01-01, [microphone-off-by-itself.md](microphone-off-by-itself.md)) | CA1 |
+| 35 | Hold to talk | Off. On, a microphone that is off is heard while its key is down and 0.3 s longer; its device then stays open during a session, and what it hears with the key up is dropped in the capture thread. With the microphone on, the key does nothing. Key: Right Ctrl, or Right Alt, Right Shift, F8 or F9 (Josh, 2027-01-01, [hold-to-talk.md](hold-to-talk.md)) | CA1, DI4 |
 
 Keys never go in this table, in `config/defaults.toml` or in any other file;
 they go in Windows Credential Manager (TR9).

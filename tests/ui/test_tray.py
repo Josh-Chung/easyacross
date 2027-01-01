@@ -8,7 +8,7 @@ from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.tray import Tray
 from tests.ui.test_window_controls import grey
 
-ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "One sentence per line",
+ITEMS = ["Start session", "Switch translator...", "PC audio", "Microphone", "Hold to talk", "One sentence per line",
          "Lighter model for two languages", "Presets", "Show subtitle window", "Lock window", "Reset position", "Save transcript",
          "Save audio (MP3)", "Save lookups", "Open save folder", "Look up from the screen", "Review",
          "Lookups...", "Settings...", "Test my PC", "Quit"]
@@ -42,7 +42,7 @@ def test_the_menu_shows_the_current_state(tray):
                    one_sentence=False, lookups=True, shown=False)
     assert labels(tray)[0] == "Stop session"
     checked = {item.text(): item.isChecked() for item in tray.menu.actions() if item.isCheckable()}
-    assert checked == {"PC audio": True, "Microphone": False, "One sentence per line": False,
+    assert checked == {"PC audio": True, "Microphone": False, "Hold to talk": False, "One sentence per line": False,
                        "Lighter model for two languages": False, "Show subtitle window": False, "Lock window": True,
                        "Save transcript": True, "Save audio (MP3)": False, "Save lookups": True}
 

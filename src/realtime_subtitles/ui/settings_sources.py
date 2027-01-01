@@ -9,8 +9,8 @@ The device, the channel and the recognition options (the threads among
 them, Settings Contract row 18) are read at Start, so a
 change made during a session says it applies from the next session -- all
 but one sentence per line, which a running session takes at the end of the
-line in progress (Settings Contract row 17), and the time after which the
-microphone turns itself off.
+line in progress (Settings Contract row 17), the time after which the
+microphone turns itself off, and hold to talk.
 The level meter reads the chosen microphone while the page shows and no
 session runs (ui/level_meter.py says why), so the gain knob can be set (CA2).
 """
@@ -22,7 +22,9 @@ from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton
 from realtime_subtitles.app.quiet_microphone import MINUTES, NEVER
 from realtime_subtitles.audio.convert import BOTH, INPUT_1, INPUT_2
 from realtime_subtitles.audio.devices import INPUT, AudioDevice, find_device, list_wasapi_devices
+from realtime_subtitles.infra.key_state import KEYS
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.pipeline.hold_to_talk import key_label
 from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui.level_meter import LevelBar, MicLevel, hints
 from realtime_subtitles.ui.settings_parts import Choice, HelpText, Page, WarningText, measure
@@ -38,7 +40,7 @@ class SourcesPage(Page):
 
     def __init__(self, settings: dict, list_devices: Callable[[], list[AudioDevice]] = list_wasapi_devices, meter=None):
         super().__init__()
-        self._values = {section: dict(settings[section]) for section in ("sources", "microphone", "echo_guard", "cleanup", "lines",
+        self._values = {section: dict(settings[section]) for section in ("sources", "microphone", "hold_to_talk", "echo_guard", "cleanup", "lines",
                                                                        "recognition")}
         self._list_devices = list_devices
         self._devices: list[AudioDevice] | None = None  # None until the page is first shown
@@ -79,6 +81,17 @@ class SourcesPage(Page):
         self.headphones_note = HelpText(t("With speakers, the microphone hears the PC audio again, so a line can show "
                                           "twice. The tool drops most such echoes; headphones avoid them."))
         self.full_row(self.headphones_note)
+        self.hold_box = QCheckBox(t("Hold to talk"))
+        self.purpose(self.hold_box, t("While the microphone is off, it hears you as long as you hold a key"))
+        self.full_row(self.hold_box)
+        self.talk_key_box = Choice()
+        for key in KEYS:
+            self.talk_key_box.addItem(key_label(key), key)
+        self.purpose(self.talk_key_box, t("The key to hold while you talk"))
+        self.row(t("Key to hold"), self.talk_key_box)
+        self.full_row(HelpText(t("While the microphone is off, hold the key to be heard. While it is on, the key does "
+                                 "nothing. To catch your first word, the microphone stays open during a session, so "
+                                 "Windows shows it as in use; what it hears while the key is up is dropped at once.")))
         self.off_after_box = Choice()
         self.off_after_box.addItem(t("Never"), NEVER)
         for minutes in MINUTES:
@@ -117,6 +130,8 @@ class SourcesPage(Page):
             ("sources", MICROPHONE): (t("Microphone"), self.source_boxes[MICROPHONE]),
             ("microphone", "device"): (t("Device"), lambda device: device or t("Windows default")),
             ("microphone", "input_channel"): (t("Input"), self.channel_box),
+            ("hold_to_talk", "enabled"): (self.hold_box.text(), self.hold_box),
+            ("hold_to_talk", "key"): (t("Key to hold"), self.talk_key_box),
             ("microphone", "off_after_minutes"): (t("Turn off by itself"), self.off_after_box),
             ("lines", "one_sentence_per_line"): (self.one_sentence_box.text(), self.one_sentence_box),
             ("echo_guard", "mute_microphone_while_pc_plays"): (self.mute_box.text(), self.mute_box),
@@ -128,6 +143,9 @@ class SourcesPage(Page):
         self.device_box.currentIndexChanged.connect(lambda index: self._set("microphone", "device", self.device_box.itemData(index)))
         self.channel_box.currentIndexChanged.connect(
             lambda index: self._set("microphone", "input_channel", self.channel_box.itemData(index)))
+        self.hold_box.toggled.connect(lambda on: self._set("hold_to_talk", "enabled", on))
+        self.talk_key_box.currentIndexChanged.connect(
+            lambda index: self._set("hold_to_talk", "key", self.talk_key_box.itemData(index)))
         self.off_after_box.currentIndexChanged.connect(
             lambda index: self._set("microphone", "off_after_minutes", self.off_after_box.itemData(index)))
         self.refresh_button.clicked.connect(self.refresh_devices)
@@ -198,7 +216,8 @@ class SourcesPage(Page):
 
     def _show(self) -> None:
         """Every control shows the settings as they are now, without saying anything back."""
-        controls = (*self.source_boxes.values(), self.device_box, self.channel_box, self.off_after_box, self.mute_box, self.cleanup_box,
+        controls = (*self.source_boxes.values(), self.device_box, self.channel_box, self.hold_box, self.talk_key_box,
+                    self.off_after_box, self.mute_box, self.cleanup_box,
                     self.one_sentence_box, self.threads_box)
         for control in controls:
             control.blockSignals(True)
@@ -207,6 +226,8 @@ class SourcesPage(Page):
         chosen = self._values["microphone"]["device"]
         self._fill_devices(chosen)
         self.channel_box.setCurrentIndex(max(0, self.channel_box.findData(self._values["microphone"]["input_channel"])))
+        self.hold_box.setChecked(bool(self._values["hold_to_talk"]["enabled"]))
+        self.talk_key_box.setCurrentIndex(max(0, self.talk_key_box.findData(self._values["hold_to_talk"]["key"])))
         self.off_after_box.setCurrentIndex(max(0, self.off_after_box.findData(self._values["microphone"]["off_after_minutes"])))
         device = find_device(self._devices, INPUT, chosen) if self._devices else None
         self.channel_box.setEnabled(device is None or device.channels > 1)

@@ -4,7 +4,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 
 from realtime_subtitles.ui.subtitle_model import (
-    KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED,
+    HEARING_YOU, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED,
 )
 
 
@@ -34,6 +34,10 @@ def draw_icon(painter: QPainter, kind: str, box: QRectF, color: QColor, width: f
     elif kind == KEY_REJECTED_MARK:  # a cross
         painter.drawLine(box.topLeft(), box.bottomRight())
         painter.drawLine(box.topRight(), box.bottomLeft())
+    elif kind == HEARING_YOU:  # a ring around a dot: open, for now
+        painter.drawEllipse(box)
+        painter.setBrush(color)
+        painter.drawEllipse(middle, box.width() / 5, box.height() / 5)
     elif kind == SOURCE_OFF:  # a ring with a slash: switched off on purpose
         painter.drawEllipse(box)
         slant = box.width() * (1 - 0.5 ** 0.5) / 2  # where the slash meets the ring, at 45 degrees

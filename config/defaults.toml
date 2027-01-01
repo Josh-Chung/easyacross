@@ -62,6 +62,12 @@ input_channel = "input1"
 # It turns itself off after this many minutes without words (docs/microphone-off-by-itself.md): 5, 10 or 30; 0 is never
 off_after_minutes = 0
 
+[hold_to_talk]
+# While the microphone is off, it is heard as long as this key is down (docs/hold-to-talk.md). Its device then stays
+# open during a session. key: right_ctrl, right_alt, right_shift, f8 or f9
+enabled = false
+key = "right_ctrl"
+
 [session]
 # The app opens stopped, holding no device (SE1)
 start_at_launch = false

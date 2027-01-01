@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QLabel
 
 from realtime_subtitles.app.model_download import megabytes
 from realtime_subtitles.app.model_folder import size_of
-from realtime_subtitles.app.two_models import ACCURATE, AUTOMATIC, LIGHTER, wants_lighter
+from realtime_subtitles.app.two_models import ACCURATE, AUTOMATIC, LIGHTER, opened, wants_lighter
 from realtime_subtitles.infra.settings import load_defaults
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.recognition import models
@@ -136,7 +136,7 @@ class LanguagesPage(Page):
         for key, box in self.choices.items():
             box.setCurrentIndex(max(0, box.findData(chosen[key])))  # a value the app does not know counts as not chosen
         self.two_at_once.setCurrentIndex(max(0, self.two_at_once.findData(self._settings["speech_models"]["two_at_once"])))
-        differ = all(self._settings["sources"].values()) and \
+        differ = len(opened(self._settings)) == 2 and \
             spoken_now(self._settings, PC_AUDIO) != spoken_now(self._settings, MICROPHONE)
         self.echo_note.say(t("The two sources hear different languages. With loudspeakers, the microphone then writes "
                              "nonsense from the PC audio: use headphones, or turn on Mute the microphone while PC audio "

@@ -34,6 +34,9 @@ device gives, so its voice becomes no line and reaches no file, and the
 stream keeps its time (pipeline/own_voice.py). PC audio goes on where
 Windows can leave the voice out of it (pipeline/two_ways.py).
 
+A microphone that is off but ready for hold to talk is left out the same way
+while its key is up (pipeline/hold_to_talk.py).
+
 Everything leaves through one queue: RecognitionEvents and StreamNotices.
 While audio saving is on, the session's audio file (output/audio_file.py)
 gets the same 16 kHz audio the recognizer hears, silence included, each
@@ -55,6 +58,7 @@ from realtime_subtitles.audio.host import DevicesChanged
 from realtime_subtitles.audio.watchdog import silence_frames_needed
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.pipeline.hold_to_talk import OPEN, WAITING, HoldToTalk
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.pipeline.sentence_lines import SentenceLines
 from realtime_subtitles.pipeline.stumbles import CLEANED, remove_stumbles
@@ -170,7 +174,7 @@ class StreamWorker:
 
     def __init__(self, source: str, open_device, engine: Engine | Future, out: queue.Queue,
                  input_channel: str = INPUT_1, clean_up: bool = True, retry_seconds: float = RETRY_SECONDS, tap=None,
-                 one_sentence: bool = True, own_voice: OwnVoice | None = None):
+                 one_sentence: bool = True, own_voice: OwnVoice | None = None, talk: HoldToTalk | None = None):
         self._source = source
         self._open_device = open_device  # () -> an open CaptureStream; raises DeviceMissing or OSError
         self._engine = _coming(engine)
@@ -182,6 +186,8 @@ class StreamWorker:
         self._retry_seconds = retry_seconds
         self._tap = tap  # the session's audio file, or None: tap.add(source, position, samples)
         self._own_voice = own_voice or OwnVoice()  # with none given, one that never speaks
+        self._talk = talk  # the microphone's: whether what it hears may go on; None for a source always heard
+        self._told = (OPEN, "")  # the talk state the window knows
         self._silenced = False  # the last read may have held the app's voice
         self._backlog = AudioBacklog(RECOGNIZER_RATE)
         self._stopping = threading.Event()
@@ -266,6 +272,16 @@ class StreamWorker:
         before, self._silenced = self._silenced, silenced
         return np.zeros_like(frames) if silenced or (before and not left_out) else frames
 
+    def _is_heard(self) -> bool:
+        """Whether what the device gives now may go on. The window is told each change; the log never is."""
+        if self._talk is None:
+            return True
+        state = self._talk.state()
+        if (now := (state, self._talk.words(state))) != self._told:
+            self._told = now
+            self._out.put(StreamNotice(self._source, *now))
+        return state != WAITING
+
     def _capture(self) -> None:
         written = round(self._joined_at * RECOGNIZER_RATE)  # 16 kHz samples, counted on the session's clock
         stream, resampler, retry_at = None, None, 0.0
@@ -274,6 +290,7 @@ class StreamWorker:
         try:
             while not self._stopping.is_set():
                 elapsed = time.monotonic() - self._session_start
+                self._is_heard()  # the window follows the key with no device open too
                 if stream is None:
                     written += self._put_silence(round(elapsed * RECOGNIZER_RATE) - written, written)
                     if time.monotonic() >= retry_at:
@@ -287,6 +304,8 @@ class StreamWorker:
                 try:
                     frames = stream.read_ready()
                     frames = self._without_own_voice(frames, getattr(stream, "voice_left_out", False))
+                    if not self._is_heard():
+                        frames = np.zeros_like(frames)
                 except DevicesChanged:  # the host restarted PortAudio: open the device again now
                     _close_quietly(stream)
                     stream, retry_at, after_change = None, 0.0, True

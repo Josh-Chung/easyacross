@@ -269,3 +269,18 @@ def test_the_off_time_applies_to_the_running_session(make):
     page.set_running(True)
     page.off_after_box.setCurrentIndex(1)
     assert NEXT_SESSION not in page.device_note.text() + page.options_note.text()
+
+
+def test_hold_to_talk_is_a_switch_and_its_key_a_list(make):
+    page = make()
+    box = page.talk_key_box
+    assert not page.hold_box.isChecked() and page.hold_box.text() == "Hold to talk"
+    assert [(box.itemText(i), box.itemData(i)) for i in range(box.count())] == [
+        ("Right Ctrl", "right_ctrl"), ("Right Alt", "right_alt"), ("Right Shift", "right_shift"), ("F8", "f8"), ("F9", "f9")]
+    assert box.currentData() == "right_ctrl" and box.toolTip() and page.hold_box.toolTip()
+    page.hold_box.setChecked(True)
+    box.setCurrentIndex(3)
+    assert page.changes == [("hold_to_talk", "enabled", True), ("hold_to_talk", "key", "f8")]
+    page.reflect("hold_to_talk", "enabled", False)
+    page.reflect("hold_to_talk", "key", "space")  # written into the file by hand
+    assert not page.hold_box.isChecked() and box.currentData() == "right_ctrl"

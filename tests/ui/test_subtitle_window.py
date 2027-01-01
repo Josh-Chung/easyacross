@@ -17,7 +17,7 @@ from realtime_subtitles.recognition.engine import FINAL, MICROPHONE, PARTIAL, PC
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.mark_icons import draw_icon
 from realtime_subtitles.ui.subtitle_model import (
-    KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, SubtitleModel,
+    HEARING_YOU, KEY_REJECTED_MARK, RECORDING, SAVING, SOURCE_OFF, STREAM_STOPPED, STREAM_TROUBLE, TRANSLATION_PAUSED, SubtitleModel,
 )
 from realtime_subtitles.ui.placement import setup_key
 from realtime_subtitles.ui.subtitle_window import PLACEMENT_SETTLE_MS, SubtitleWindow, screens_now
@@ -372,7 +372,7 @@ def test_every_line_starts_on_one_axis_after_the_source_marks(glide_window, qapp
 
 def test_every_mark_kind_has_an_icon_of_its_own(qapp):
     """H5: a mark is told apart without its color -- the "off" mark of a source switched off too (issue #1)."""
-    kinds = (RECORDING, SAVING, SOURCE_OFF, STREAM_TROUBLE, STREAM_STOPPED, TRANSLATION_PAUSED, KEY_REJECTED_MARK)
+    kinds = (RECORDING, SAVING, SOURCE_OFF, HEARING_YOU, STREAM_TROUBLE, STREAM_STOPPED, TRANSLATION_PAUSED, KEY_REJECTED_MARK)
     shapes = {}
     for kind in kinds:
         image = QImage(24, 24, QImage.Format.Format_ARGB32)

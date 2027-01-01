@@ -109,7 +109,7 @@ None is touched. Less is heard, never more (B1), and no device setting changes
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2027-01-01.**
+**Status: confirmed by Josh, 2027-01-01; built the same day, waiting for his check by hand.**
 
 Path A (build), on `feat/hold-to-talk`.
 
@@ -218,6 +218,12 @@ up and one with it down; then with the microphone on; then another key. He
 looks that the first and the last word are there. In a Zoom meeting, muted
 there, he holds Right Ctrl and Space together. Nothing is merged before
 that.
+
+### Measured
+
+From the press to the first sound in the saved file: 0 ms in six tries, with a
+made-up key and voice (2027-01-01). The piece being read at the press, about
+10 ms long and more on a busy PC, gets through whole.
 
 ### Still to measure
 

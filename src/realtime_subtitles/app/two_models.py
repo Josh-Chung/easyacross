@@ -5,7 +5,8 @@ mix does not: a language Parakeet hears beside a model other than the one for
 English and Chinese (up to 1.9 GB, docs/pc-test-report.md). There the user
 chooses: "accurate" keeps the two models together; "lighter" gives both
 sources the model of many languages, which makes more mistakes. "automatic"
-goes by the PC's memory. Only sources that are on count.
+goes by the PC's memory. Only sources that are on count, and a microphone
+ready for hold to talk (docs/hold-to-talk.md).
 
 The lighter way saves memory, not work: it uses more of the processor
 (docs/more-languages-prd.md F12, measured 2026-12-26). So it is suggested
@@ -17,6 +18,7 @@ from ctypes import wintypes
 from typing import NamedTuple
 
 from realtime_subtitles.recognition import models
+from realtime_subtitles.recognition.engine import MICROPHONE
 from realtime_subtitles.translation.choices import spoken_now
 
 AUTOMATIC, ACCURATE, LIGHTER = "automatic", "accurate", "lighter"
@@ -61,8 +63,14 @@ def wants_lighter(settings: dict) -> bool:
     return choice == LIGHTER or (choice != ACCURATE and installed_memory() <= SMALL_PC)
 
 
+def opened(settings: dict) -> list[str]:
+    """The sources a session listens to: those that are on, and a microphone that is off but ready for hold to talk."""
+    return [source for source, on in settings["sources"].items()
+            if on or source == MICROPHONE and settings["hold_to_talk"]["enabled"]]
+
+
 def _spoken(settings: dict) -> dict[str, str]:
-    return {source: spoken_now(settings, source) for source, on in settings["sources"].items() if on}
+    return {source: spoken_now(settings, source) for source in opened(settings)}
 
 
 def heavy(settings: dict) -> bool:
