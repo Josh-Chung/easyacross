@@ -23,12 +23,12 @@ In **Settings...**, **Saving**, under **Save audio (MP3)**, **Audio quality**:
 
 | Choice | Sound | Size |
 |---|---|---|
-| **Speech (32 kbps)**, the default | As today: mono | About 15 MB an hour |
-| **Films (128 kbps)** | Full sound, stereo | About 58 MB an hour |
-| **Music (192 kbps)** | Full sound, stereo | About 86 MB an hour |
+| **Speech (32 kbps, mono)**, the default | As today | About 15 MB an hour |
+| **Films (128 kbps, stereo)** | Full sound | About 58 MB an hour |
+| **Music (192 kbps, stereo)** | Full sound | About 86 MB an hour |
 
-- Each choice shows its kbps, for those who know the number (Josh, 2027-01-01),
-  and its size, for everyone.
+- Each choice shows its kbps and mono or stereo, for those who know the words
+  (Josh, 2027-01-01), and its size, for everyone.
 - Still one MP3 for each session, with both sources mixed. With Films and Music
   the microphone is in full quality too, in the middle of the stereo sound.
 - A change during a session applies from the next session, and the setting says
@@ -123,9 +123,10 @@ device change.
 - `[audio_file] quality = "speech"`; the others are `films` and `music`. An
   existing install starts at Speech, with nothing to migrate.
 - **Audio quality** under the audio switch, usable while the switch is on:
-  "Speech (32 kbps): about 15 MB an hour", "Films (128 kbps): about 58 MB an
-  hour", "Music (192 kbps): about 86 MB an hour". A help line says that Films and
-  Music keep the full sound in stereo. It has a purpose for tooltips and screen
+  "Speech (32 kbps, mono): about 15 MB an hour", "Films (128 kbps, stereo): about
+  58 MB an hour", "Music (192 kbps, stereo): about 86 MB an hour". A help line
+  says what that means: Speech is clear for voices; Films and Music keep the full
+  sound, with a left and a right side. It has a purpose for tooltips and screen
   readers.
 - Changed while a file is being written, it says that it applies from the next
   session.
