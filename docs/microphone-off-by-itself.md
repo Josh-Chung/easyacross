@@ -94,7 +94,7 @@ go, with no change to its settings (B3). The performance targets stay.
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2027-01-01; built the same day, waiting for his check by hand.**
+**Status: confirmed by Josh, 2027-01-01; built and checked by him by hand the same day.**
 
 Path A (build), on `feat/microphone-off-by-itself`.
 
