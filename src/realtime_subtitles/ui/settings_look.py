@@ -42,10 +42,13 @@ class LookPage(Page):
         self.theme_box = Choice()
         for name in theme.THEMES:
             self.theme_box.addItem(theme.theme_name(name), name)
+        self.purpose(self.theme_box, t("How the subtitle window looks"))
         self.row(t("Theme"), self.theme_box)
 
         self.group(t("Text"))
         self.font_box, self.font_reset = FontChoice(), QPushButton(t("Bundled font"))
+        self.purpose(self.font_box, t("The font of the subtitles"))
+        self.purpose(self.font_reset, t("Back to the font that comes with the app"))
         self.row(t("Font"), self.font_box, self.font_reset)
         self.size_box = Number()
         self.size_box.setRange(*tokens.FONT_SIZE_RANGE)
@@ -71,11 +74,15 @@ class LookPage(Page):
         low, high = tokens.OPACITY_BACKGROUND_RANGE
         self.opacity_slider.setRange(round(low * PERCENT), round(high * PERCENT))
         self.opacity_value = QLabel()
+        self.purpose(self.opacity_slider, t("Lower shows more of what is behind the subtitle window."))
+        # its purpose is in its name: Narrator reads no more of a slider (Josh, 2026-12-31)
+        self.opacity_slider.setAccessibleName(t("Background: how solid it is, in percent"))
         self.row(t("Background"), self.opacity_slider, self.opacity_value)
         self.opacity_help = HelpText()
         self.full_row(self.opacity_help)
         self.pairs_box = Number()
         self.pairs_box.setRange(*tokens.LINE_PAIRS_RANGE)
+        self.purpose(self.pairs_box, t("How many lines show at once, each with its translation"))
         self.row(t("Line pairs"), self.pairs_box)
         self.marks_box = QCheckBox(t("Show the source mark (PC or Mic) before each line"))
         self.full_row(self.marks_box)
@@ -141,6 +148,7 @@ class LookPage(Page):
         for key, button in self._color_buttons.items():
             color = look.original if key == "original_color" else look.translation
             button.setText(color.upper())
+            button.setAccessibleName(t("Color: {color}", color=color.upper()))
             button.setIcon(self._swatch(color))
             getattr(self, f"{key}_reset").setEnabled(bool(shown.get(key)))
         self.contrast_warning.say(theme.contrast_problems(look))

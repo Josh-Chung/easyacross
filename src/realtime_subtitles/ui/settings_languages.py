@@ -55,6 +55,7 @@ class LanguagesPage(Page):
             box = self.choices[source]
             for choice in (AUTOMATIC, EN_ZH, DETECT, *spoken_codes()):
                 box.addItem("" if choice == AUTOMATIC else spoken_name(choice), choice)
+            self.purpose(box, t("The language spoken in what this PC plays") if source == PC_AUDIO else t("The language you speak"))
             self.row(label, box)
         self.full_row(HelpText(t("Detect automatically finds the language by itself. {note}", note=detect_note())))
         self.echo_note = HelpText()
@@ -64,6 +65,8 @@ class LanguagesPage(Page):
                                   (SECOND, t("Second language"), (AUTOMATIC, OFF))):
             for choice in (*first, *languages()):
                 self.choices[key].addItem(language_name(choice) if choice in languages() else "", choice)
+            if key == TRANSLATE_INTO:
+                self.purpose(self.choices[key], t("The language of the line beneath each subtitle"))
             self.row(label, self.choices[key])
         self.full_row(HelpText(t("A line already in your language goes into the second one. Type to search the lists.")))
         self.group(t("Two languages at once"))

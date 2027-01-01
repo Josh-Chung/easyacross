@@ -32,3 +32,6 @@
 "Too quiet: speak, or turn the gain up on the interface." = "太小聲：請說話，或調高錄音介面上的增益。"
 "Clipping: turn the gain down on the interface." = "爆音：請調低錄音介面上的增益。"
 "The microphone can't be read: {error}" = "無法讀取麥克風：{error}"
+"The microphone that the app listens to" = "軟體使用的麥克風"
+"Look for microphones again" = "重新尋找麥克風"
+"Which socket of the microphone's device to listen to" = "使用麥克風裝置上的哪個輸入孔"

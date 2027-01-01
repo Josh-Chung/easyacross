@@ -14,13 +14,15 @@ from typing import Callable
 from PySide6.QtCore import QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPolygonF
 from PySide6.QtWidgets import (
-    QAbstractButton, QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle,
+    QAbstractButton, QCheckBox, QComboBox, QCompleter, QFontComboBox, QFormLayout, QHBoxLayout, QKeySequenceEdit, QLabel, QLineEdit,
+    QPushButton, QSpinBox, QStyle,
     QStyleOptionComboBox, QStyleOptionSpinBox, QVBoxLayout, QWidget,
 )
 
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import text_size, theme, tokens
+from realtime_subtitles.ui.spoken import Announcer
 
 HAIRLINE = 1  # the thinnest line a screen draws: control borders and swatch edges (T1: not a decision)
 JOBS = {"heading": ("size_heading", "weight_bold"), "body": ("size_body", "weight_regular"),
@@ -131,7 +133,19 @@ class Choice(_ComboArrow, QComboBox):
         event.ignore()
 
 
-class SearchChoice(Choice):
+class _Typed:
+    """A control with a field inside it, where a screen reader may go: the field says the control's words too."""
+
+    def setAccessibleName(self, words: str) -> None:
+        super().setAccessibleName(words)
+        self.lineEdit().setAccessibleName(words)
+
+    def setAccessibleDescription(self, words: str) -> None:
+        super().setAccessibleDescription(words)
+        self.lineEdit().setAccessibleDescription(words)
+
+
+class SearchChoice(_Typed, Choice):
     """A long list: typing part of a name finds it. Words that match nothing go back to the choice that holds."""
 
     def __init__(self):
@@ -152,8 +166,15 @@ class SearchChoice(Choice):
         return size + QSize(2 * theme.layout()["space_settings_row"], 0)
 
 
-class FontChoice(_ComboArrow, QFontComboBox):
+class FontChoice(_Typed, _ComboArrow, QFontComboBox):
     """The font list in the settings look."""
+
+
+class HotkeyField(_Typed, QKeySequenceEdit):
+    """A field that takes the keys pressed in it."""
+
+    def lineEdit(self) -> QLineEdit:
+        return self.findChild(QLineEdit)
 
 
 class Number(QSpinBox):
@@ -188,10 +209,13 @@ def _rich(text: str, bold_lead: str = "") -> str:
 
 
 class HelpText(QLabel):
-    """Help beside a setting, in the help style, wrapped at the measure."""
+    """Help beside a setting, in the help style, wrapped at the measure. live: news, announced as it changes."""
 
-    def __init__(self, text: str = "", parent=None):
+    said = Signal()
+
+    def __init__(self, text: str = "", parent=None, live: bool = False):
         super().__init__(parent)
+        self.words, self._announcer = "", Announcer(self) if live else None
         self.setFont(settings_font("help"))
         self.setWordWrap(True)
         self.setTextFormat(Qt.TextFormat.RichText)
@@ -210,13 +234,20 @@ class HelpText(QLabel):
         # a layout short of room scrolls; it never clips. Empty, Qt's answer is -1, which it refuses (and says so)
         self.setMinimumHeight(self.heightForWidth(self.width()) if lines else 0)
         self.setHidden(not lines)
+        self.words = " ".join(lines)
+        self.said.emit()
+        if self._announcer:
+            self._announcer.say([self.words])
 
 
 class WarningText(QLabel):
-    """A warning, in words: hidden while there is none."""
+    """A warning, in words: hidden while there is none, and announced when it appears."""
+
+    said = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.words, self._announcer = "", Announcer(self)
         self.setFont(settings_font("body"))
         self.setWordWrap(True)
         self.setTextFormat(Qt.TextFormat.RichText)
@@ -228,6 +259,9 @@ class WarningText(QLabel):
         self.setMinimumHeight(0)  # as in HelpText
         self.setMinimumHeight(self.heightForWidth(self.width()) if problems else 0)
         self.setHidden(not problems)
+        self.words = " ".join(f"{t('Warning:')} {problem}" for problem in problems)
+        self.said.emit()
+        self._announcer.say([self.words])
 
 
 class Page(QWidget):
@@ -240,6 +274,8 @@ class Page(QWidget):
         super().__init__()
         # what Restore defaults puts back (#9): each setting's name here, and its control or a function giving its words
         self.resets: dict[tuple[str, str], tuple[str, QWidget | Callable[[object], str]]] = {}
+        self._control: QWidget | None = None  # the last one added: the help beneath it is its own
+        self._explained: dict[QWidget, tuple[str, list]] = {}  # its own description, and the texts that explain it
         space = theme.layout()
         self._space = space
         column = QVBoxLayout(self)
@@ -260,22 +296,47 @@ class Page(QWidget):
         if self._form.rowCount():
             heading.setContentsMargins(0, self._space["space_settings_section"] - self._space["space_settings_row"], 0, 0)
         self._form.addRow(heading)
+        self._control = None
         return heading
+
+    def purpose(self, control: QWidget, words: str) -> None:
+        """What it is for, where its name is one word: a tooltip, and what a screen reader says after the name. Said
+        before the control gets its row."""
+        control.setToolTip(words)
+        control.setAccessibleDescription(words)
 
     def row(self, label: str, *widgets: QWidget) -> None:
         """A labeled row; several widgets sit side by side."""
         for widget in widgets:  # a screen reader says the label with the control; a button has its own words
             if label and not widget.accessibleName():
                 if isinstance(widget, QAbstractButton):
-                    widget.setAccessibleDescription(label)
+                    widget.setAccessibleDescription(widget.accessibleDescription() or label)
                 elif not isinstance(widget, QLabel):
                     widget.setAccessibleName(label)
         self._form.addRow(self._label(label), self._side_by_side(widgets))
+        self._control = widgets[0] if not isinstance(widgets[0], QLabel) else None
 
     def full_row(self, widget: QWidget) -> None:
         """A row as wide as the page: a checkbox, help text, a warning."""
         self._form.addRow(widget)
         self._fonts(widget)
+        if isinstance(widget, (HelpText, WarningText)):
+            if self._control is not None:
+                self.explain(self._control, widget)
+        else:
+            self._control = widget if isinstance(widget, QAbstractButton) else None
+
+    def explain(self, control: QWidget, text: "HelpText | WarningText") -> None:
+        """A screen reader says this text, as it is at the time, after the control's name; others may join it."""
+        own, texts = self._explained.setdefault(control, (control.accessibleDescription(), []))
+        texts.append(text)
+
+        def describe() -> None:
+            words = [one.words for one in texts if one.words]
+            control.setAccessibleDescription(" ".join([own if own.endswith((".", "。")) else f"{own}."] * bool(own) + words) if words else own)
+
+        text.said.connect(describe)
+        describe()
 
     def _label(self, text: str) -> QLabel:
         label = QLabel(text)
@@ -304,8 +365,10 @@ class Page(QWidget):
     def end_with_defaults(self, help_text: str, *others: QPushButton) -> None:
         """The page's last group: Restore defaults, and any button beside it."""
         self.group(t("Defaults"))
-        self.full_row(HelpText(help_text))
+        help_label = HelpText(help_text)
+        self.full_row(help_label)
         self.restore_button = QPushButton(t("Restore defaults"))
+        self.explain(self.restore_button, help_label)
         self.layout().addLayout(centered(self.restore_button, *others))
 
     def words(self, name: tuple[str, str], value) -> str:

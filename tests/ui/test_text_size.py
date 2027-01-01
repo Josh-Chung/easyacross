@@ -1,8 +1,10 @@
 """Larger text in the app's windows, as far as they fit the screen (ui/text_size.py)."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
+from PySide6.QtCore import QRect
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QLabel, QPushButton, QWidget
 
 from realtime_subtitles.infra import wording
@@ -46,6 +48,11 @@ def test_it_grows_only_as_far_as_the_largest_window_fits_the_screen():
     assert sizes()["body"] == 10  # never smaller than usual
 
 
+def test_the_smallest_screen_decides():
+    screens = [SimpleNamespace(availableGeometry=lambda size=size: QRect(0, 0, *size)) for size in ((1920, 1032), (1080, 1872))]
+    assert text_size.smallest_room(screens) == (1080, 1032)
+
+
 def going_back(qapp):
     made, long = UpdateWindow("0.8.0"), replace(NEW, notes="## What's new\n" + "\n".join(["- One more thing to read."] * 40))
     made.open(long, RELEASES, offered=False)
@@ -77,6 +84,9 @@ def test_every_window_fits_the_smallest_screen_that_allows_this_size(qapp, monke
     wrong = []
     for build in (*(make for name, make in WINDOWS.items() if name != "subtitles"), going_back):
         for place, made in build(qapp):
+            QApplication.processEvents()
+            made.move(made.screen().availableGeometry().topLeft())  # one larger than this PC's screen may open across
+            made.resize(made.geometry().size().expandedTo(made.minimumSizeHint()))  # two of them, and Windows shrinks it there
             QApplication.processEvents()
             need = made.minimumSizeHint().expandedTo(made.minimumSize())
             if need.width() > room[0] or need.height() + TITLE_BAR > room[1]:

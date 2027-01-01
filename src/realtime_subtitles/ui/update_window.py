@@ -6,14 +6,13 @@ or open; the one link leads to the version's own page.
 """
 
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
-from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLabel, QProgressBar, QPushButton
 
 from realtime_subtitles.app.model_download import megabytes
 from realtime_subtitles.infra import wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.lookup.cards import BEFORE_GOING_BACK
-from realtime_subtitles.ui import theme
+from realtime_subtitles.ui import text_size, theme
 from realtime_subtitles.ui.button_keys import esc_presses
 from realtime_subtitles.ui.long_text import LongText
 from realtime_subtitles.ui.settings_parts import HelpText, Page, settings_font, style_sheet
@@ -27,7 +26,7 @@ LINES, FEWEST = 14, 3  # of the notes, before they scroll: as many as the screen
 
 def screen_height() -> int:
     """What a window may take of the screen, its title bar included."""
-    return QGuiApplication.primaryScreen().availableGeometry().height() - 2 * theme.layout()["space_window_margin"]
+    return text_size.smallest_room()[1] - 2 * theme.layout()["space_window_margin"]
 
 
 def day(release: Release) -> str:
@@ -76,11 +75,12 @@ class UpdateWindow(Page):
         self.bar.setRange(0, STEPS)
         self.bar.setTextVisible(False)  # the words below say it
         self.full_row(self.bar)
-        self.status = HelpText()
+        self.status = HelpText(live=True)
         self.full_row(self.status)
         self.update_button, self.later, self.skip = QPushButton(), QPushButton(), QPushButton(t("Skip this version"))
         self.row("", self.update_button, self.later, self.skip)
         self.update_button.setDefault(True)
+        self.explain(self.update_button, self.status)
         self.update_button.clicked.connect(self._start)
         self.later.clicked.connect(self._leave)
         self.skip.clicked.connect(self._skip)

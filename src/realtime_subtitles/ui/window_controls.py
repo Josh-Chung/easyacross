@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from realtime_subtitles.infra.wording import t
+from realtime_subtitles.recognition.engine import MICROPHONE, PC_AUDIO
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.language_menu import LanguageMenu, language_name
 from realtime_subtitles.ui.presets_menu import PresetsMenu
@@ -71,6 +72,15 @@ class WindowControls(QWidget):
         self.lighter_button.setToolTip(t("One lighter model hears both languages: more mistakes, but it needs less memory."))
         self.lighter_button.clicked.connect(lambda on: self.lighter_toggled.emit(on))
         self.lighter_button.hide()
+        # what each is for: a tooltip, and what a screen reader says after the name, as at Hide
+        self.start_button.setToolTip(t("Start showing subtitles"))
+        self.stop_button.setToolTip(t("Stop the subtitles. The last lines stay in the window."))
+        purposes = {PC_AUDIO: t("Subtitles for what this PC plays"), MICROPHONE: t("Subtitles for what you say")}
+        for source, button in self.source_buttons.items():
+            button.setToolTip(purposes[source])
+        self.presets_button.setToolTip(t("Use settings you saved together, or save the ones of now"))
+        self.presets_button.setAccessibleName(t("Presets"))  # without its arrow
+        self.language_button.setAccessibleDescription(t("Choose the languages"))
         for button in (self.language_button, self.presets_button, self.lighter_button):
             button.setCursor(Qt.CursorShape.ArrowCursor)
             row.addWidget(button)

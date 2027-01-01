@@ -191,6 +191,10 @@ class SubtitleModel:
                               t("Translation paused") if paused else t("Translator key rejected")))
         return marks
 
+    def messages(self) -> list[str]:
+        """What the window says about itself now: that it listens or loads, and its marks."""
+        return list(dict.fromkeys([*self._waiting().values(), *(mark.label for mark in self.marks())]))
+
     def set_saving(self, transcript: bool, audio: bool) -> None:
         """What the current session writes: set at Start, and when a switch turns off mid-session."""
         self._saving, self._recording = transcript, audio

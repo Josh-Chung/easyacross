@@ -11,6 +11,8 @@ it is saved; refused, the old combination is taken back, and the reason
 shows beside the field, which goes back to the combination that works.
 """
 
+from functools import partial
+
 from PySide6.QtCore import QLocale, QTime, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButton
@@ -18,7 +20,12 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButto
 from realtime_subtitles.infra import display_language, wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui.hotkeys import from_qt, to_qt
-from realtime_subtitles.ui.settings_parts import HelpText, Page, WarningText
+from realtime_subtitles.ui.settings_parts import HelpText, HotkeyField, Page, WarningText
+
+
+def _tell_keys(edit: QKeySequenceEdit, label: str, *changed) -> None:
+    """The field's name with its keys: a screen reader would read only the name."""
+    edit.setAccessibleName(t("{action}. Hotkey: {keys}", action=label, keys=edit.keySequence().toString() or t("none")))
 
 
 OWN_NAMES = {wording.ENGLISH: "English", wording.SIMPLIFIED: "简体中文", wording.TRADITIONAL: "繁體中文"}
@@ -41,6 +48,7 @@ class GeneralPage(Page):
         self._lookups = dict(settings["lookups"])
         self.hotkey_edits: dict[str, QKeySequenceEdit] = {}
         self.hotkey_warnings: dict[str, WarningText] = {}
+        self._hotkey_labels: dict[str, str] = {}
 
         self.group(t("Language"))
         self.language_box = QComboBox()
@@ -58,26 +66,43 @@ class GeneralPage(Page):
         hotkeys = {"start_stop_session": t("Start or stop a session"), "show_hide_window": t("Show or hide the window"),
                    "toggle_microphone": t("Turn the microphone on or off"), "lookup": t("Look up the selection"),
                    "screen_lookup": t("Look up from the screen")}
+        purposes = {"start_stop_session": t("Starts the subtitles, or stops them"),
+                    "show_hide_window": t("Shows the subtitle window, or hides it"),
+                    "toggle_microphone": t("During a session: subtitles for what you say, on or off"),
+                    "lookup": t("Select a word or a sentence in any program, then press this: a small window shows its translation."),
+                    "screen_lookup": t("Press this, then draw a box around text in a picture or a video: a small window shows its translation.")}
+        # Narrator reads only the name of such a field (Josh, 2027-01-01), so it says what a lookup is
+        spoken = {"lookup": t("Look up the selection: translate the text you selected"),
+                  "screen_lookup": t("Look up from the screen: translate text in a picture or a video")}
         for name, label in hotkeys.items():
-            edit = QKeySequenceEdit()
+            edit = HotkeyField()
+            self.purpose(edit, purposes[name])
             edit.setMaximumSequenceLength(1)
             self.hotkey_edits[name] = edit
             self.row(label, edit)
+            self._hotkey_labels[name] = spoken.get(name, label)
+            edit.keySequenceChanged.connect(partial(_tell_keys, edit, self._hotkey_labels[name]))
             self.hotkey_warnings[name] = WarningText()
             self.full_row(self.hotkey_warnings[name])
-        self.full_row(HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24.")))
+        how = HelpText(t("Click a field and press the keys: Ctrl, Alt or Win with a letter, a digit or F1 to F24."))
+        self.full_row(how)  # explains the last field
+        for edit in list(self.hotkey_edits.values())[:-1]:
+            self.explain(edit, how)
 
         self.group(t("Selection translation"))
         self.copy_box = QComboBox()
         for label, choice in ((t("Ask first"), "ask"), (t("Yes"), "yes"), (t("No"), "no")):
             self.copy_box.addItem(label, choice)
+        self.purpose(self.copy_box, t("Some programs do not share the text you select. A lookup can then copy it to read it."))
         self.row(t("Read it by copying when a program cannot share its selection"), self.copy_box)
         self.full_row(HelpText(t("The text is on the clipboard for a moment, where programs that watch the clipboard "
                                  "can see it; then your clipboard is put back and the copy removed from clipboard "
                                  "history. Never in a terminal.")))
         self.tell_pushed_out_box = QCheckBox(t("Tell me when a copy pushes out a clipboard history entry"))
+        self.purpose(self.tell_pushed_out_box, t("When clipboard history is full, a lookup that copies pushes out its oldest entry."))
         self.full_row(self.tell_pushed_out_box)
         self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
+        self.purpose(self.read_slowly_box, t("For the button that reads a lookup aloud"))
         self.full_row(self.read_slowly_box)
 
         self.group(t("Review"))
@@ -198,6 +223,7 @@ class GeneralPage(Page):
         for name, edit in self.hotkey_edits.items():
             edit.blockSignals(True)
             edit.setKeySequence(QKeySequence(to_qt(self._hotkeys[name])))
+            _tell_keys(edit, self._hotkey_labels[name])
             edit.blockSignals(False)
         self.start_at_launch_box.blockSignals(True)
         self.start_at_launch_box.setChecked(bool(self._session["start_at_launch"]))

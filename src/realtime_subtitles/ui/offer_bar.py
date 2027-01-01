@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui import theme, tokens
 from realtime_subtitles.ui.settings_parts import HAIRLINE
+from realtime_subtitles.ui.spoken import Announcer
 
 OFFER_SECONDS = 20  # Josh, 2026-12-26
 
@@ -43,7 +44,7 @@ class OfferBar(QWidget):
             row.addWidget(widget)
         self.switch_button.clicked.connect(lambda: self._answer(self.accepted))
         self.no_button.clicked.connect(lambda: self._answer(self.refused))
-        self._stays = stays
+        self._stays, self._announcer = stays, Announcer(self)
         self._timer = QTimer(self, singleShot=True, interval=OFFER_SECONDS * 1000)
         self._timer.timeout.connect(self.withdraw)
         self.hide()
@@ -59,6 +60,7 @@ class OfferBar(QWidget):
     def ask(self, words: str) -> None:
         self.words.setText(words)
         self.show()
+        self._announcer.say([words])
         if not self._stays:
             self._timer.start()
 
@@ -80,6 +82,7 @@ class OfferBar(QWidget):
         if not self.isHidden():
             self._timer.stop()
             self.hide()
+            self._announcer.say([])  # the same words may come again
             self.gone.emit()
 
     def _answer(self, answer) -> None:

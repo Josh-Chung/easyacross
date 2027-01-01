@@ -118,7 +118,7 @@ class TestMyPcWindow(Page):
         self.bar.setRange(0, STEPS)
         self.bar.setTextVisible(False)  # the words below say it
         self.full_row(self.bar)
-        self.status, self.warning = HelpText(), WarningText()
+        self.status, self.warning = HelpText(live=True), WarningText()
         self.full_row(self.status)
         self.full_row(self.warning)
         self.advice = QLabel()
