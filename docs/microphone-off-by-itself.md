@@ -7,7 +7,7 @@ scope") as an idea of its own.
 
 ## User requirements (URD)
 
-**Status: draft, waiting for Josh's review.**
+**Status: confirmed by Josh, 2027-01-01, with both open points at their defaults.**
 
 ### The need
 
@@ -91,3 +91,107 @@ go, with no change to its settings (B3). The performance targets stay.
   the next feature.
 - Telling the user's voice from other voices (B6).
 - Turning the microphone on by itself.
+
+## Product requirements (PRD)
+
+**Status: draft, waiting for Josh's review.**
+
+Path A (build), on `feat/microphone-off-by-itself`.
+
+### The one design choice
+
+**"Off by itself" is a state of the session, not the user's choice.** Today
+one saved setting says both whether the microphone listens and whether the
+user wants it. If this feature wrote to it, a preset saved at that moment, or
+the next Start, would keep the microphone off. So the controller holds a
+second, unsaved fact, "the microphone rests". The window, the tray and
+Settings show the microphone as off while it rests; the saved setting stays
+on. Turning it on, turning it off by hand, or Stop ends the rest.
+
+### Features
+
+**F1. The timer** (new `app/quiet_microphone.py`)
+
+- It holds the time of the last sign of life: the microphone began to listen,
+  or a new line from it was shown. A translation that arrives for an old line
+  is no new line. Echoes and filler sounds never become lines, so they are
+  left out without any code here.
+- The time starts when the device is open, not while the speech model loads.
+  A device that comes back after it was unplugged does not start it again.
+- It looks once a second, and only while a session runs, the microphone
+  listens and the setting is not Never. The clock is given to it, so tests
+  set the time.
+
+**F2. The rest** (`app/controller.py`)
+
+- When the time is over, the microphone's stream is stopped the way a click
+  on Mic stops it: an open sentence is kept as a line, the device is let go,
+  and "Mic off" shows.
+- Mic, the tray, Settings and Ctrl+Alt+M act on what the user sees: while it
+  rests, each turns it on.
+- The log gets one line with the time and the source, no text (B1).
+
+**F3. The message** (`app/notices.py`, the window's message bars)
+
+- In the window: "The microphone turned off after 10 minutes without words.",
+  with Turn on and OK. It stays until answered, and goes when the microphone
+  is turned on another way, or at Stop. A screen reader hears it once.
+- With the window locked or hidden, or another question showing in it: a
+  Windows notice, "... Click here to turn it on."
+
+**F4. The setting** (`config/defaults.toml`, `ui/settings_sources.py`)
+
+- `[microphone] off_after_minutes = 0`; 0 is Never, and 5, 10 and 30 are the
+  other choices. An existing install starts at Never with nothing to migrate.
+  Any other number in the file counts as Never.
+- A list under Input on the Sources page, with its purpose for the mouse and
+  the screen reader, and this help: "After this time without words from you,
+  the microphone turns off until you turn it on again. What you say before
+  that is not heard or saved."
+- Restore defaults and Reset all settings know it. Presets do not hold it.
+
+**F5. Words and documents**
+
+- Both Chinese catalogs. `docs/requirements.md` gets a Settings Contract row;
+  `README.md` and both friends' guides get a short part; `llms.txt` and
+  `MEMORY.md` follow.
+
+### First, a split of its own
+
+`ui/subtitle_window.py` has 426 bytes left under the 32 KB ceiling (BD-4), and
+F3 adds a third message bar to it. So the message bars move to a file of their
+own, `ui/window_bars.py`, in a separate commit before any feature code, with
+no change in what the window does.
+
+### Boundaries, targets and rules
+
+- **Boundaries touched: none.** B1: it listens less. B3: the device is only
+  let go.
+- **Targets changed: none.** **PC-test impact: none:** the model, its speed
+  and its accuracy are the same.
+- **Rules:** CA1 (a source switch), SE2 and SE3 (Start and Stop), DI3 and DI4
+  (marks, tray), UX10 (the message and the list by keyboard and by ear).
+
+### Checks, each seen to fail before its code
+
+- **The timer,** with a set clock: due at the time and not a second before; a
+  new line starts it again; a translation, a PC audio line and a returning
+  device do not; Never, no session and no microphone are never due.
+- **The controller,** with its fake session: the stream is stopped once; the
+  setting and a preset saved meanwhile still have the microphone on; the next
+  Start opens it; each of the four ways turns it on; a switch-off by hand is
+  kept.
+- **The message:** the bar, the two buttons, the notice while locked, hidden
+  or busy with another question, and its going away at Turn on and at Stop.
+- **The session's own code,** with a fake device: the device is closed, and a
+  sentence in progress becomes a line.
+- **The setting:** kept, restored, read back; a wrong number is Never.
+- **The usual gates:** every control's name, purpose, focus and size; all
+  windows at larger text; the raw-value scan; three languages; no subtitle
+  text on disk.
+
+### Checked by hand
+
+Josh runs a test version with 5 minutes: he stays quiet, sees the message,
+looks that Windows shows the microphone as unused, and turns it on again.
+Nothing is merged before that.
