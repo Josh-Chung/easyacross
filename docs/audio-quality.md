@@ -153,6 +153,24 @@ So well under 2% of the whole PC is expected; the load target is 50%. Sizes:
 57.7 and 86.6 MB an hour. A 12 kHz tone on the left came back on the left only.
 The encoder's start delay is the same 1,105 samples as today, to within 4.
 
+### Measured after the build
+
+On Josh's PC, 2027-01-02, one run of four minutes each: the public test slice
+through the whole pipeline, both sources, from stand-in devices at 48 kHz,
+translation off.
+
+| | Speech | Music | Target |
+|---|---|---|---|
+| Processor, of the whole PC | 17.5% | 18.5% | at most 50% |
+| Memory | 449 MB | 452 MB | at most 1,536 MB |
+| Words within 1.2 s | 100% | 100% | 90% |
+| Lines within their limit | 97% | 98% | 90% |
+| Size of an hour | 14.4 MB | 86.5 MB | |
+| Sound out of place, at 20 s and at 220 s | 0.0 ms | 0.0 ms | 50 ms |
+
+Not run: the 60-minute endurance target, real devices at other rates, and
+surround sound from a real device.
+
 ### Boundaries, targets and rules
 
 - **Boundaries touched: none.** B1: the file is written only while saving is on,
