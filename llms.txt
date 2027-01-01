@@ -54,7 +54,7 @@ Read these points before answering questions about the project:
 - [Interface language](docs/interface-language.md): The URD and PRD for the Simplified and Traditional Chinese interface (issue #5): the Language setting, the TOML word catalogs and their lookup, Restart now, the installer's languages, and the tests
 - [Source switches on the window](docs/source-switches.md): The URD and PRD for the window's PC and Mic buttons, the microphone hotkey and the "off" marks (issue #1), with the tests they start from
 - [Microphone off by itself](docs/microphone-off-by-itself.md): The URD and PRD for turning the microphone off after a time without words, for one session, with the tests they start from
-- [Hold to talk](docs/hold-to-talk.md): The URD (confirmed) and PRD (draft) for a key to hold that lets the microphone be heard while it is off; not built
+- [Hold to talk](docs/hold-to-talk.md): The URD and PRD (confirmed) for a key to hold that lets the microphone be heard while it is off; not built
 - [Reset settings](docs/reset-settings.md): The URD and PRD for issue #9: a Restore defaults button on each Settings page, one full reset, the question that shows what will change, and what a reset never touches
 - [Presets](docs/presets.md): The URD and PRD for issue #10: the user's own named sets of languages, sources, One sentence per line and look, picked from the subtitle window or the tray menu
 - [EasyAcross](docs/rename-easyacross.md): The URD and PRD for the tool's new name, EasyAcross (易达意), released in version 0.3.0: what changes, what keeps the old name so that an update loses nothing, and the repository's new address

@@ -109,7 +109,7 @@ None is touched. Less is heard, never more (B1), and no device setting changes
 
 ## Product requirements (PRD)
 
-**Status: draft, waiting for Josh's review.**
+**Status: confirmed by Josh, 2027-01-01.**
 
 Path A (build), on `feat/hold-to-talk`.
 
@@ -172,6 +172,15 @@ looks. So no click or repaint in the window can delay a press.
 `README.md`, both friends' guides, the data flow diagram, `llms.txt` and
 `MEMORY.md`.
 
+### Beside a meeting app's own key
+
+The app only looks at its key and never takes it, so a meeting app gets every
+press too. The same key in both works for both; with two different keys, each
+app follows its own. Teams uses Ctrl+Space, Zoom and Google Meet Space (their
+guides, read 2027-01-01). Space is not offered here: the key works in every
+program, so each typed space would let the microphone be heard. Josh uses Zoom;
+what the guides say about it waits for his try.
+
 ### First, a split of its own
 
 `ui/subtitle_window.py` has 560 bytes left under the 32 KB ceiling, and the new
@@ -197,6 +206,7 @@ and its size is checked after each edit.
 - **The three states:** every change between them, by Mic, the hotkey, the
   tray, Settings and the timer; in a running session, at Start, and with the
   key already down. With hold to talk off, the device is let go.
+- **Beside other keys:** the key counts while others, such as Space, are down.
 - **Only when needed:** no key is asked about while stopped, on, or with the
   switch off. The log holds no press.
 - **The marks,** the two settings, three languages, and the usual gates.
@@ -205,7 +215,8 @@ and its size is checked after each edit.
 
 Josh tries a test version: with the microphone off, one sentence with the key
 up and one with it down; then with the microphone on; then another key. He
-looks that the first and the last word are there. Nothing is merged before
+looks that the first and the last word are there. In a Zoom meeting, muted
+there, he holds Right Ctrl and Space together. Nothing is merged before
 that.
 
 ### Still to measure
