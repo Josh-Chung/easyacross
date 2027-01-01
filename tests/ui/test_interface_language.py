@@ -235,7 +235,7 @@ def test_the_saving_page_shows_no_english(qapp, chinese, monkeypatch):
     page.audio_box.setChecked(True)
     page.reflect("save_folder", "path", "D:/Elsewhere")
     assert not (page.transcript_note.isHidden() or page.folder_note.isHidden() or page.onedrive_warning.isHidden())
-    assert english_left(shown_texts(page, names_shown=[page.folder_path])) == []  # a path is a name
+    assert english_left(shown_texts(page, names_shown=[page.folder_path]), names=["kbps"]) == []  # a path is a name
 
 
 def test_the_languages_page_shows_no_english(qapp, chinese, monkeypatch, tmp_path):

@@ -78,7 +78,7 @@ of a file already saved.
 
 ## Product requirements (PRD)
 
-**Status: draft, waiting for Josh's yes.**
+**Status: confirmed by Josh, 2027-01-01; built, waiting for his check by hand.**
 
 Path A (build), on `feat/audio-quality`.
 

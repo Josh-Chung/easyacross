@@ -326,6 +326,11 @@ in the tray menu, and in **Settings...**, **Saving**:
   (.srt), or both.
 - **Save audio (MP3):** the session's audio, both sources mixed. While a
   session records, the window shows a red **REC** dot.
+- **Audio quality:** how the saved audio sounds, in **Settings...**,
+  **Saving**. **Speech** is clear for voices and small, about 15 MB an hour.
+  **Films** (about 58 MB) and **Music** (about 86 MB) keep the full sound in
+  stereo, with your microphone in the middle. The subtitles are the same with
+  each. A change during a session applies from the next one.
 
 **Ask first.** Recording other people can need their consent where you
 live.
