@@ -13,7 +13,8 @@ class WindowBars:
         self._window = window
         self.offer = OfferBar(window)
         self.no_translator = OfferBar(window, t("Open settings"), t("Not now"), stays=True)
-        self._all = (self.offer, self.no_translator)
+        self.microphone_off = OfferBar(window, t("Turn on"), t("OK"), stays=True)
+        self._all = (self.offer, self.no_translator, self.microphone_off)
         for bar in self._all:
             bar.gone.connect(window.update)
 

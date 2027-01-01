@@ -94,7 +94,7 @@ go, with no change to its settings (B3). The performance targets stay.
 
 ## Product requirements (PRD)
 
-**Status: draft, waiting for Josh's review.**
+**Status: confirmed by Josh, 2027-01-01; built the same day, waiting for his check by hand.**
 
 Path A (build), on `feat/microphone-off-by-itself`.
 
@@ -118,6 +118,9 @@ on. Turning it on, turning it off by hand, or Stop ends the rest.
   left out without any code here.
 - The time starts when the device is open, not while the speech model loads.
   A device that comes back after it was unplugged does not start it again.
+- A sentence in progress is waited for, so a long one is never cut off (found
+  while building). With speakers, an echo being heard can delay the end the
+  same way, until its sentence is over.
 - It looks once a second, and only while a session runs, the microphone
   listens and the setting is not Never. The clock is given to it, so tests
   set the time.
@@ -145,9 +148,10 @@ on. Turning it on, turning it off by hand, or Stop ends the rest.
   other choices. An existing install starts at Never with nothing to migrate.
   Any other number in the file counts as Never.
 - A list under Input on the Sources page, with its purpose for the mouse and
-  the screen reader, and this help: "After this time without words from you,
-  the microphone turns off until you turn it on again. What you say before
-  that is not heard or saved."
+  the screen reader, and this help: "When the microphone hears no words for
+  this long, it turns off until you turn it on again or start a new session.
+  What you say while it is off is not shown or saved. Other people's words
+  keep it on too."
 - Restore defaults and Reset all settings know it. Presets do not hold it.
 
 **F5. Words and documents**

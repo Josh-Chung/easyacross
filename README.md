@@ -330,6 +330,9 @@ Windows 10 22H2 or Windows 11, x64.
    app, also while it runs, and starting a session show it. Ctrl+Alt+M turns the
    microphone on or off, even while the window is locked. While a source is
    off, the window says "PC audio off" or "Mic off" at its top right.
+   **Settings...**, Sources, **Turn off by itself** lets go of a forgotten
+   microphone after 5, 10 or 30 minutes without words, for that session only
+   ([URD and PRD](docs/microphone-off-by-itself.md)); it is off at first.
    Select text in any program and press Ctrl+Alt+T to see its translation
    in a popup by the mouse pointer, with or without a session (issue #7:
    the [URD](docs/selection-translation.md) and the

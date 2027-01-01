@@ -250,3 +250,22 @@ def test_the_longest_hint_fits_on_the_page(make, qapp):
     page = make()
     widest = max(QFontMetrics(page.level_hint.font()).horizontalAdvance(text) for text in hints().values())
     assert widest <= page.level_hint.width()
+
+
+def test_the_microphone_s_own_off_time_is_a_list_that_starts_at_never(make):
+    page = make()
+    box = page.off_after_box
+    assert [(box.itemText(i), box.itemData(i)) for i in range(box.count())] == [
+        ("Never", 0), ("After 5 minutes", 5), ("After 10 minutes", 10), ("After 30 minutes", 30)]
+    assert box.currentData() == 0 and box.toolTip() and box.accessibleName() == "Turn off by itself"
+    box.setCurrentIndex(2)
+    assert page.changes == [("microphone", "off_after_minutes", 10)]
+    page.reflect("microphone", "off_after_minutes", 7)  # written into the file by hand: no choice
+    assert box.currentData() == 0
+
+
+def test_the_off_time_applies_to_the_running_session(make):
+    page = make()
+    page.set_running(True)
+    page.off_after_box.setCurrentIndex(1)
+    assert NEXT_SESSION not in page.device_note.text() + page.options_note.text()

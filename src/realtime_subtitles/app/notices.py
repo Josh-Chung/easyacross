@@ -39,6 +39,7 @@ class SessionNotices(QObject):
     switch_asked = Signal()  # B2: the user asked to see the paid providers
     language_accepted = Signal(str, str)  # Switch: the source and the language it sounds like
     lighter_accepted = Signal()
+    microphone_asked = Signal()  # it turned itself off: the user turns it on again
     translation_settings_asked = Signal()  # a session translates nothing: the user asked to mend it
 
     def __init__(self, settings: dict, window, tray, say: Callable[[str], None], running: Callable[[], bool]):
@@ -51,12 +52,14 @@ class SessionNotices(QObject):
         self._lighter_message = None  # this session's falling-behind notice that offers the lighter way
         self._advised = False  # this session's falling-behind notice is out
         self._no_translator_message = None  # why this session translates nothing, when it went out as a notice
+        self._microphone_message = None  # that the microphone turned itself off, when it went out as a notice
         self._offers = LanguageOffers()
         self._offer: Offer | None = None  # the question last asked
         self._offer_message = None  # its words, when it went out as a notice
         window.offer_accepted.connect(self._take_offer)
         window.offer_refused.connect(lambda: self._offers.refuse(self._offer))
         window.no_translator.accepted.connect(self.translation_settings_asked)
+        window.microphone_off.accepted.connect(self.microphone_asked)
         tray.message_clicked.connect(self._message_clicked)
 
     def new_session(self) -> None:
@@ -86,6 +89,20 @@ class SessionNotices(QObject):
             self._say(self._no_translator_message)
         else:
             self._window.show_no_translator(words)
+
+    def microphone_rested(self, minutes: int) -> None:
+        """It turned itself off: said once, with a click to turn it on again (docs/microphone-off-by-itself.md)."""
+        words = t("The microphone turned off after {minutes} minutes without words.", minutes=minutes)
+        if self._cannot_ask() or self._window.asks():
+            self._microphone_message = t("{notice} Click here to turn it on.", notice=words)
+            self._say(self._microphone_message)
+        else:
+            self._window.show_microphone_off(words)
+
+    def withdraw_microphone(self) -> None:
+        """It is on again, switched off by hand, or the session stopped."""
+        self._microphone_message = None
+        self._window.microphone_off.withdraw()
 
     def _cannot_ask(self) -> bool:
         """On the window: a click goes through it, or it is not there."""
@@ -145,6 +162,8 @@ class SessionNotices(QObject):
             self.switch_asked.emit()
         elif self._last_message and self._last_message == self._no_translator_message:
             self.translation_settings_asked.emit()
+        elif self._last_message and self._last_message == self._microphone_message:
+            self.microphone_asked.emit()
         elif self._running() and self._last_message == self._lighter_message:
             self.lighter_accepted.emit()
         elif self._running() and self._offer and self._last_message == self._offer_message:

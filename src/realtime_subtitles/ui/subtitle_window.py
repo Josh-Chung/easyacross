@@ -134,7 +134,7 @@ class SubtitleWindow(QWidget):
         self.hide_button.setCursor(Qt.CursorShape.ArrowCursor)
         self.hide_button.clicked.connect(self.hide_requested)
         self._bars = WindowBars(self)
-        self.offer, self.no_translator = self._bars.offer, self._bars.no_translator
+        self.offer, self.no_translator, self.microphone_off = self._bars.offer, self._bars.no_translator, self._bars.microphone_off
         self.offer.accepted.connect(self.offer_accepted)
         self.offer.refused.connect(self.offer_refused)
         self._settle = QTimer(self, singleShot=True, interval=PLACEMENT_SETTLE_MS)
@@ -228,6 +228,9 @@ class SubtitleWindow(QWidget):
     def show_no_translator(self, words: str) -> None:
         """Why this session translates nothing, with the way to the settings."""
         self._show_bar(self.no_translator, words)
+
+    def show_microphone_off(self, words: str) -> None:
+        self._show_bar(self.microphone_off, words)
 
     def asks(self) -> bool:
         return self._bars.asks()

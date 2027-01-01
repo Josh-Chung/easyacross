@@ -89,6 +89,7 @@ microphone on Input 1.
 | 31 | Review reminder | On, 12:00 noon: one Windows notice a day at most, at that hour or soon after a later start, with how many cards are due and never their text; none when nothing is due or a card was already answered that day, and none during a session (Josh, 2026-12-30, [review-reminder.md](review-reminder.md)) | Review reminder |
 | 32 | Start with Windows | Off; on, the app starts in the tray only when the user signs in: no window, no session. Kept in Windows' own Run key, not in the settings file (Josh, 2026-12-30, [review-reminder.md](review-reminder.md) F5) | Review reminder |
 | 33 | Tell me about new versions | On: once a day the app asks GitHub which versions are released, and one notice names a new one, never during a session. Nothing is downloaded or installed without a click; an installer runs only with the project's signature. Any version from 0.6.0 on can be chosen, an older one after a warning and a copy of the settings, presets and cards (Josh, 2026-12-30, [app-updates.md](app-updates.md)) | App updates |
+| 34 | The microphone turns off by itself | Never; or after 5, 10 or 30 minutes without a line from it. For that session only: the Sources choice (row 7) stays, and the next Start opens it again. One message with Turn on; it never turns on by itself (Josh, 2027-01-01, [microphone-off-by-itself.md](microphone-off-by-itself.md)) | CA1 |
 
 Keys never go in this table, in `config/defaults.toml` or in any other file;
 they go in Windows Credential Manager (TR9).

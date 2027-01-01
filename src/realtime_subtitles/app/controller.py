@@ -44,6 +44,7 @@ from PySide6.QtCore import QObject, Signal
 from realtime_subtitles.app import reset
 from realtime_subtitles.app.model_download import ModelNotReady
 from realtime_subtitles.app.notices import SessionNotices
+from realtime_subtitles.app.quiet_microphone import QuietMicrophone
 from realtime_subtitles.app.two_models import ACCURATE, LIGHTER, Heard, hearing, heavy, needs, wants_lighter
 from realtime_subtitles.app.translate import provider_for as settings_provider
 from realtime_subtitles.infra.log import log_event
@@ -95,6 +96,9 @@ class Controller(QObject):
         self.running = False
         self._notices = SessionNotices(settings, window, tray, self.message.emit, lambda: self.running)
         self.message.connect(self._notices.said)
+        self._quiet = QuietMicrophone(settings, window.model)
+        self._quiet.rested.connect(self._microphone_rests)
+        self._notices.microphone_asked.connect(lambda: self.set_source(MICROPHONE, True))
         self.restarting = False  # Restart now, or opened again while it finishes: once finished, the app opens again
         self.updating = False  # an installer is ready: once finished, main starts it (docs/app-updates.md F5)
         self._quitting = False
@@ -185,6 +189,7 @@ class Controller(QObject):
         self.running = True
         self._generation += 1
         self._notices.new_session()
+        self._quiet.begin()
         self.set_window_shown(True)  # a session shows its subtitles (#7, URD open point 8)
         self.window.set_running(True)
         self._show_state()
@@ -212,6 +217,7 @@ class Controller(QObject):
     def _on_start_failed(self, generation: int, text: str) -> None:
         if generation == self._generation and self.running:
             self.running = False
+            self._end_rest()
             self.window.set_running(False)
             self._show_state()
             self.running_changed.emit(False)
@@ -221,6 +227,7 @@ class Controller(QObject):
         if not self.running:
             return
         self.running = False
+        self._end_rest()
         self._notices.withdraw_offer()
         self.window.set_running(False)  # the lines stay, dimmed (SE3)
         self._show_state()
@@ -285,15 +292,34 @@ class Controller(QObject):
     def set_source(self, source: str, on: bool) -> None:
         change = ("sources", source, on)
         if self._must_wait(change, self._heard_after(change, source) if on and self.running else []):
-            self.setting_changed.emit("sources", source, self.settings["sources"][source])  # the switch goes back
+            self.setting_changed.emit("sources", source, self._quiet.sources()[source])  # the switch goes back
             self._show_state()
             return
+        if source == MICROPHONE:
+            self._notices.withdraw_microphone()
+            if self.running:
+                self._quiet.begin()
         self._remember("sources", source, on)
         if not on:
             self._notices.withdraw_offer(source)
         if self.running:
             self._tasks.submit(self._source_task, source, on)
         self._show_state()
+
+    def _microphone_rests(self, minutes: int) -> None:
+        """It turned itself off, for this session only: its stream stops as at a click, and the user's choice stays."""
+        self._tasks.submit(self._source_task, MICROPHONE, False)
+        self.setting_changed.emit("sources", MICROPHONE, False)  # shown in the settings window, not saved
+        self._show_state()
+        self._notices.microphone_rested(minutes)
+
+    def _end_rest(self) -> None:
+        """The session is over, and the microphone's rest with it."""
+        rested = self._quiet.resting
+        self._quiet.end()
+        self._notices.withdraw_microphone()
+        if rested:
+            self.setting_changed.emit("sources", MICROPHONE, self.settings["sources"][MICROPHONE])
 
     def _source_task(self, source: str, on: bool) -> None:
         if self._live is not None:
@@ -522,7 +548,7 @@ class Controller(QObject):
         elif name == "show_hide_window":
             self.toggle_window()
         elif name == "toggle_microphone":
-            self.set_source(MICROPHONE, not self.settings["sources"][MICROPHONE])
+            self.set_source(MICROPHONE, not self._quiet.sources()[MICROPHONE])
         elif name == "lookup":
             self.lookup_asked.emit()
         elif name == "screen_lookup":
@@ -567,8 +593,8 @@ class Controller(QObject):
         lighter = mixed and wants_lighter(self.settings)
         self.window.set_lighter(mixed and self.running, lighter)
         self.tray.set_lighter(mixed, lighter)
-        self.window.set_sources(self.settings["sources"])
-        self.tray.set_state(self.running, self.settings["sources"], self.settings["window"]["locked"],
+        self.window.set_sources(self._quiet.sources())
+        self.tray.set_state(self.running, self._quiet.sources(), self.settings["window"]["locked"],
                             self.settings["transcript"]["enabled"], self.settings["audio_file"]["enabled"],
                             self.settings["lines"]["one_sentence_per_line"], self.settings["lookups"]["save"],
                             self.settings["window"]["shown"])

@@ -59,6 +59,8 @@ microphone = true
 device = ""
 # On a multi-channel interface: "input1", "input2" or "both" (CA2)
 input_channel = "input1"
+# It turns itself off after this many minutes without words (docs/microphone-off-by-itself.md): 5, 10 or 30; 0 is never
+off_after_minutes = 0
 
 [session]
 # The app opens stopped, holding no device (SE1)
