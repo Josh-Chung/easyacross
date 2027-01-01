@@ -165,6 +165,11 @@ A change made while subtitles run applies from the next session.
   under **Sources**. To catch your first word the microphone stays open during
   a session, so Windows shows it as in use; what it hears while the key is up
   is dropped at once.
+  - **With Zoom:** choose **F8** as the key. Muted in Zoom, hold **F8** and
+    **Space** together: Zoom and the subtitles both hear you. With Right Ctrl,
+    Zoom stays muted.
+  - **In a program run as administrator,** such as Task Manager, Windows hides
+    the key. Press **Ctrl+Alt+M** there to turn the microphone on.
 - **If you forget the microphone:** in **Settings...**, **Sources**, **Turn
   off by itself** turns it off after 5, 10 or 30 minutes without words. A
   message tells you, and **Turn on** brings it back. What you say while it is

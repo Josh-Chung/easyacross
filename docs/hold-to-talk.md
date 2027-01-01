@@ -109,7 +109,7 @@ None is touched. Less is heard, never more (B1), and no device setting changes
 
 ## Product requirements (PRD)
 
-**Status: confirmed by Josh, 2027-01-01; built the same day, waiting for his check by hand.**
+**Status: confirmed by Josh, 2027-01-01; built the same day, checked by hand by him the same day.**
 
 Path A (build), on `feat/hold-to-talk`.
 
@@ -178,8 +178,10 @@ The app only looks at its key and never takes it, so a meeting app gets every
 press too. The same key in both works for both; with two different keys, each
 app follows its own. Teams uses Ctrl+Space, Zoom and Google Meet Space (their
 guides, read 2027-01-01). Space is not offered here: the key works in every
-program, so each typed space would let the microphone be heard. Josh uses Zoom;
-what the guides say about it waits for his try.
+program, so each typed space would let the microphone be heard. Josh uses Zoom:
+there F8 and Space together work for both, and with Right Ctrl and Space Zoom
+stays muted (his try, 2027-01-01). The guides say to choose F8 with Zoom; Right
+Ctrl stays the default.
 
 ### First, a split of its own
 
@@ -225,8 +227,11 @@ From the press to the first sound in the saved file: 0 ms in six tries, with a
 made-up key and voice (2027-01-01). The piece being read at the press, about
 10 ms long and more on a busy PC, gets through whole.
 
-### Still to measure
+Josh's checks with the real key and microphone (2027-01-01):
 
-Whether Windows hides the key while a program run as administrator is in
-front. The result changes no design: if it does, the guides and the help say
-so, and Ctrl+Alt+M still works there.
+- Key up, no line; key down, the first and the last word are there; microphone
+  on, the key does nothing; another key works.
+- Zoom, muted: Right Ctrl and Space, subtitles only; F8 and Space, both.
+- With Task Manager (run as administrator) in front, Windows hides the key and
+  the mark keeps saying "Mic off". Ctrl+Alt+M works there. The help in Settings
+  and the guides say so.

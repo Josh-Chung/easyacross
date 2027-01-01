@@ -91,7 +91,9 @@ class SourcesPage(Page):
         self.row(t("Key to hold"), self.talk_key_box)
         self.full_row(HelpText(t("While the microphone is off, hold the key to be heard. While it is on, the key does "
                                  "nothing. To catch your first word, the microphone stays open during a session, so "
-                                 "Windows shows it as in use; what it hears while the key is up is dropped at once.")))
+                                 "Windows shows it as in use; what it hears while the key is up is dropped at once. "
+                                 "In a program run as administrator, such as Task Manager, Windows hides the key: "
+                                 "turn the microphone on with its hotkey there.")))
         self.off_after_box = Choice()
         self.off_after_box.addItem(t("Never"), NEVER)
         for minutes in MINUTES:

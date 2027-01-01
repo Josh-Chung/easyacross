@@ -47,4 +47,4 @@
 "Right Ctrl" = "右 Ctrl"
 "Right Alt" = "右 Alt"
 "Right Shift" = "右 Shift"
-"While the microphone is off, hold the key to be heard. While it is on, the key does nothing. To catch your first word, the microphone stays open during a session, so Windows shows it as in use; what it hears while the key is up is dropped at once." = "麥克風關閉時，按住這個鍵，軟體才會聽到您說話；麥克風開啟時，這個鍵不起作用。為了不漏掉您的第一個字，會話期間麥克風一直保持接通，所以 Windows 會顯示麥克風正在使用；沒有按住鍵時聽到的聲音會立即丟棄。"
+"While the microphone is off, hold the key to be heard. While it is on, the key does nothing. To catch your first word, the microphone stays open during a session, so Windows shows it as in use; what it hears while the key is up is dropped at once. In a program run as administrator, such as Task Manager, Windows hides the key: turn the microphone on with its hotkey there." = "麥克風關閉時，按住這個鍵，軟體才會聽到您說話；麥克風開啟時，這個鍵不起作用。為了不漏掉您的第一個字，會話期間麥克風一直保持接通，所以 Windows 會顯示麥克風正在使用；沒有按住鍵時聽到的聲音會立即丟棄。在以系統管理員身分執行的程式（例如工作管理員）裡，Windows 會隱藏這個鍵：請改用麥克風的快速鍵開啟麥克風。"

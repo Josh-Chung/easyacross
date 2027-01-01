@@ -10,7 +10,8 @@ OTHER_MEANINGS = {
     ("While the microphone is off, it hears you as long as you hold a key", "key"): "the same",
     ("While the microphone is off, hold the key to be heard. While it is on, the key does nothing. To catc"
      "h your first word, the microphone stays open during a session, so Windows shows it as in use; what i"
-     "t hears while the key is up is dropped at once.", "key"):
+     "t hears while the key is up is dropped at once. In a program run as administrator, such as Task Manager, "
+     "Windows hides the key: turn the microphone on with its hotkey there.", "key"):
         "the same",
     ("Each provider's preset", "preset"): "the model a provider comes with, not the user's own preset",
     ("the {provider} preset is unverified, so it is disabled", "preset"): "the same",
