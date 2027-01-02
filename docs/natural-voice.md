@@ -6,7 +6,7 @@ A PHASE 1 feature iteration
 
 ## User requirements (URD)
 
-**Status: confirmed by Josh, 2027-01-02.**
+**Status: confirmed by Josh, 2027-01-02; built, and accepted by ear, 2027-01-03.**
 
 ### The need
 
