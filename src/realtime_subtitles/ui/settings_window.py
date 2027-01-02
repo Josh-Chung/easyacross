@@ -48,7 +48,7 @@ class SettingsWindow(QWidget):
         self.setWindowTitle(t("Settings - {app}", app=APP_NAME))
         self.setWindowIcon(app_icon())
         self.setStyleSheet(style_sheet())
-        self._general = GeneralPage(settings, startup)
+        self.general = self._general = GeneralPage(settings, startup)
         self._general.restart_asked.connect(self.restart_asked)
         sources = SourcesPage(settings, list_devices or list_wasapi_devices, meter)
         self._settings = settings  # the app's own, so the buttons and the question see what holds now

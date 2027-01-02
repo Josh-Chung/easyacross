@@ -53,6 +53,7 @@ from realtime_subtitles.translation.languages import languages, same_language
 from realtime_subtitles.ui import foreground, theme, tokens
 from realtime_subtitles.ui.language_menu import language_name
 from realtime_subtitles.ui.long_text import LongText
+from realtime_subtitles.ui.natural_voice_offer import VoiceOffer
 from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.settings_parts import HAIRLINE, HelpText, SearchChoice, WarningText, measure, settings_font, style_sheet
 from realtime_subtitles.ui.star_button import StarButton, why_saving
@@ -169,7 +170,9 @@ class LookupPopup(QFrame):
         for label, button in ((self.selected, self.read_selected), (self.translation, self.read_translation)):
             column.addLayout(with_button(label, button))
         column.insertWidget(1, self.editor)
-        for widget in (self.message, self._notes_box):
+        self.voice_offer = VoiceOffer(aloud, POPUP)
+        self.voice_offer.resized.connect(self._fit)
+        for widget in (self.message, self._notes_box, self.voice_offer):
             column.addWidget(widget)
         column.addSpacing(space["space_settings_section"] - space["space_settings_row"])  # H2: the actions apart
         row = QHBoxLayout()
@@ -506,6 +509,7 @@ class LookupPopup(QFrame):
     def hideEvent(self, event) -> None:
         """However it closes, a reading that began here stops."""
         super().hideEvent(event)
+        self.voice_offer.hide()
         if self._aloud is not None:
             self._aloud.stop(POPUP)
 

@@ -38,6 +38,7 @@ from realtime_subtitles.lookup.history import Lookup
 from realtime_subtitles.lookup.saved_lookups import matching
 from realtime_subtitles.ui import theme
 from realtime_subtitles.ui.card_review import CardReview
+from realtime_subtitles.ui.natural_voice_offer import VoiceOffer
 from realtime_subtitles.ui.read_aloud_buttons import SELECTED, TRANSLATION, ReadButton, SlowSwitch, with_button
 from realtime_subtitles.ui.reset_question import ResetQuestion
 from realtime_subtitles.ui.settings_parts import HelpText, SearchChoice, measure, settings_font, style_sheet
@@ -150,6 +151,7 @@ class LookupHistoryWindow(QWidget):
         outer.setContentsMargins(*[space["space_settings_padding"]] * 4)
         self._browse = QWidget()
         outer.addWidget(self._browse)
+        self.voice_offer = VoiceOffer(aloud, HISTORY)
         column = QVBoxLayout(self._browse)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(space["space_settings_section"])
@@ -176,6 +178,7 @@ class LookupHistoryWindow(QWidget):
             outer.addWidget(self.review)
             study.cards_changed.connect(self._cards_changed)
             study.saving_changed.connect(self.set_saving)
+        outer.addWidget(self.voice_offer)  # below the list, and below a card
         self.set_saving(study is not None and study.saving)
 
     def _search_row(self) -> QWidget:
@@ -337,6 +340,7 @@ class LookupHistoryWindow(QWidget):
         super().hideEvent(event)
         if not self.isMinimized():
             self._stop_reading()
+            self.voice_offer.hide()
             self._end_review()
             self._end_undo()
 

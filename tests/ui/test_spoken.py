@@ -51,7 +51,8 @@ def test_settings_say_what_each_control_is_for(qapp):
     assert heard(general.hotkey_edits["lookup"])[0] == "Look up the selection: translate the text you selected. Hotkey: none"
     assert "asks first" in heard(look.restore_button)[1]
     unclear = [look.font_box, look.opacity_slider, sources.device_box, sources.channel_box, *general.hotkey_edits.values(),
-               general.copy_box, general.tell_pushed_out_box, general.read_slowly_box]  # by ear, Josh, 2026-12-31
+               general.copy_box, general.tell_pushed_out_box, general.read_slowly_box,
+               general.natural_voice_box, general.voice_download_button, general.voice_delete_button]  # by ear, Josh, 2026-12-31
     assert [heard(one)[0] for one in unclear if not heard(one)[1] or not one.toolTip()] == []
     assert heard(look.opacity_slider)[0] == "Background: how solid it is, in percent"
     for typed in (look.font_box, pages["Languages"].choices["translate_into"], pages["Languages"].choices["second"],

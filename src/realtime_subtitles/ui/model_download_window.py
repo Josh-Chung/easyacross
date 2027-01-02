@@ -1,5 +1,6 @@
 """The download window (packaging-and-release.md PK3, RE5): a speech model, downloaded once -- or, with its own
-words, the model that reads the text on the screen (docs/screen-lookup.md F4).
+words, the model that reads the text on the screen (docs/screen-lookup.md F4) or the natural English voice
+(docs/natural-voice.md F4).
 
 It opens when the app starts without a speech model it needs, when a Start
 finds a file of one missing or wrong, and when the user picks a spoken
@@ -134,6 +135,10 @@ class ModelDownloadWindow(Page):
             self.setWindowTitle(t("Screen reading - {app}", app=APP_NAME))
             self.why.say(t("Reading text from the screen happens on this PC, so the picture never leaves it. That needs "
                            "a small model, downloaded once. Nothing is downloaded until you click Download."))
+        elif self._for_voice:
+            self.setWindowTitle(t("Natural English voice - {app}", app=APP_NAME))
+            self.why.say(t("The voice that reads an English lookup aloud runs on this PC, so the text never leaves it. It is "
+                           "downloaded once. Nothing is downloaded until you click Download."))
         else:
             self.setWindowTitle(t("Speech model - {app}", app=APP_NAME))
             self.why.say(t("Subtitles are recognized on this PC, so what you hear and say never leaves it. That needs a "
@@ -162,10 +167,16 @@ class ModelDownloadWindow(Page):
     def _for_screen(self) -> bool:
         return self._spec.kind == "text_reader"
 
+    @property
+    def _for_voice(self) -> bool:
+        return self._spec.kind == "voice"
+
     def _in_place(self, downloaded: bool) -> str:
         """What the user can do now that the model is there."""
         if self._for_screen:
             return t("The model is in place: look up from the screen again.")
+        if self._for_voice:
+            return t("The voice is in place: it reads the next English lookup.")
         if downloaded:
             return t("The speech model is downloaded and checked.") if self._running else \
                 t("The speech model is downloaded and checked: press Start to begin.")

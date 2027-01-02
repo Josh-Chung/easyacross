@@ -143,6 +143,9 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
   written as words first.
 - A word is looked up; then tried as "'s", as two known words joined, or, in
   capitals, letter by letter. Anything left is unknown.
+- Any two known words read as one would make "repriced" from "repr" and "iced", so
+  one half must be a common joining word, such as time, list or chain. About 20
+  everyday words the list lacks are added by hand, such as Ethereum and Microsoft.
 - **A small list of exceptions** for words in capitals that are said as words, such
   as NASA, RAM and NATO, kept with the code (Josh, 2027-01-02). A text written all
   in capitals is read as words too.
@@ -160,12 +163,15 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
 
 - Each sentence goes to the natural voice, or to Windows' when it has an unknown
   word or the natural voice fails. The order never changes.
-- The first piece ends at its first comma after about five words, so the voice
-  starts soon. Later pieces are whole sentences.
-- **A PC too slow:** when making a piece takes longer than playing it, the rest of
+- A sentence is made in parts: the first lasts about 2 seconds, so the voice starts
+  soon; each later one is as long as the sound still waiting allows, so there is no
+  gap. A part ends at a comma, or else before a word such as "and", "that" or "to".
+  (The plan, a short first piece and then the whole rest, left a gap of 2.5 s.)
+- Without a Windows English voice, an unknown word is said letter by letter.
+- **A PC too slow:** when making the speech so far took longer than it lasts, the rest of
   that text is read by Windows' voice. After three such readings the natural voice
   rests until the app is opened again, and Settings says why.
-- Stopping is silent at once. A new reading clicked right after it can wait until
+- Stopping is silent at once: the voice works on a thread of its own. A new reading clicked right after it can wait until
   the piece being made is ready, about 2 seconds at most.
 - What keeps a session from hearing the voice (`pipeline/own_voice.py`) stays as
   it is, around the whole reading.

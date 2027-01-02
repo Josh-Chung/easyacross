@@ -66,7 +66,7 @@ class ReadButton(QPushButton):
     def _refresh(self) -> None:
         if self._aloud is None or not self._language:
             return
-        reading, voice = self._aloud.is_reading(self._key), self._aloud.has_voice(self._language)
+        reading, voice = self._aloud.is_reading(self._key), self._aloud.can_read(self._text, self._language)
         self.setEnabled(voice or reading)
         name = t("Read the selected text aloud") if self._which == SELECTED else t("Read the translation aloud")
         if reading:

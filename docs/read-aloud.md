@@ -23,7 +23,7 @@ Josh's choices (2026-12-29):
   for a learner." Speaking the subtitles, like a live interpreter, stays a
   possible later feature.
 - **Windows' own voices first.** Natural voices, which need a download, can
-  come later behind the same buttons.
+  come later behind the same buttons (English: [natural-voice.md](natural-voice.md)).
 - **During a session, subtitles stop listening while the voice reads,** or
   better: the app hears everything except its own voice, if a test shows that
   it works.

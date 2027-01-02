@@ -20,7 +20,7 @@ LONG = "\n".join(f"line {number}" for number in range(12))
 class FakeReader:
     """Reads until told to stop, or until end()."""
 
-    def __init__(self, own_voice, changed, failed):
+    def __init__(self, own_voice, changed, failed, natural=None):
         self.key, self._changed, self.fail, self.read_texts, self.installed = None, changed, failed, [], list(VOICES)
         self.voices_changed, self.closed = lambda: None, False
 

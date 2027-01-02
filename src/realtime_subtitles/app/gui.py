@@ -222,7 +222,8 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     from realtime_subtitles.app.lookups import Lookups
     from realtime_subtitles.app.preset_actions import PresetActions
     from realtime_subtitles.app.presets import Presets
-    from realtime_subtitles.app.read_aloud import ReadAloud
+    from realtime_subtitles.app.natural_voice import NaturalEnglish
+    from realtime_subtitles.app.read_aloud import ReadAloud, connect_natural_voice
     from realtime_subtitles.app.review_reminder import ReviewReminder
     from realtime_subtitles.app.screen_text import ScreenText
     from realtime_subtitles.app.updates import Updates
@@ -275,7 +276,9 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     default_folder = resolve(load_defaults()["save_folder"]["path"])
     usage = Usage(usage_file())  # one for the whole app: sessions and lookups count into it (#7)
     own_voice = OwnVoice()  # one for the whole app: every session keeps from hearing it (docs/read-aloud.md)
-    aloud = ReadAloud(own_voice, settings["lookups"]["read_slowly"])
+    natural = NaturalEnglish(settings["lookups"]["natural_voice"])  # loads at the first reading (docs/natural-voice.md)
+    aloud = ReadAloud(own_voice, settings["lookups"]["read_slowly"], natural=natural,
+                      refused=settings["lookups"]["natural_voice_refused"])
     speech = SpeechModels(on_unusable=lambda found: controller.model_needed.emit(found))
 
     def save(section: str, key: str, value) -> None:
@@ -373,6 +376,7 @@ def run_app(argv: list[str] | None = None, by_windows: bool = False,
     controller.model_needed.connect(download_window.ask)
     controller.running_changed.connect(download_window.set_running)
     download_window.ready.connect(controller.model_ready)
+    connect_natural_voice(natural, aloud, controller, settings_window, download_window)
     download_window.declined.connect(controller.model_declined)
     controller.finished.connect(download_window.close)  # a download in progress stops; what arrived is kept
     test_window = TestMyPcWindow(settings)

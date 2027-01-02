@@ -411,6 +411,11 @@ slowly, and the app remembers it.
 
 - The voices are Windows' own, on your PC: the text goes nowhere for this, and
   the sound is never saved.
+- **A more natural English voice:** the first time English is read, the app asks
+  whether to download one (360 MB, once). It runs on your PC and uses about
+  600 MB of memory while it reads. A sentence with a word it does not know is
+  read by Windows' voice. **Settings...**, **General** turns it on or off, and
+  downloads or deletes it.
 - **A crossed-out speaker** means Windows has no voice for that language. Add
   one in Windows **Settings**, **Time & language**, **Speech**, if Windows
   offers it; it works at your next lookup.

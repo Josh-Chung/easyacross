@@ -380,7 +380,9 @@ Windows 10 22H2 or Windows 11, x64.
    reads it aloud with a Windows voice; **Slow** reads more slowly
    ([read aloud](docs/read-aloud.md)). A gray button means Windows has no
    voice for that language: add one in Windows Settings, Time & language,
-   Speech.
+   Speech. English can have a more natural voice, which runs on this PC: the
+   first English reading offers its 360 MB download, and Settings, General turns
+   it on or off ([natural voice](docs/natural-voice.md)).
    For text you cannot select, press Ctrl+Alt+R (or **Look up from the
    screen** in the tray menu): the screen freezes, and you drag a box around
    the text; Esc cancels. The text is read from that picture on this PC and
