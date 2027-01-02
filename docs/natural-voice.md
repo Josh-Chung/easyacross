@@ -247,7 +247,7 @@ The start times and pauses are from before the parts shared words:
   between a short sentence and a long one, up to 1.1 s. The first reading after the app
   opens took 7.3 and 8.0 s on Josh's PC in use: 5 s of it is loading. On a PC another program
   keeps at 100%, the patience can run out. Not measured beside a session yet.
-- **As it is now (2027-01-03: parts change at commas, Normal is 0.9):** 18 readings of 13
+- **As it is now (2027-01-03: parts change at commas, Normal is 0.9):** 18 readings of 14
   long sentences at the new speed, and 52 before it, were heard by the recognizer: no word
   twice, none missing. In a simulation of 15 sentences, once the app knows the PC's
   speed, no silence falls inside a phrase on a PC up to 1.4 times slower than this one
