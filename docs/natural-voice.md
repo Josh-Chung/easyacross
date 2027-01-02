@@ -177,6 +177,8 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
   of silence, and a pitch that began again, from 180 to 224 Hz in one sentence.
 - No pause is ever inside the shared words: its length is not known, so the join missed
   its place and said words twice, in 3 of 16 readings (found by Josh, 2027-01-03).
+- A part does not begin with a phrase shorter than a second where another comma is near:
+  "the day," said first in a part sounded as if it did not belong (Josh, 2027-01-03).
 - On a slow PC some silence cannot be helped. A phrase is begun only when its rest will
   be ready in time, so the silence falls before the sentence or at a comma.
 - **The wait** is shown by three dots on the button, which fill in turn until the first

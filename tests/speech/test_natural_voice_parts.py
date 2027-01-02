@@ -58,6 +58,14 @@ def test_a_pause_is_never_inside_the_shared_words(ahead, making, comma):
         assert not shared or not any(pause in part[-shared:] for pause in PAUSES)
 
 
+@pytest.mark.parametrize("making", [MAKING, 0.75, 0.85, 1.0, 1.2])
+@pytest.mark.parametrize("before", range(3, 9))
+def test_a_very_short_phrase_stays_with_the_words_before_it(making, before):
+    """Said first in a part, "the day," sounded as if it did not belong to the sentence (Josh, 2027-01-03)."""
+    sounds = "sˈɛvən ˈAt nˈIn " * before + "ˈAt: ðə dˈA, sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən, ænd twˈɛlv sˈɛvən ˈAt nˈIn."
+    assert not any(part.startswith("ðə dˈA,") for part, _, _ in parts(sounds, making=making))
+
+
 @pytest.mark.parametrize("making", [0.85, 1.0, 1.2])
 @pytest.mark.parametrize("phrases", [1, 2, 3])
 def test_on_a_slow_pc_the_silence_falls_at_a_comma(making, phrases):

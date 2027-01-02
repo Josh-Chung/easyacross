@@ -33,6 +33,7 @@ LEAST_SECONDS = 1.5  # what a later part gives at least
 SHARED_SECONDS, SHARED_WORDS = 1.0, 2  # said by both parts, at least
 LATER_SECONDS = 1.0  # so much later than it need be, a part may end to end with a phrase
 PAUSES = ",:;—…"  # the voice pauses after these by itself
+PHRASE_SECONDS = 1.0  # a part that begins with a shorter phrase, as "the day,", says it like a sentence of its own
 MOST_SOUNDS = 400  # the model takes 510 at most
 KEPT_SECONDS = 60  # of speech, to hear again at once; 6 MB
 
@@ -62,7 +63,9 @@ def next_part(sounds: str, ahead: float, making: float, slowly: bool, inside: bo
     if len(sounds) <= MOST_SOUNDS and len(sounds) / a_second <= max(most, give + 1.5 * SHARED_SECONDS):
         return sounds, "", 0
     spaces = [place for place, sound in enumerate(sounds) if sound == " "]
-    pauses = [place for place in spaces if sounds[place - 1] in PAUSES and LEAST_SECONDS * a_second <= place <= MOST_SOUNDS]
+    every = [place for place in spaces if sounds[place - 1] in PAUSES]
+    pauses = [place for place, after in zip(every, every[1:] + [len(sounds)])
+              if LEAST_SECONDS * a_second <= place <= MOST_SOUNDS and after - place > PHRASE_SECONDS * a_second]
     in_time = [place for place in pauses if place <= most * a_second]
     soon = [place for place in pauses if give * a_second <= place <= (give + LATER_SECONDS) * a_second]
     early = [] if inside else [place for place in pauses if place < give * a_second]
@@ -75,9 +78,10 @@ def next_part(sounds: str, ahead: float, making: float, slowly: bool, inside: bo
     if first < 0 or spaces[first] < give * a_second:  # too little that is new: longer, though the sound may end before it
         first = bisect_left(spaces, give * a_second)
         last = max(first + SHARED_WORDS, bisect_left(spaces, (spaces[first] if first < len(spaces) else 0) + SHARED_SECONDS * a_second))
-    for place in spaces[first:last + 1]:  # never a pause inside the shared words: how long it lasts is not known
-        if sounds[place - 1] in PAUSES and place <= MOST_SOUNDS:
-            return sounds[:place], sounds[place + 1:], 0
+    among = [place for place in every if place in spaces[first:last + 1] and place <= MOST_SOUNDS]
+    if among:  # never a pause inside the shared words: how long it lasts is not known
+        place = next((place for place in pauses if among[0] <= place <= among[-1] + PHRASE_SECONDS * a_second), among[0])
+        return sounds[:place], sounds[place + 1:], 0
     if last < len(spaces) and spaces[last] <= MOST_SOUNDS:
         return sounds[:spaces[last]], sounds[spaces[first] + 1:], spaces[last] - spaces[first] - 1
     if len(sounds) <= MOST_SOUNDS:
