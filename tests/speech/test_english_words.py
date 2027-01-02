@@ -9,7 +9,7 @@ LIST = {**{letter: f"<{letter}>" for letter in "abcdefghijklmnopqrstuvwxyz"},
         "john": "ʤˈɑn", "nasa": "nˈæsə", "degree": "dəɡɹˈi", "box": "bˈɑks", "city": "sˈɪTi", "want": "wˈɑnt", "stop": "stˈɑp",
         "make": "mˈAk", "love": "lˈʌv", "easy": "ˈizi", "across": "əkɹˈɔs", "roll": "ɹˈOl", "up": "ˈʌp", "well": "wˈɛl",
         "known": "nˈOn", "cafe": "kæfˈA", "a-team": "ˈAtˌim", "go": "ɡˌO", "not": "nˈɑt", "important": "ɪmpˈɔɹᵊnt", "open": "ˈOpᵊn",
-        "one": "wˈʌn", "two": "tˈu", "study": "stˈʌdi", "quick": "kwˈɪk", "'s": "z"}
+        "one": "wˈʌn", "two": "tˈu", "study": "stˈʌdi", "quick": "kwˈɪk", "'s": "z", "list": "lˈɪst", "able": "ˈAbᵊl"}
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def said(words, text):
     ("John's cat", "ʤˈɑnz kˈæt"), ("the cat's", "ðə kˈæts"), ("boss's", "bˈɔsᵻz"), ("John’s", "ʤˈɑnz"),
     ("degrees", "dəɡɹˈiz"), ("boxes", "bˈɑksᵻz"), ("cities", "sˈɪTiz"), ("wanted", "wˈɑntᵻd"), ("stopped", "stˈɑpt"),
     ("loved", "lˈʌvd"), ("making", "mˈAkɪŋ"), ("stopping", "stˈɑpɪŋ"), ("studied", "stˈʌdid"), ("quickly", "kwˈɪkli"),
-    ("EasyAcross", "ˈizi əkɹˈɔs"), ("rollup", "ɹˈOlˌʌp"), ("well-known", "wˈɛl nˈOn"), ("A-team", "ˈAtˌim"), ("café", "kæfˈA"),
+    ("EasyAcross", "ˈizi əkɹˈɔs"), ("rollup", "ɹˈOlˌʌp"), ("wantlist", "wˈɑntlˌɪst"), ("wantlists", "wˈɑntlˌɪsts"), ("listopen", "lˈɪstˌOpᵊn"), ("stop've", "stˈɑpəv"), ("DeFi", "dˈifˌI"), ("Validators", "vˈælədˌATəɹz"), ("well-known", "wˈɛl nˈOn"), ("A-team", "ˈAtˌim"), ("café", "kæfˈA"),
     ("(the) “cat” — go…", "ðə kˈæt — ɡˌO."), ("* go", "ɡˌO"), ("2 cats", "tˈu kˈæts"),
 ])
 def test_words(words, text, sounds):
@@ -46,11 +46,16 @@ def test_capitals(words, text, sounds):
 
 
 @pytest.mark.parametrize("text, unknown", [
+    ("listable", ("listable",)), ("openstudy", ("openstudy",)),  # two known words, but a guess
     ("The Kubernetes cat", ("Kubernetes",)), ("zkSNARKs", ("zkSNARKs",)), ("go to a@b.com", ("a@b.com",)), ("3/4/2026", ("3/4/2026",)),
     ("cat ~ cat", ("~",)), ("cat 猫", ("猫",)), ("the 192.168.0.1 cat", ("192.168.0.1",)),
 ])
 def test_what_it_cannot_say_is_named_never_left_out(words, text, unknown):
     assert words.sounds(text)[1] == unknown
+
+
+def test_where_no_other_voice_can_say_it_it_is_spelled(words):
+    assert words.sounds("the zq@b cat", spell_unknown=True) == ("ðə <z> <q> <b> kˈæt", ())
 
 
 def test_a_text_is_cut_into_sentences_whole_and_not_after_a_short_form():

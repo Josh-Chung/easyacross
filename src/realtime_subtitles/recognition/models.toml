@@ -18,6 +18,8 @@ heavy = ["parakeet-tdt-0.6b-v3-int8"]
 
 # Not speech: the two that read the text in a picture of the screen (docs/screen-lookup.md F2, F4)
 screen = ["pp-ocrv6-tiny-det", "pp-ocrv6-small-rec"]
+# Not speech recognition either: the voice that reads English lookups aloud (docs/natural-voice.md F2)
+voice = "kokoro-multi-lang-v1_0"
 
 # The spoken languages a whole-sentence model hears instead, re-read (recognition/rereading.py; Josh,
 # 2026-12-25, docs/more-languages-prd.md F5, docs/pc-test-report.md "Re-reading trial"). English alone is
@@ -386,3 +388,49 @@ remote_path = "inference.yml"
 local_name = "inference.yml"
 size = 150579
 sha256 = "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1"
+
+# The .onnx and .bin checksums are Hugging Face's LFS ones; the lists and the
+# license have none: the agent took theirs from a download that matches the
+# publisher's listing by size and git blob id.
+[models.kokoro-multi-lang-v1_0]
+name = "Kokoro v1.0, reads English aloud"
+license = "Apache-2.0"
+source = "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0"
+revision = "8da34122463e59320677a45b8b86ff182ba07c82"
+checked = "2027-01-02"
+kind = "voice"
+
+[[models.kokoro-multi-lang-v1_0.files]]
+role = "model"
+remote_path = "model.onnx"
+local_name = "model.onnx"
+size = 325560556
+sha256 = "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11"
+
+[[models.kokoro-multi-lang-v1_0.files]]
+role = "voices"
+remote_path = "voices.bin"
+local_name = "voices.bin"
+size = 28200960
+sha256 = "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29"
+
+[[models.kokoro-multi-lang-v1_0.files]]
+role = "words"
+remote_path = "lexicon-us-en.txt"
+local_name = "lexicon-us-en.txt"
+size = 5956885
+sha256 = "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"
+
+[[models.kokoro-multi-lang-v1_0.files]]
+role = "tokens"
+remote_path = "tokens.txt"
+local_name = "tokens.txt"
+size = 687
+sha256 = "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425"
+
+[[models.kokoro-multi-lang-v1_0.files]]
+role = "license"
+remote_path = "LICENSE"
+local_name = "LICENSE"
+size = 11358
+sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"

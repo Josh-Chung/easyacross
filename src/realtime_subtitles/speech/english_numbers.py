@@ -9,7 +9,7 @@ sign it cannot say, and the sentence goes to Windows' voice.
 
 import re
 
-_ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
          "eighteen nineteen").split()
 _TENS = "- - twenty thirty forty fifty sixty seventy eighty ninety".split()
 _SCALES = ((10 ** 12, "trillion"), (10 ** 9, "billion"), (10 ** 6, "million"), (1000, "thousand"), (100, "hundred"))
@@ -36,9 +36,9 @@ _KEPT = re.compile(r"\S*(?:://|www\.|@)\S*|\S*\d+(?:\.\d+){2,}\S*|\b\d{1,4}/\d{1
 
 def cardinal(number: int) -> str:
     if number < 20:
-        return _ONES[number]
+        return ONES[number]
     if number < 100:
-        return _TENS[number // 10] + (f" {_ONES[number % 10]}" if number % 10 else "")
+        return _TENS[number // 10] + (f" {ONES[number % 10]}" if number % 10 else "")
     size, name = next(scale for scale in _SCALES if number >= scale[0])
     return f"{cardinal(number // size)} {name}" + (f" {cardinal(number % size)}" if number % size else "")
 
@@ -53,7 +53,7 @@ def _year(number: int) -> str:
     high, low = divmod(number, 100)
     if number % 1000 < 10:
         return cardinal(number)
-    return f"{cardinal(high)} " + ("hundred" if not low else f"oh {_ONES[low]}" if low < 10 else cardinal(low))
+    return f"{cardinal(high)} " + ("hundred" if not low else f"oh {ONES[low]}" if low < 10 else cardinal(low))
 
 
 def _many(words: str) -> str:
@@ -64,7 +64,7 @@ def _many(words: str) -> str:
 
 
 def _digits(text: str) -> str:
-    return " ".join(_ONES[int(digit)] for digit in text)
+    return " ".join(ONES[int(digit)] for digit in text)
 
 
 def _number(text: str) -> str:
@@ -92,7 +92,7 @@ def _time(found: re.Match) -> str:
     hour, minute, half = int(found["hour"]), int(found["minute"]), (found["half"] or "").replace(".", "").upper()
     if hour > 24 or minute > 59:
         return found[0]
-    said = "" if not minute and half else "o'clock" if not minute else f"oh {_ONES[minute]}" if minute < 10 else cardinal(minute)
+    said = "" if not minute and half else "o'clock" if not minute else f"oh {ONES[minute]}" if minute < 10 else cardinal(minute)
     return " ".join(filter(None, (cardinal(hour), said, " ".join(half))))
 
 

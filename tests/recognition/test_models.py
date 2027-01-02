@@ -175,5 +175,5 @@ def test_every_language_a_model_re_reads_is_one_the_app_offers_and_each_has_its_
 def test_the_app_s_models_are_each_listed_once_with_their_helper():
     assert [spec.key for spec in models.app_models()] == [
         "x-asr-zh-en-480ms-int8", "sense-voice-small-2024-07-17", "silero-vad", "parakeet-tdt-0.6b-v3-int8",
-        "nemotron-3.5-asr-streaming-0.6b-560ms", "pp-ocrv6-tiny-det", "pp-ocrv6-small-rec"]
+        "nemotron-3.5-asr-streaming-0.6b-560ms", "pp-ocrv6-tiny-det", "pp-ocrv6-small-rec", "kokoro-multi-lang-v1_0"]
     assert [spec.kind for spec in models.screen_models()] == ["text_finder", "text_reader"]

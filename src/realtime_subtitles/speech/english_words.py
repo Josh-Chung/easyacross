@@ -14,7 +14,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from realtime_subtitles.speech.english_numbers import SHORT_FORMS, written_out
+from realtime_subtitles.speech.english_numbers import ONES, SHORT_FORMS, written_out
 
 # Words in capitals that are said as words; any other is said letter by letter (Josh, 2027-01-02)
 AS_WORDS = frozenset((
@@ -26,11 +26,19 @@ AS_WORDS = frozenset((
     "NO NOT YES ALL ANY AND OR BUT IF THE THIS THAT THESE NOW NEW NEVER ALWAYS ONLY MUST CAN DO DON'T VERY STOP START FREE OPEN "
     "CLOSED SALE READ NOTE TIP HOW WHY WHAT WHEN WHERE YOU YOUR MY WE ARE IS WAS WILL TO FOR FROM WITH IN ON OFF OUT UP BIG BEST "
     "GOOD BAD MORE LESS ONE TWO").split())
+# Common words the voice's list has not; theirs wins where it has one
+ADDED = {"validator": "vˈælədˌATəɹ", "ethereum": "əθˈɪɹiəm", "defi": "dˈifˌI", "dao": "dˈW", "stablecoin": "stˈAbᵊlkˌYn", "nakamoto": "nˌɑkəmˈOTO",
+         "microsoft": "mˈIkɹəsˌɔft", "iphone": "ˈIfˌOn", "github": "ɡˈɪthˌʌb", "chatgpt": "ʧˈæt ʤˌi pˌi tˈi", "ctrl": "kəntɹˈOl", "hotkey": "hˈɑtkˌi",
+         "config": "kənfˈɪɡ", "los": "lˌɔs", "hong": "hˈɑŋ", "kong": "kˈɑŋ", "non": "nˈɑn", "multi": "mˈʌlti", "permissionless": "pəɹmˈɪʃənləs"}
+# One half of two known words read as one is always one of these: any two would make "repriced" from "repr" and "iced"
+_JOINING = ("up out in off on down over back time line list cycle chart book map chain ware word page work stream test mark board space "
+            "key frame store path file name base flow tool code coin light side set light load sheet site room house day way life "
+            "ball block bench data drop head hand land note paper pass point road show span stop top war water web").split()
 SPELLED_MOST = 5  # a longer word in capitals is a word said louder
 _WEAK = {"a": "ɐ", "an": "ɐn", "i": "ˌI"}  # as they are said inside a sentence
 _VOWELS = "AIOQWYaiuæɑɒɔəɚɛɜɪʊʌᵻɐ"
 _HISSING, _VOICELESS = "szʃʒʧʤ", "ptkfθ"
-_PARTICLES = ("up", "out", "in", "off", "on", "down", "over", "back")
+_SIGNS = {"@": "at", ".": "dot", "/": "slash", "+": "plus", "=": "equals", "%": "percent", "#": "number", "-": "dash", "_": "underscore"}
 _WORD = r"[A-Za-z]+(?:[-'][A-Za-z]+)*"
 _PIECE = re.compile(rf"(?P<word>{_WORD})(?![\w@])|(?P<pause>[.,!?;:…—]+)|(?P<silent>[\s\"'()\[\]{{}}*•_`-]+)|(?P<other>\S+)")
 _PLAIN = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "«": '"', "»": '"', "–": "—", "−": "-", "\u00a0": " ", "\u200b": ""})
@@ -65,10 +73,10 @@ def sentences(text: str) -> list[str]:
 
 class EnglishWords:
     def __init__(self, words: dict[str, str]):
-        self._words = words
+        self._words = {**ADDED, **words}
 
-    def sounds(self, text: str) -> tuple[str, tuple[str, ...]]:
-        """(what the voice should say, the words it cannot say)."""
+    def sounds(self, text: str, spell_unknown: bool = False) -> tuple[str, tuple[str, ...]]:
+        """(what the voice should say, the words it cannot say). spell_unknown: those are said sign by sign."""
         text = unicodedata.normalize("NFKC", text).translate(_PLAIN)
         loud = text.isupper() and len(re.findall(_WORD, text)) > 2  # a whole text in capitals: words said louder
         plain = "".join(mark for mark in unicodedata.normalize("NFD", written_out(text)) if not unicodedata.combining(mark))
@@ -85,6 +93,8 @@ class EnglishWords:
             following = found[index + 1] if index + 1 < len(found) else None
             if piece[0] == "A" and (following is None or following.lastgroup != "word"):
                 sounds = self._words.get("a")  # the letter
+            if sounds is None and spell_unknown:
+                sounds = self._sign_by_sign(piece[0])
             if sounds is None:
                 unknown.append(piece[0])
             else:
@@ -120,6 +130,12 @@ class EnglishWords:
             return None if None in sounds else " ".join(sounds)
         return None
 
+    def _sign_by_sign(self, piece: str) -> str:
+        """Where no other voice can say it: its letters and digits, and the signs that have a name."""
+        names = (sign.lower() if sign.isascii() and sign.isalpha() else ONES[int(sign)] if sign.isdecimal() else
+                 _SIGNS.get(sign, "") for sign in piece)
+        return " ".join(self._words[name] for name in names if name in self._words)
+
     def _spelled(self, small: str) -> str:
         return " ".join(self._words[letter] for letter in small)
 
@@ -129,16 +145,21 @@ class EnglishWords:
             return self._words[small]
         if small.endswith("'s"):
             return self._with_s(self._known(small[:-2]))
+        for ending, sound in (("'ve", "əv"), ("'ll", "əl"), ("'d", "əd")):
+            if small.endswith(ending) and (base := self._known(small.removesuffix(ending))):
+                return base + sound
         for ending, sound in (("s", self._with_s), ("ed", self._with_ed), ("ing", lambda base: base and base + "ɪŋ"),
                               ("ly", lambda base: base and base + "li")):
             if small.endswith(ending) and len(small) > len(ending) + 2:
                 for base in self._bases(small, ending):
                     if base in self._words:
                         return sound(self._words[base])
-        for particle in _PARTICLES:  # rollup
-            first = small.removesuffix(particle)
-            if first != small and len(first) > 2 and first in self._words and particle in self._words:
-                return self._words[first] + self._words[particle].replace("ˈ", "ˌ")
+        for half in _JOINING:  # rollup, lifecycle, allowlists, timeline
+            for first, second in ((small.removesuffix(half), half), (small.removesuffix(half + "s"), half + "s"),
+                                  (half, small.removeprefix(half))):
+                if first + second == small and len(first) > 2 and len(second) > 1 and second not in ("est", "able") and first in self._words and (
+                        joined := self._words.get(second) or second == half + "s" and self._with_s(self._words.get(half))):
+                    return self._words[first] + joined.replace("ˈ", "ˌ")
         return None
 
     @staticmethod
