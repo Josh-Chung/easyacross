@@ -1,6 +1,6 @@
 # EasyAcross
 
-> Called Realtime Subtitles until version 0.2.0. A Windows desktop tool, released as version 0.6.2 (a per-user installer on the GitHub release v0.6.2), that shows live bilingual subtitles for everything the PC plays and everything the microphone records: each line in the language it was spoken (English and Chinese, including both inside one sentence, and 14 more languages), with its translation beneath it. Speech recognition runs locally; only final subtitle text goes to an online translator.
+> Called Realtime Subtitles until version 0.2.0. A Windows desktop tool, released as version 0.7.0 (a per-user installer on the GitHub release v0.7.0), that shows live bilingual subtitles for everything the PC plays and everything the microphone records: each line in the language it was spoken (English and Chinese, including both inside one sentence, and 14 more languages), with its translation beneath it. Speech recognition runs locally; only final subtitle text goes to an online translator.
 
 Base URL: https://raw.githubusercontent.com/Josh-Chung/easyacross/main/
 

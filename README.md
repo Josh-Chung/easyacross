@@ -5,9 +5,9 @@ your microphone hears: each line in the language it was spoken, with its
 translation beneath it. It hears English and Chinese, including both inside one
 sentence, and 14 more languages, and translates into any of 154.
 
-> **Status: version 0.6.2 is released**
-> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.2),
-> 2027-01-01). The specification, the default settings, the project setup,
+> **Status: version 0.7.0 is released**
+> ([download](https://github.com/Josh-Chung/easyacross/releases/tag/v0.7.0),
+> 2027-01-02). The specification, the default settings, the project setup,
 > milestone M1 (capture, recognition and a packaged app that decodes a test
 > recording), milestone M2 (the PC test chose the recognition model),
 > milestone M3 (the live pipeline), milestone M4 (translation), milestone M5
@@ -15,6 +15,9 @@ sentence, and 14 more languages, and translates into any of 154.
 > installer, the first-run download, Test my PC and the guide for friends)
 > are done (see [Roadmap](#roadmap)). The installer, the first-run download
 > and Test my PC pass the release test in a clean Windows Sandbox.
+
+> **New in 0.7.0:** choose how saved audio sounds: Speech, Films or Music, the last
+> two in full stereo ([audio quality](docs/audio-quality.md)).
 
 > **New in 0.6.2:** hold a key to talk, with the microphone off the rest of the
 > time ([hold to talk](docs/hold-to-talk.md)); the microphone can turn itself off
@@ -153,7 +156,9 @@ fixes: released in
 [v0.6.1](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.1) (2026-12-31). The microphone
 turning itself off ([PRD](docs/microphone-off-by-itself.md)) and hold to talk
 ([PRD](docs/hold-to-talk.md)): released in
-[v0.6.2](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.2) (2027-01-01).
+[v0.6.2](https://github.com/Josh-Chung/easyacross/releases/tag/v0.6.2) (2027-01-01). Audio quality
+([PRD](docs/audio-quality.md)): released in
+[v0.7.0](https://github.com/Josh-Chung/easyacross/releases/tag/v0.7.0) (2027-01-02).
 
 Left out of version 1 on purpose: karaoke word timing, auto-update (added in 0.6.0), code signing, macOS and Linux, telling
 speakers apart within one source, and a GPU path.
