@@ -3,8 +3,9 @@
 It is handed the sounds to say (english_words.py), never the text: the
 library leaves a word it does not know out without a word. Making speech takes
 about two thirds of the time it lasts, so a long sentence is made in parts,
-each as long as the sound still waiting allows (next_part). Two parts share a
-few words, and joining.py hides the change inside them. What was made last is
+each as long as the sound still waiting allows (next_part). They change at a
+comma where they can; elsewhere two parts share a few words, and joining.py
+hides the change inside them. What was made last is
 kept in memory for hearing it again. Nothing is played or written here.
 """
 
@@ -27,9 +28,11 @@ PAUSE_SECONDS = 0.35  # after a sentence: the voice leaves 0.1 s of its own
 SOUNDS_A_SECOND = 17  # of speech, about
 MAKING = 0.7  # seconds to make one second of speech on an idle PC; beside a session it can take 1.0 (measured 2027-01-02)
 STARTING = 0.3  # seconds each part takes besides
-FIRST_SECONDS = 3.5  # the most a first part gives before the shared words: with less, a long sentence runs dry
+FIRST_SECONDS = 4.5  # the most a first part gives before the shared words: with less, a long phrase runs dry
 LEAST_SECONDS = 1.5  # what a later part gives at least
 SHARED_SECONDS, SHARED_WORDS = 1.0, 2  # said by both parts, at least
+LATER_SECONDS = 1.0  # so much later than it need be, a part may end to end with a phrase
+PAUSES = ",:;—…"  # the voice pauses after these by itself
 MOST_SOUNDS = 400  # the model takes 510 at most
 KEPT_SECONDS = 60  # of speech, to hear again at once; 6 MB
 
@@ -44,21 +47,37 @@ class Saying:
     held: np.ndarray | None = None
 
 
-def next_part(sounds: str, ahead: float, making: float, slowly: bool, begun: bool) -> tuple[str, str, int]:
+def next_part(sounds: str, ahead: float, making: float, slowly: bool, inside: bool) -> tuple[str, str, int]:
     """(the part to make now, the rest, how many sounds both have), with ahead seconds of sound still to be played.
-    begun: it goes on with a sentence, where a gap is heard most."""
+    inside: it goes on in the middle of a phrase, where a silence is heard most; so a phrase is begun only with so much
+    that its rest is ready in time, and on a slow PC the silence falls at a comma."""
     a_second = SOUNDS_A_SECOND * (SLOW_RATE if slowly else 1.0)
-    whole = len(sounds) / a_second
-    alone = min((STARTING + making * whole) / (1 + making), FIRST_SECONDS)  # so much first, and the rest is ready in time
-    give, most = LEAST_SECONDS if begun else alone, (ahead - STARTING) / making
-    if len(sounds) <= MOST_SOUNDS and whole <= max(most, give + 1.5 * SHARED_SECONDS):
+    most = (ahead - STARTING) / making  # longer, and the sound ends before it is ready
+
+    def alone(sounds_there: int) -> float:
+        """Of a text this long, so much first, and the rest is ready in time."""
+        return LEAST_SECONDS if inside else min((STARTING + making * sounds_there / a_second) / (1 + making), FIRST_SECONDS)
+
+    give = alone(len(sounds))
+    if len(sounds) <= MOST_SOUNDS and len(sounds) / a_second <= max(most, give + 1.5 * SHARED_SECONDS):
         return sounds, "", 0
     spaces = [place for place, sound in enumerate(sounds) if sound == " "]
+    pauses = [place for place in spaces if sounds[place - 1] in PAUSES and LEAST_SECONDS * a_second <= place <= MOST_SOUNDS]
+    in_time = [place for place in pauses if place <= most * a_second]
+    soon = [place for place in pauses if give * a_second <= place <= (give + LATER_SECONDS) * a_second]
+    early = [] if inside else [place for place in pauses if place < give * a_second]
+    if in_time or soon or early:
+        place = in_time[-1] if in_time else soon[0] if soon else early[-1]
+        return sounds[:place], sounds[place + 1:], 0
+    give = alone((pauses[0] if pauses else len(sounds)) + round(SHARED_SECONDS * a_second))  # of this phrase
     last = bisect_right(spaces, min(most * a_second, MOST_SOUNDS)) - 1  # the part ends here, and is shared from first
     first = min(last - SHARED_WORDS, bisect_right(spaces, spaces[last] - SHARED_SECONDS * a_second) - 1) if last >= 0 else -1
     if first < 0 or spaces[first] < give * a_second:  # too little that is new: longer, though the sound may end before it
         first = bisect_left(spaces, give * a_second)
         last = max(first + SHARED_WORDS, bisect_left(spaces, (spaces[first] if first < len(spaces) else 0) + SHARED_SECONDS * a_second))
+    for place in spaces[first:last + 1]:  # never a pause inside the shared words: how long it lasts is not known
+        if sounds[place - 1] in PAUSES and place <= MOST_SOUNDS:
+            return sounds[:place], sounds[place + 1:], 0
     if last < len(spaces) and spaces[last] <= MOST_SOUNDS:
         return sounds[:spaces[last]], sounds[spaces[first] + 1:], spaces[last] - spaces[first] - 1
     if len(sounds) <= MOST_SOUNDS:

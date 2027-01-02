@@ -7,23 +7,24 @@ import numpy as np
 import pytest
 
 from realtime_subtitles.speech import natural_voice
-from realtime_subtitles.speech.natural_voice import (FIRST_SECONDS, MAKING, MOST_SOUNDS, SHARED_WORDS, SOUNDS_A_SECOND, STARTING,
+from realtime_subtitles.speech.natural_voice import (FIRST_SECONDS, MAKING, MOST_SOUNDS, PAUSES, SHARED_WORDS, SOUNDS_A_SECOND, STARTING,
                                                      NaturalVoice, Saying, next_part)
 
 LONG = "wˈʌn tˈu θɹˈi fˈɔɹ fˈIv sˈɪks, " * 3 + "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv sˈɛvən ˈAt nˈIn ænd tˈɛn sˈɛvən ˈAt."
+PLAIN = "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv " * 4 + "ˈAt."  # no comma
 
 
 def parts(sounds, ahead=None, making=MAKING, slowly=False):
     """[(part, sounds shared with the one before, seconds of silence before it)], as an idle PC would make and play them
     when ahead is None."""
-    out, begun, shared, waiting = [], False, 0, 0.0
+    out, shared, waiting = [], 0, 0.0
     a_second = SOUNDS_A_SECOND * (0.7 if slowly else 1)
     while sounds:
-        part, sounds, next_shared = next_part(sounds, waiting if ahead is None else ahead, making, slowly, begun)
+        part, sounds, next_shared = next_part(sounds, waiting if ahead is None else ahead, making, slowly, shared > 0)
         took = STARTING + making * len(part) / a_second
         out.append((part, shared, max(0.0, took - waiting)))
         waiting = max(0.0, waiting - took) + (len(part) - next_shared) / a_second
-        shared, begun = next_shared, True
+        shared = next_shared
     return out
 
 
@@ -42,8 +43,27 @@ def test_a_short_sentence_stays_whole():
 
 
 def test_a_long_one_shares_whole_words():
-    part, rest, shared = next_part(LONG, 0.0, MAKING, False, False)
+    part, rest, shared = next_part(PLAIN, 0.0, MAKING, False, False)
     assert shared and len(part[-shared:].split()) >= SHARED_WORDS and rest.startswith(part[-shared:]) and part[-shared - 1] == " "
+
+
+@pytest.mark.parametrize("ahead", [0.0, 1.5, 3.0, 5.0])
+@pytest.mark.parametrize("making", [MAKING, 0.85, 1.0, 1.2])
+@pytest.mark.parametrize("comma", range(20, 110, 6))
+def test_a_pause_is_never_inside_the_shared_words(ahead, making, comma):
+    """How long the voice pauses is not known, so the join missed its place there and said words twice (2027-01-03)."""
+    place = PLAIN.index(" ", comma)
+    for inside in (False, True):
+        part, _, shared = next_part(PLAIN[:place] + "," + PLAIN[place:], ahead, making, False, inside)
+        assert not shared or not any(pause in part[-shared:] for pause in PAUSES)
+
+
+@pytest.mark.parametrize("making", [0.85, 1.0, 1.2])
+@pytest.mark.parametrize("phrases", [1, 2, 3])
+def test_on_a_slow_pc_the_silence_falls_at_a_comma(making, phrases):
+    sounds = ", ".join(["sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv " * 2 + "ænd tˈɛn"] * phrases) + "."
+    made = parts(sounds, making=making)
+    assert all(silence < 0.1 for _, shared, silence in made[1:] if shared)
 
 
 @pytest.mark.parametrize("lasts", range(2, 16))
