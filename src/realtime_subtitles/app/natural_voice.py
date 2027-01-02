@@ -1,5 +1,6 @@
 """Holds the natural English voice for the app (docs/natural-voice.md F2, F3, F5): whether it may read a text, whether
-its files are on this PC, loading it at the first reading, and letting go of it after ten minutes without one.
+its files are on this PC, loading it when the
+first reading is near, and letting go of it after ten minutes without one.
 
 On a PC too slow for it, it rests until the app is opened again. The log gets times and kinds of errors, never the
 text (B1).
@@ -14,7 +15,7 @@ from realtime_subtitles.app.model_folder import remove_model
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.recognition import models
 from realtime_subtitles.speech.english_words import is_for_it
-from realtime_subtitles.speech.natural_voice import NaturalVoice
+from realtime_subtitles.speech.natural_voice import NaturalVoice, Saying
 from realtime_subtitles.speech.voices import Sound
 from realtime_subtitles.translation.languages import ENGLISH, same_language
 
@@ -44,6 +45,7 @@ class NaturalEnglish:
         self._letting_go: threading.Timer | None = None
         self._damaged: ModelNotReady | None = None  # found by the full check, though the sizes are right
         self._slow = 0
+        self._preparing = False
 
     def missing(self) -> ModelNotReady | None:
         """Its files, if they are not all on this PC: a quick look, by size."""
@@ -72,11 +74,22 @@ class NaturalEnglish:
     def sounds(self, sentence: str, spell_unknown: bool) -> str | None:
         return self._with_voice(lambda voice: voice.sounds(sentence, spell_unknown))
 
-    def part_of(self, sounds: str, ahead: float) -> tuple[str, str]:
-        return self._with_voice(lambda voice: voice.part_of(sounds, ahead))
+    def speak(self, saying: Saying, ahead: float) -> tuple[Sound, float]:
+        return self._with_voice(lambda voice: voice.speak(saying, ahead))
 
-    def speak(self, sounds: str, slowly: bool) -> tuple[Sound, float]:
-        return self._with_voice(lambda voice: voice.speak(sounds, slowly))
+    def prepare(self, text: str, language: str) -> None:
+        """A click may come: load it meanwhile, if it would read this. Returns at once."""
+        if self._voice is None and not self._preparing and self.reads(text, language):
+            self._preparing = True
+            threading.Thread(target=self._prepare, name="natural-voice-load", daemon=True).start()
+
+    def _prepare(self) -> None:
+        try:
+            self._with_voice(lambda voice: None)
+        except Exception as error:  # the reading meets it again, and goes on with Windows' voice
+            log_event("natural_voice_failed", error=type(error).__name__)
+        finally:
+            self._preparing = False
 
     def kept_up(self, well: bool) -> None:
         """How a reading went: one it kept up with clears the ones before, which a busy moment may have slowed. Beside

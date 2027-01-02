@@ -164,8 +164,10 @@ for language, words in ((done.language, done.text), (done.into, done.translation
 if voice := os.environ.get("NATURAL_VOICE"):
     from realtime_subtitles.app.natural_voice import NaturalEnglish
     from realtime_subtitles.recognition import models
+    from realtime_subtitles.speech import reader as reader_module
 
     models.model_dir = lambda spec: Path(voice)
+    reader_module.PATIENCE_SECONDS = 50.0  # a busy PC must not hand this over to Windows' voice: it is not what is tested
     reader = Reader(OwnVoice(), changes.put, lambda: None, open_player=QuietPlayer, natural=NaturalEnglish(True))
     reader.read("natural", text.split(" \u6591")[0], "en", slowly=False)  # the English phrase, before the Chinese one
     while changes.get(timeout=60.0) is not None:

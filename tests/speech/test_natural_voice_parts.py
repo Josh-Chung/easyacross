@@ -1,50 +1,108 @@
-"""In which parts the natural voice says a sentence: soon at first, then without a gap (docs/natural-voice.md F3)."""
+"""In which parts the natural voice says a sentence: soon, without a gap, sharing words (docs/natural-voice.md F3)."""
 
+from collections import OrderedDict
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
-from realtime_subtitles.speech.natural_voice import FIRST_SECONDS, MAKING, MOST_SOUNDS, NaturalVoice, breaks_before, seconds_of
+from realtime_subtitles.speech import natural_voice
+from realtime_subtitles.speech.natural_voice import (FIRST_SECONDS, MAKING, MOST_SOUNDS, SHARED_WORDS, SOUNDS_A_SECOND, STARTING,
+                                                     NaturalVoice, Saying, next_part)
 
 LONG = "wˈʌn tˈu θɹˈi fˈɔɹ fˈIv sˈɪks, " * 3 + "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv sˈɛvən ˈAt nˈIn ænd tˈɛn sˈɛvən ˈAt."
 
 
-@pytest.fixture
-def voice():
-    bare = object.__new__(NaturalVoice)
-    bare._soft, bare.making = breaks_before({"ænd"}), MAKING
-    return bare
-
-
-def parts(voice, sounds, ahead):
-    out = []
+def parts(sounds, ahead=None, making=MAKING, slowly=False):
+    """[(part, sounds shared with the one before, seconds of silence before it)], as an idle PC would make and play them
+    when ahead is None."""
+    out, begun, shared, waiting = [], False, 0, 0.0
+    a_second = SOUNDS_A_SECOND * (0.7 if slowly else 1)
     while sounds:
-        part, sounds = voice.part_of(sounds, ahead)
-        out.append(part)
+        part, sounds, next_shared = next_part(sounds, waiting if ahead is None else ahead, making, slowly, begun)
+        took = STARTING + making * len(part) / a_second
+        out.append((part, shared, max(0.0, took - waiting)))
+        waiting = max(0.0, waiting - took) + (len(part) - next_shared) / a_second
+        shared, begun = next_shared, True
     return out
 
 
-@pytest.mark.parametrize("sounds", [LONG, "wˈʌn.", "word " * 300 + "end.", "x" * 1000, "wˈʌn ænd " * 200 + "tˈu."])
+@pytest.mark.parametrize("sounds", [LONG, "wˈʌn.", "word " * 300 + "end.", "x" * 1000, "wˈʌn ænd " * 200 + "tˈu.", "x" * 390 + " y" * 90])
 @pytest.mark.parametrize("ahead", [0.0, 3.0, 30.0])
-def test_nothing_is_lost_and_no_part_is_more_than_the_model_takes(voice, sounds, ahead):
-    cut = parts(voice, sounds, ahead)
-    assert " ".join(cut).replace(" ", "") == sounds.replace(" ", "") and all(0 < len(part) <= MOST_SOUNDS for part in cut)
+def test_nothing_is_lost_and_no_part_is_more_than_the_model_takes(sounds, ahead):
+    said = ""
+    for part, shared, _ in parts(sounds, ahead):
+        assert 0 < len(part) <= MOST_SOUNDS and (not shared or said.endswith(part[:shared]))
+        said += part[shared:]
+    assert said.replace(" ", "") == sounds.replace(" ", "")
 
 
-def test_a_short_sentence_stays_whole_and_a_long_one_begins_short_at_a_comma(voice):
-    assert voice.part_of("wˈʌn tˈu, θɹˈi.", 0.0) == ("wˈʌn tˈu, θɹˈi.", "")
-    first, rest = voice.part_of(LONG, 0.0)
-    assert first.endswith(",") and seconds_of(first) <= FIRST_SECONDS and rest
+def test_a_short_sentence_stays_whole():
+    assert next_part("wˈʌn tˈu, θɹˈi.", 0.0, MAKING, False, False) == ("wˈʌn tˈu, θɹˈi.", "", 0)
 
 
-def test_the_more_sound_is_waiting_the_longer_the_next_part(voice):
-    assert len(voice.part_of(LONG, 0.0)[0]) < len(voice.part_of(LONG, 3.0)[0]) < len(voice.part_of(LONG, 30.0)[0]) == len(LONG)
+def test_a_long_one_shares_whole_words():
+    part, rest, shared = next_part(LONG, 0.0, MAKING, False, False)
+    assert shared and len(part[-shared:].split()) >= SHARED_WORDS and rest.startswith(part[-shared:]) and part[-shared - 1] == " "
 
 
-def test_on_a_busier_pc_the_parts_are_shorter(voice):
-    idle = voice.part_of(LONG, 3.0)[0]
-    voice.making = 1.2
-    assert len(voice.part_of(LONG, 3.0)[0]) < len(idle)
+@pytest.mark.parametrize("lasts", range(2, 16))
+@pytest.mark.parametrize("slowly", [False, True])
+def test_on_an_idle_pc_it_starts_soon_and_has_no_gap(lasts, slowly):
+    """lasts: the sentence's seconds. A longer one can fall behind: every part says a second twice."""
+    made = parts("sˈɛvən ˈAt nˈIn " * round(lasts * SOUNDS_A_SECOND * (0.7 if slowly else 1) / 16) + "tˈɛn.", slowly=slowly)
+    assert made[0][2] <= STARTING + MAKING * (FIRST_SECONDS + 2.0)
+    assert all(silence < 0.2 for _, _, silence in made[1:])
 
 
-def test_without_a_comma_it_breaks_before_a_joining_word(voice):
-    first, rest = voice.part_of("sˈɛvən ˈAt nˈIn tˈɛn sˈɛvən ænd ɪlˈɛvən twˈɛlv sˈɛvən ˈAt nˈIn tˈɛn sˈɛvən ˈAt sˈɛvən.", 0.0)
-    assert first.endswith("sˈɛvən") and rest.startswith("ænd")
+def test_the_more_sound_is_waiting_the_longer_the_next_part():
+    assert len(next_part(LONG, 0.0, MAKING, False, True)[0]) < len(next_part(LONG, 4.0, MAKING, False, True)[0]) < len(LONG)
+    assert next_part(LONG, 30.0, MAKING, False, True)[0] == LONG
+
+
+def test_on_a_busier_pc_the_parts_are_shorter():
+    assert len(next_part(LONG, 4.0, 1.2, False, True)[0]) < len(next_part(LONG, 4.0, MAKING, False, True)[0])
+
+
+@pytest.fixture
+def voice(monkeypatch):
+    """A voice with a model that hums for as long as the sounds last."""
+    bare, asked = object.__new__(NaturalVoice), []
+
+    def generate(text, how):
+        asked.append("".join(map(chr, how.phoneme_codepoints[0])))
+        length = round(24000 * len(asked[-1]) / SOUNDS_A_SECOND)
+        return SimpleNamespace(samples=0.2 * np.sin(np.arange(length) / 20), sample_rate=24000)
+
+    bare._tts, bare._sherpa = SimpleNamespace(generate=generate), SimpleNamespace(GenerationConfig=SimpleNamespace)
+    bare._made, bare.making = OrderedDict(), MAKING
+    return bare, asked
+
+
+def say(voice, sounds, slowly=False):
+    saying, lasted = Saying(sounds, slowly), 0.0
+    while saying.rest:
+        lasted += voice.speak(saying, lasted)[0].seconds
+    return lasted
+
+
+def test_heard_again_it_is_not_made_again(voice):
+    one, asked = voice
+    first = say(one, LONG)
+    count = len(asked)
+    assert count > 1 and say(one, LONG) == first and len(asked) == count
+    say(one, LONG, slowly=True)
+    assert len(asked) > count
+
+
+def test_only_the_last_minute_is_kept(voice, monkeypatch):
+    one, asked = voice
+    monkeypatch.setattr(natural_voice, "KEPT_SECONDS", 5)
+    for number in range(20):
+        say(one, f"wˈʌn tˈu {number}.")
+    assert 1 <= len(one._made) < 10
+
+
+def test_the_shared_words_are_said_once(voice):
+    one, _ = voice
+    assert say(one, LONG) == pytest.approx(len(LONG) / SOUNDS_A_SECOND + natural_voice.PAUSE_SECONDS, abs=1.0)

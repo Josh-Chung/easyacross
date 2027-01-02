@@ -29,7 +29,7 @@ class ReadAloud(QObject):
     slowly_asked = Signal(bool)  # a click on Slow: the setting to keep
     failed = Signal(str)  # words for the user
     voice_offered = Signal(str)  # the natural voice, in this window
-    voice_refused = Signal()  # No, thanks: the setting to keep
+    voice_refused = Signal()  # Don't ask again: the setting to keep
     download_asked = Signal()  # of the natural voice
     _failed_there = Signal()  # from the reader's thread
 
@@ -62,6 +62,15 @@ class ReadAloud(QObject):
 
     def is_reading(self, key: Key) -> bool:
         return self._reader.key == key
+
+    def is_silent(self, key: Key) -> bool:
+        """It is being read, and nothing is heard of it yet."""
+        return self.is_reading(key) and self._reader.silent
+
+    def coming_near(self, text: str, language: str) -> None:
+        """The mouse or the keyboard has reached its button: the natural voice may load meanwhile."""
+        if self._natural is not None:
+            self._natural.prepare(text, language)
 
     def toggle(self, key: Key, text: str, language: str) -> None:
         """A click on a text's button: read it, or stop it if it is the one being read."""

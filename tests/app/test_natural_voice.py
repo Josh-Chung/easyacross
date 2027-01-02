@@ -1,5 +1,6 @@
 """The natural voice's holder: ready or not, loaded late, let go of, rested, deleted (docs/natural-voice.md F2, F3, F5)."""
 
+import threading
 import time
 
 import pytest
@@ -45,6 +46,19 @@ def test_loaded_once_at_the_first_reading_and_let_go_of_when_idle(here):
     assert natural._voice is None
     natural.sounds("c", False)
     assert loads == [1, 1]
+    natural.close()
+
+
+def test_it_loads_when_a_click_is_near_and_only_for_what_it_reads(here):
+    loads, loaded = [], threading.Event()
+    natural = NaturalEnglish(True, lambda: loads.append(1) or loaded.set() or Voice())
+    natural.prepare("你好", "zh-Hans"), natural.prepare("Bonjour", "fr")
+    natural.on = False
+    natural.prepare("Hello", "en")
+    assert not loaded.wait(0.1)
+    natural.on = True
+    natural.prepare("Hello", "en"), natural.prepare("Hello", "en")
+    assert loaded.wait(5) and natural.sounds("a", False) == "a" and loads == [1]
     natural.close()
 
 

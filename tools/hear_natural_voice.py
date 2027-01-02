@@ -18,10 +18,11 @@ from realtime_subtitles.app.natural_voice import load_voice
 from realtime_subtitles.recognition import models
 from realtime_subtitles.recognition.sherpa_engine import load_whole_sentence
 from realtime_subtitles.speech.english_numbers import written_out
+from realtime_subtitles.speech.natural_voice import Saying
 
 SENTENCES = Path(__file__).parents[1] / "tests" / "fixtures" / "natural_voice_sentences.txt"
 GROUP = 20
-AHEAD = 1.5  # seconds of sound waiting, as in the middle of a reading
+AHEAD = 2.0  # seconds of sound waiting, as in the middle of a reading
 
 
 def words(text: str) -> list[str]:
@@ -32,10 +33,9 @@ def say(voice, sentence: str) -> tuple[np.ndarray, int] | None:
     sounds = voice.sounds(sentence, False)
     if sounds is None:
         return None
-    made, ahead = [], 0.0
-    while sounds:
-        part, sounds = voice.part_of(sounds, ahead)
-        made.append(voice.speak(part, False)[0])
+    made, ahead, saying = [], 0.0, Saying(sounds)
+    while saying.rest:
+        made.append(voice.speak(saying, ahead)[0])
         ahead = AHEAD
     return np.concatenate([np.frombuffer(one.samples, "<i2") for one in made]).astype(np.float32) / 32768, made[0].rate
 

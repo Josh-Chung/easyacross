@@ -6,6 +6,7 @@ import time
 import pytest
 
 from realtime_subtitles.pipeline.own_voice import OwnVoice
+from realtime_subtitles.speech import reader as reader_module
 from realtime_subtitles.speech.reader import Reader
 from realtime_subtitles.speech.voices import Sound, Voice
 
@@ -24,16 +25,14 @@ class Natural:
         self.spelled.append(spell_unknown)
         return sentence if spell_unknown or "Kubernetes" not in sentence else None
 
-    def part_of(self, sounds, ahead):
-        first, _, rest = sounds.partition(", ")
-        return (first + ",", rest) if rest else (sounds, "")
-
-    def speak(self, sounds, slowly):
+    def speak(self, saying, ahead):
+        first, _, saying.rest = saying.rest.partition(", ")
+        sounds = first + "," if saying.rest else first
         self.speaking.set()
         if self.fail_on and self.fail_on in sounds:
             raise OSError("no natural voice today")
         time.sleep(min(self.making, 2.0))
-        self.said.append((sounds, slowly))
+        self.said.append((sounds, saying.slowly))
         return Sound(b"\1\0" * int(24000 * self.lasts), 24000, 1, 16), self.making
 
     def kept_up(self, well):
@@ -96,6 +95,16 @@ def test_english_is_read_by_the_natural_voice_part_by_part():
     assert len(players) == 1 and players[0].rate == 24000
 
 
+def test_it_says_when_it_is_first_heard():
+    natural, told = Natural(making=0.3), []
+    reader = Reader(OwnVoice(), lambda key: told.append((key, reader.silent)), lambda: None, Windows(), lambda sound: Player([], sound),
+                    natural)
+    reader.read("a", "One, two.", "en", False)
+    assert natural.speaking.wait(5) and reader.silent
+    reader._thread.join(10)
+    assert told == [("a", True), ("a", False), (None, False)]
+
+
 def test_a_sentence_it_cannot_say_goes_whole_to_windows_in_its_place():
     natural = Natural()
     order, by_windows, players, failures, _ = read("First one. Kubernetes, and more. Last one.", natural)
@@ -133,6 +142,33 @@ def test_a_long_reading_it_keeps_up_with_is_told_too():
     natural = Natural(lasts=1.1)
     read("One. Two.", natural)
     assert (natural.slow_told, natural.well_told) == (0, 1)
+
+
+def test_when_nothing_is_heard_for_too_long_windows_reads_it_all(monkeypatch):
+    monkeypatch.setattr(reader_module, "PATIENCE_SECONDS", 0.2)
+    natural = Natural(making=1.0)
+    order, by_windows, _, failures, _ = read("One. Two.", natural)
+    assert set(order) == {"windows"} and "".join(by_windows) == "One. Two." and natural.slow_told == 1 and failures == []
+
+
+def test_a_silence_in_the_middle_is_not_waited_out_either(monkeypatch):
+    monkeypatch.setattr(reader_module, "PATIENCE_SECONDS", 0.3)
+    natural = Natural()
+    speak = natural.speak
+
+    def slower_each_time(saying, ahead):
+        natural.making = 1.5 if natural.said else 0.0
+        return speak(saying, ahead)
+
+    natural.speak = slower_each_time
+    order, by_windows, _, failures, _ = read("One, two. Three.", natural)
+    assert order[0] == "natural" and "".join(by_windows) == "One, two. Three." and failures == []  # twice rather than never
+
+
+def test_without_a_windows_voice_it_is_waited_for(monkeypatch):
+    monkeypatch.setattr(reader_module, "PATIENCE_SECONDS", 0.1)
+    order, _, _, failures, _ = read("One.", Natural(making=0.4), Windows(english=False))
+    assert order == ["natural"] and failures == []
 
 
 def test_a_stop_while_it_is_still_making_sound_is_at_once():

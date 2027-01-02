@@ -35,6 +35,9 @@ class Natural:
     def missing(self):
         return ModelNotReady(models.voice_model(), models.default_root(), ["model.onnx: missing"]) if self.now == NOT_DOWNLOADED else None
 
+    def prepare(self, text, language):
+        pass
+
     def downloaded(self):
         self.now = READY
 
@@ -111,6 +114,17 @@ def test_the_first_english_reading_reads_and_offers_once(bench):
     one.popup.read_selected.click()
     assert not one.offered  # once each run; closing was no answer
     assert one.controller.kept == [] and one.controller.needed == []  # nothing downloaded, nothing kept
+
+
+def test_the_offer_stands_apart_and_says_what_each_button_does(bench):
+    """Josh, 2027-01-02: a line in the color of the text that was read was not clear."""
+    one = bench()
+    one.popup.read_selected.click()
+    offer = one.popup.voice_offer
+    assert "border:" in offer.styleSheet() and offer.question.text().endswith("?")
+    assert all(fact in offer.line.words for fact in ("free", "once", "without internet"))
+    assert offer.download.text() == "Download voice..." and offer.no.text() == "Don't ask again"
+    assert "Settings" in offer.no.toolTip() == offer.no.accessibleDescription()
 
 
 def test_no_is_kept_and_nothing_is_asked_again(bench):

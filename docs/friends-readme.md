@@ -406,7 +406,8 @@ the popup shows the text and its translation. **Esc** or a right-click cancels.
   window from other programs.
 
 **Hear it:** click the speaker button beside the text or its translation, in
-the popup or in **Lookups...**. Click it again to stop. **Slow** reads more
+the popup or in **Lookups...**. Three dots on the button mean the sound is on its
+way. Click it again to stop. **Slow** reads more
 slowly, and the app remembers it.
 
 - The voices are Windows' own, on your PC: the text goes nowhere for this, and

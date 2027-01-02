@@ -2,18 +2,22 @@
 
 It is handed the sounds to say (english_words.py), never the text: the
 library leaves a word it does not know out without a word. Making speech takes
-about two thirds of the time it lasts, so a text is made in parts: a short one
-first, so it starts soon, then each as long as the sound still waiting allows
-(part_of). Nothing is played or written here.
+about two thirds of the time it lasts, so a long sentence is made in parts,
+each as long as the sound still waiting allows (next_part). Two parts share a
+few words, and joining.py hides the change inside them. What was made last is
+kept in memory for hearing it again. Nothing is played or written here.
 """
 
-import re
 import time
+from bisect import bisect_left, bisect_right
+from collections import OrderedDict
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from realtime_subtitles.speech.english_words import EnglishWords, read_list
+from realtime_subtitles.speech.joining import join
 from realtime_subtitles.speech.voices import SLOW_RATE, Sound
 
 SPEAKER = 3  # af_heart, the one Josh chose by ear (2027-01-02)
@@ -21,23 +25,47 @@ THREADS = 2  # four gain a seventh and take the cores a session needs (measured 
 LOUDER = 1.33  # 2.5 dB: as loud as Windows' voice (measured 2027-01-02)
 PAUSE_SECONDS = 0.35  # after a sentence: the voice leaves 0.1 s of its own
 SOUNDS_A_SECOND = 17  # of speech, about
-FIRST_SECONDS = 2.2  # the longest first part: it takes about 1.5 s to make
 MAKING = 0.7  # seconds to make one second of speech on an idle PC; beside a session it can take 1.0 (measured 2027-01-02)
-LEAST_SECONDS = 1.0  # a shorter part sounds cut off
+STARTING = 0.3  # seconds each part takes besides
+FIRST_SECONDS = 3.5  # the most a first part gives before the shared words: with less, a long sentence runs dry
+LEAST_SECONDS = 1.5  # what a later part gives at least
+SHARED_SECONDS, SHARED_WORDS = 1.0, 2  # said by both parts, at least
 MOST_SOUNDS = 400  # the model takes 510 at most
-_MARK = re.compile(r"(?<=[,;:—.!?]) ")
-_BEFORE = ("and but or because that which who when while if with for in on at from by than as into about after before "
-           "whether until since without through where how so to of is are was were has have had will would can could should must").split()
+KEPT_SECONDS = 60  # of speech, to hear again at once; 6 MB
 
 
-def seconds_of(sounds: str) -> float:
-    """About how long it takes to say them, at the normal speed."""
-    return len(sounds) / SOUNDS_A_SECOND
+@dataclass
+class Saying:
+    """A sentence on its way: what is still to be made, and the end of the last part, kept back for the join."""
+
+    rest: str
+    slowly: bool = False
+    shared: int = 0  # so many of the rest's first sounds were said by the last part too
+    held: np.ndarray | None = None
 
 
-def breaks_before(said: set[str]) -> re.Pattern:
-    """The places before one of these words, where a speaker may take a breath."""
-    return re.compile(rf" (?=(?:{'|'.join(map(re.escape, sorted(filter(None, said), key=len, reverse=True)))}) )")
+def next_part(sounds: str, ahead: float, making: float, slowly: bool, begun: bool) -> tuple[str, str, int]:
+    """(the part to make now, the rest, how many sounds both have), with ahead seconds of sound still to be played.
+    begun: it goes on with a sentence, where a gap is heard most."""
+    a_second = SOUNDS_A_SECOND * (SLOW_RATE if slowly else 1.0)
+    whole = len(sounds) / a_second
+    alone = min((STARTING + making * whole) / (1 + making), FIRST_SECONDS)  # so much first, and the rest is ready in time
+    give, most = LEAST_SECONDS if begun else alone, (ahead - STARTING) / making
+    if len(sounds) <= MOST_SOUNDS and whole <= max(most, give + 1.5 * SHARED_SECONDS):
+        return sounds, "", 0
+    spaces = [place for place, sound in enumerate(sounds) if sound == " "]
+    last = bisect_right(spaces, min(most * a_second, MOST_SOUNDS)) - 1  # the part ends here, and is shared from first
+    first = min(last - SHARED_WORDS, bisect_right(spaces, spaces[last] - SHARED_SECONDS * a_second) - 1) if last >= 0 else -1
+    if first < 0 or spaces[first] < give * a_second:  # too little that is new: longer, though the sound may end before it
+        first = bisect_left(spaces, give * a_second)
+        last = max(first + SHARED_WORDS, bisect_left(spaces, (spaces[first] if first < len(spaces) else 0) + SHARED_SECONDS * a_second))
+    if last < len(spaces) and spaces[last] <= MOST_SOUNDS:
+        return sounds[:spaces[last]], sounds[spaces[first] + 1:], spaces[last] - spaces[first] - 1
+    if len(sounds) <= MOST_SOUNDS:
+        return sounds, "", 0
+    place = sounds.rfind(" ", 1, MOST_SOUNDS)  # words too long to share
+    place = MOST_SOUNDS if place < 0 else place
+    return sounds[:place], sounds[place:].lstrip(" "), 0
 
 
 class NaturalVoice:
@@ -49,7 +77,7 @@ class NaturalVoice:
         self._sherpa = sherpa_onnx
         self.making = MAKING  # as it goes now
         self._words = EnglishWords(read_list(words))
-        self._soft = breaks_before({self._words.sounds(word)[0] for word in _BEFORE} | {"tə", "tʊ"})
+        self._made: OrderedDict[tuple, tuple] = OrderedDict()  # by what was still to be said: the part that was made then
         kokoro = sherpa_onnx.OfflineTtsKokoroModelConfig(model=str(model), voices=str(voices), tokens=str(tokens), lexicon=str(words))
         self._tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(
             model=sherpa_onnx.OfflineTtsModelConfig(kokoro=kokoro, num_threads=THREADS)))
@@ -59,34 +87,38 @@ class NaturalVoice:
         said, unknown = self._words.sounds(sentence, spell_unknown)
         return None if unknown else said
 
-    def part_of(self, sounds: str, ahead: float) -> tuple[str, str]:
-        """(the part to make now, the rest), with ahead seconds of sound still to be played."""
-        most = max(FIRST_SECONDS, ahead / self.making)
-        if seconds_of(sounds) <= most + LEAST_SECONDS / 2 and len(sounds) <= MOST_SOUNDS:
-            return sounds, ""
-        marks, words = ([found.start() for found in breaks.finditer(sounds)
-                         if seconds_of(sounds[:found.start()]) >= LEAST_SECONDS
-                         and seconds_of(sounds[found.end():]) >= LEAST_SECONDS] for breaks in (_MARK, self._soft))
-        place = next((max(fitting) for places in (marks, words)
-                      if (fitting := [place for place in places if seconds_of(sounds[:place]) <= most])), None)
-        place = place or min(marks + words, default=len(sounds))  # too long for most, yet sooner than the whole
-        if place > MOST_SOUNDS:
-            place = sounds.rfind(" ", 1, MOST_SOUNDS)
-            place = MOST_SOUNDS if place < 0 else place
-        return sounds[:place], sounds[place:].lstrip(" ")
+    def speak(self, saying: Saying, ahead: float) -> tuple[Sound, float]:
+        """(saying's next piece of sound, the seconds it took to make), with ahead seconds of sound still to be played."""
+        part, rest, shared, samples, rate, took = self._part(saying, ahead)
+        if saying.held is not None:
+            samples = join(saying.held, samples, rate, saying.shared / len(part) * len(samples) / rate)
+        saying.held = None
+        if shared:
+            back = len(samples) - round((shared / len(part) * len(samples) / rate * 1.25 + 0.15) * rate)
+            samples, saying.held = samples[:back], samples[back:]
+        saying.rest, saying.shared = rest, shared
+        pause = round(rate * PAUSE_SECONDS / (SLOW_RATE if saying.slowly else 1.0)) if not rest and part[-1] in ".!?" else 0
+        pcm = (np.clip(samples * LOUDER, -1.0, 1.0) * 32767).astype("<i2").tobytes() + b"\0\0" * pause
+        return Sound(pcm, rate, 1, 16), took
 
-    def speak(self, sounds: str, slowly: bool) -> tuple[Sound, float]:
-        """(the sound, the seconds it took to make)."""
+    def _part(self, saying: Saying, ahead: float) -> tuple:
+        """(part, rest, shared, samples, rate, seconds it took): made now, or as it was when it was last heard."""
+        asked = saying.rest, saying.slowly, saying.shared
+        if asked in self._made:
+            self._made.move_to_end(asked)
+            return self._made[asked]
         began = time.perf_counter()
+        part, rest, shared = next_part(saying.rest, ahead, self.making, saying.slowly, saying.held is not None)
         how = self._sherpa.GenerationConfig()
-        how.sid, how.speed = SPEAKER, SLOW_RATE if slowly else 1.0
-        how.phoneme_codepoints = [[ord(sound) for sound in sounds]]
+        how.sid, how.speed = SPEAKER, SLOW_RATE if saying.slowly else 1.0
+        how.phoneme_codepoints = [[ord(sound) for sound in part]]
         made = self._tts.generate("", how)
-        samples = np.asarray(made.samples, dtype=np.float32)
+        samples, rate = np.asarray(made.samples, dtype=np.float32), made.sample_rate
         if not samples.size:
             raise OSError("the natural voice gave no sound")
-        pause = round(made.sample_rate * PAUSE_SECONDS / how.speed) if sounds[-1] in ".!?" else 0
-        pcm = (np.clip(samples * LOUDER, -1.0, 1.0) * 32767).astype("<i2").tobytes() + b"\0\0" * pause
         took = time.perf_counter() - began
-        self.making = max(MAKING, (self.making + took * made.sample_rate / samples.size) / 2)
-        return Sound(pcm, made.sample_rate, 1, 16), took
+        self.making = max(MAKING, (self.making + took * rate / samples.size) / 2)
+        self._made[asked] = part, rest, shared, samples, rate, took
+        while sum(len(one[3]) / one[4] for one in self._made.values()) > KEPT_SECONDS and len(self._made) > 1:
+            self._made.popitem(last=False)
+        return self._made[asked]

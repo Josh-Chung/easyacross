@@ -20,6 +20,7 @@ from realtime_subtitles.audio.core_audio import com_apartment
 from realtime_subtitles.infra.log import log_event
 from realtime_subtitles.pipeline.own_voice import OwnVoice
 from realtime_subtitles.speech.english_words import sentences
+from realtime_subtitles.speech.natural_voice import Saying
 from realtime_subtitles.speech.player import WaveOut
 from realtime_subtitles.speech.voices import Sound, Voice, WindowsVoices, voice_for
 
@@ -28,6 +29,7 @@ FULL_ENOUGH = 60  # a piece this long ends with its sentence
 AHEAD = 2  # pieces handed to the player at a time: one playing, one to follow without a gap
 POLL_SECONDS = 0.02
 STUCK_SECONDS = 5.0  # past its length, a sound that has not ended never will: its output is gone
+PATIENCE_SECONDS = 8.0  # of silence, and Windows' voice reads the sentence: loading and a first part take 7
 JUDGED_AFTER = 2.0  # seconds of natural speech before the PC is called too slow for it
 _SENTENCE = re.compile(r".+?(?:[.!?]+(?=\s)|[。！？；\n])\s*|.+", re.DOTALL)
 
@@ -54,18 +56,23 @@ class _Stopped(Exception):
     """The reading was stopped while its next sound was being made."""
 
 
+class _TooLate(Exception):
+    """The natural voice is still silent, and the user has waited long enough."""
+
+
 class Reader:
     """Asked from the GUI thread; changed, failed and voices_changed are called from its own threads."""
 
     def __init__(self, own_voice: OwnVoice, changed: Callable[[Hashable | None], None], failed: Callable[[], None],
                  voices=None, open_player: Callable[[Sound], WaveOut] = WaveOut, natural=None):
-        """natural: the app's NaturalEnglish; without one, Windows' voices read everything. changed(key): that text is being read; changed(None): none is. A caller that hears of it later looks at key."""
+        """natural: the app's NaturalEnglish; without one, Windows' voices read everything. changed(key): that text is being read, told again when it is first heard; changed(None): none is. A caller that hears of it later looks at key."""
         self._own_voice, self._changed, self._failed = own_voice, changed, failed
         self._voices, self._open_player, self._natural = voices or WindowsVoices(), open_player, natural
         self.voices_changed: Callable[[], None] = lambda: None
         self._installed: tuple[list[Voice], str] = ([], "")
         self._lock = threading.Lock()
         self.key: Hashable | None = None  # the text being read now
+        self.silent = False  # a reading has begun, and nothing is heard of it yet
         self._stop: threading.Event | None = None  # the newest reading's, while it runs
         self._thread: threading.Thread | None = None
 
@@ -95,7 +102,7 @@ class Reader:
             before, self._stop = self._thread, stop
             self._thread = threading.Thread(target=self._run, args=(before, stop, text, language, slowly),
                                             name="read-aloud", daemon=True)
-            self.key = key
+            self.key, self.silent = key, True
             self._thread.start()
         self._changed(key)
 
@@ -128,6 +135,7 @@ class Reader:
             newest = self._stop is stop
             if newest:
                 self._stop = self.key = None
+                self.silent = False
         if newest:
             self._changed(None)
         if outcome == FAILED:
@@ -153,12 +161,22 @@ class Reader:
                 if not self._wait_until_fewer(AHEAD, player, stop, ends):
                     return STOPPED
                 player.play(sound.samples)
+                self._heard(stop)
                 ends = max(ends, time.monotonic()) + sound.seconds
             return FINISHED if player is None or self._wait_until_fewer(1, player, stop, ends) else STOPPED
         finally:
             if player is not None:
                 player.close()
             self._own_voice.ended()
+
+    def _heard(self, stop: threading.Event) -> None:
+        with self._lock:
+            first = self.silent and self._stop is stop
+            if first:
+                self.silent = False
+                key = self.key
+        if first:
+            self._changed(key)
 
     def _sounds(self, stop: threading.Event, text: str, language: str, slowly: bool, ahead: Callable[[], float]) -> Iterator[Sound]:
         """text as sound, whole and in order, each sentence by the voice that can say it."""
@@ -168,16 +186,25 @@ class Reader:
             raise OSError("no voice for this language")
         self._own_voice.coming()
         made = lasted = 0.0
+
+        def latest() -> float:
+            return time.monotonic() + ahead() + PATIENCE_SECONDS if voice is not None else float("inf")
+
+        patient_until = latest()  # the first wait is counted from the click, loading and all
         for sentence in sentences(text) if natural is not None else ():
             try:
-                sounds = self._aside(stop, partial(natural.sounds, sentence, voice is None))
-                while sounds:
-                    part, sounds = natural.part_of(sounds, ahead())
-                    sound, seconds = self._aside(stop, partial(natural.speak, part, slowly))
+                sounds = self._aside(stop, partial(natural.sounds, sentence, voice is None), patient_until)
+                saying = Saying(sounds or "", slowly)
+                while saying.rest:
+                    sound, seconds = self._aside(stop, partial(natural.speak, saying, ahead()), patient_until)
                     made, lasted = made + seconds, lasted + sound.seconds
                     yield sound
+                    patient_until = latest()
             except _Stopped:
                 raise
+            except _TooLate:
+                natural.kept_up(False)
+                break
             except Exception as error:  # Windows' voice reads from this sentence on: twice is better than never
                 log_event("natural_voice_failed", error=type(error).__name__)
                 break
@@ -200,8 +227,8 @@ class Reader:
             yield self._voices.speak(piece, voice, slowly)
 
     @staticmethod
-    def _aside(stop: threading.Event, work: Callable):
-        """What work() gives, made on a thread of its own, so that a stop does not wait for it."""
+    def _aside(stop: threading.Event, work: Callable, latest: float):
+        """What work() gives, made on a thread of its own, so that a stop does not wait for it, nor anyone past latest."""
         done, result = threading.Event(), []
 
         def run() -> None:
@@ -216,6 +243,8 @@ class Reader:
         while not done.wait(POLL_SECONDS):
             if stop.is_set():
                 raise _Stopped
+            if time.monotonic() > latest:
+                raise _TooLate
         value, error = result[0]
         if error is not None:
             raise error

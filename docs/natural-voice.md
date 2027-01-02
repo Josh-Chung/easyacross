@@ -33,15 +33,21 @@ Josh's choices (2027-01-02):
 4. **No word is ever left out silently.** Numbers, dates, prices, percent signs,
    short forms such as ETF, and words such as "John's" are read. A sentence with
    a word the natural voice cannot say is read whole by Windows' voice.
-5. **It starts soon:** within about 1.5 seconds on Josh's PC once the voice is
-   loaded, and then reads without gaps. The first reading after the app starts
-   may take about 3 seconds more.
+5. **It starts soon:** a short sentence within about 2 seconds on Josh's PC once the
+   voice is loaded, a long one within about 3.5, and then it reads without gaps. The
+   first reading after the app starts may take about 3 seconds more. (It was 1.5
+   seconds. Josh heard the joins between parts, compared five ways by ear, and took
+   the later start for joins that cannot be heard, 2027-01-02.)
 6. **It always reads something.** If the natural voice is missing, damaged or
    fails, Windows' voice reads instead. Where Windows has no English voice, the
    natural voice alone makes the button work.
 7. **Everything read aloud does today stays:** only a click reads, the same button
    stops it at once, Slow works, and a session never hears the voice.
 8. **The text stays on the PC.** After the download it needs no internet.
+
+9. **The wait is comfortable** (Josh, 2027-01-02): the button shows at once that the
+   sound is on its way, a click cancels, hearing the same again is immediate, and
+   nobody waits longer than 8 seconds.
 
 ### Success criteria
 
@@ -163,10 +169,16 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
 
 - Each sentence goes to the natural voice, or to Windows' when it has an unknown
   word or the natural voice fails. The order never changes.
-- A sentence is made in parts: the first lasts about 2 seconds, so the voice starts
-  soon; each later one is as long as the sound still waiting allows, so there is no
-  gap. A part ends at a comma, or else before a word such as "and", "that" or "to".
-  (The plan, a short first piece and then the whole rest, left a gap of 2.5 s.)
+- A long sentence is made in parts, each as long as the sound still waiting allows, so
+  there is no gap. **Two parts share about a second of words** (Josh's idea,
+  2027-01-02), and the sound changes from one to the other inside them, where they are
+  most alike in sound and pitch (`speech/joining.py`). Plain cuts could be heard: 0.15 s
+  of silence, and a pitch that began again, from 180 to 224 Hz in one sentence.
+- **The wait** is shown by three dots on the button, which fill in turn until the first
+  sound; only then comes the stop sign. The voice is loaded when the mouse or the Tab
+  key reaches the button. The last minute of speech stays in memory, never on disk, so
+  a repeat starts at once. After 8 seconds of silence, at
+  the start or later, Windows' voice reads the sentence.
 - Without a Windows English voice, an unknown word is said letter by letter.
 - **A PC too slow:** when making the speech so far took longer than it lasts, the rest of
   that text is read by Windows' voice. After three such readings in a row, those during a session left out, the natural voice
@@ -179,10 +191,12 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
 **F4. The offer**
 
 - The first click beside English text reads it with Windows' voice, and the same
-  window shows a line: "A more natural English voice is available (360 MB).", with
-  **Download** and **No, thanks**. Closing the window is not an answer: the line
-  comes again at the next reading, once each time the app runs.
-- **Download** uses the app's own download: size first, progress, cancel, go on
+  window asks in a box of its own: "Hear English in a more natural voice?", then that
+  it is free, downloaded once (360 MB), and reads on this PC without internet. The
+  buttons are **Download voice...** and **Don't ask again**. Closing the window is not
+  an answer: the question comes again at the next reading, once each time the app
+  runs. (A single line with Download and No, thanks was not clear: Josh, 2027-01-02.)
+- **Download voice...** uses the app's own download: size first, progress, cancel, go on
   where it stopped, each file checked against its SHA-256. The files live in the
   speech models' folder, and the uninstaller removes them.
 - If Windows has no English voice, the speaker button offers the download instead
@@ -209,10 +223,15 @@ the Settings Contract, the data flow diagram, the license record and notices (B5
 
 ### What was measured once built
 
-Josh's PC, 2027-01-02, the real voice and reader, into a player that keeps quiet:
+Josh's PC, 2027-01-02, the real voice and reader, into a player that keeps quiet.
+The start times and pauses are from before the parts shared words:
 
 - **Start, no session:** 0.9 to 1.2 s; with Slow, 1.7 s; the first reading, with the
   loading, about 4 s. No gaps.
+- **Since the parts share words (2027-01-03, no session):** long sentences start in 2.4
+  to 2.6 s, with Slow in 3.0 s, a repeat in 0.01 s, without a gap inside a sentence;
+  between a short sentence and a long one, up to 1.1 s. On a PC another program keeps
+  at 100%, the 8 seconds of patience are reached. Not measured beside a session yet.
 - **Beside a session with both sources talking:** 1.2 to 3.2 s, and now and then a
   pause of up to 1.4 s between two parts. The session kept every target while the
   voice read without a break for 3 minutes: words in time 100%, lines 97%, CPU 31%,
