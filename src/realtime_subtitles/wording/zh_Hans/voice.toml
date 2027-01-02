@@ -9,7 +9,7 @@
 "Takes the natural voice off this PC, after asking" = "确认后，从这台电脑上删除自然语音"
 "Not downloaded: Windows' voice reads." = "尚未下载：由 Windows 的语音朗读。"
 "Downloaded." = "已下载。"
-"This PC could not keep up with it, so Windows' voice reads until the app is opened again." = "这台电脑跟不上它的速度，所以在重新打开软件之前，由 Windows 的语音朗读。"
+"This PC could not keep up with it just now, so Windows' voice reads for the next ten minutes." = "这台电脑刚才跟不上它的速度，所以接下来十分钟由 Windows 的语音朗读。"
 "Delete the natural English voice?" = "删除自然英语语音？"
 "Its files leave this PC ({size}), and Windows' voice reads English again. You can download it again at any time." = "它的文件（{size}）会从这台电脑上删除，之后由 Windows 的语音朗读英语。你可以随时重新下载。"
 "Some of the voice's files could not be deleted." = "语音的部分文件无法删除。"

@@ -2,7 +2,7 @@
 its files are on this PC, loading it when the
 first reading is near, and letting go of it after ten minutes without one.
 
-On a PC too slow for it, it rests until the app is opened again. The log gets times and kinds of errors, never the
+On a PC too slow for it, it rests for ten minutes, then tries again. The log gets times and kinds of errors, never the
 text (B1).
 """
 
@@ -21,6 +21,7 @@ from realtime_subtitles.translation.languages import ENGLISH, same_language
 
 KEEP_SECONDS = 600.0
 SLOW_READINGS = 3  # this many readings in a row it could not keep up with, and it rests
+REST_SECONDS = 600.0  # then one more such reading is enough
 NOT_DOWNLOADED, READY, TOO_SLOW = "not downloaded", "ready", "too slow"
 
 
@@ -44,7 +45,7 @@ class NaturalEnglish:
         self._voice: NaturalVoice | None = None
         self._letting_go: threading.Timer | None = None
         self._damaged: ModelNotReady | None = None  # found by the full check, though the sizes are right
-        self._slow = 0
+        self._slow, self._rests_until = 0, 0.0
         self._preparing = False
 
     def missing(self) -> ModelNotReady | None:
@@ -57,7 +58,7 @@ class NaturalEnglish:
         return ModelNotReady(spec, folder, problems) if problems else None
 
     def state(self) -> str:
-        return NOT_DOWNLOADED if self.missing() else TOO_SLOW if self._slow >= SLOW_READINGS else READY
+        return NOT_DOWNLOADED if self.missing() else TOO_SLOW if time.monotonic() < self._rests_until else READY
 
     @staticmethod
     def is_for(text: str, language: str) -> bool:
@@ -95,6 +96,8 @@ class NaturalEnglish:
         """How a reading went: one it kept up with clears the ones before, which a busy moment may have slowed. Beside
         a session a slow one says nothing of the PC alone, so it does not count."""
         self._slow = 0 if well else self._slow + (not self.in_session())
+        if self._slow >= SLOW_READINGS:
+            self._slow, self._rests_until = SLOW_READINGS - 1, time.monotonic() + REST_SECONDS
         if not well:
             log_event("natural_voice_slow", readings=self._slow)
 

@@ -181,8 +181,8 @@ class GeneralPage(Page):
     def voice_state_changed(self, state: str) -> None:
         """Whether the natural voice is on this PC, and whether it rests."""
         self.voice_state.say({NOT_DOWNLOADED: t("Not downloaded: Windows' voice reads."), READY: t("Downloaded."),
-                              TOO_SLOW: t("This PC could not keep up with it, so Windows' voice reads until the app is "
-                                          "opened again.")}[state])
+                              TOO_SLOW: t("This PC could not keep up with it just now, so Windows' voice reads for the "
+                                          "next ten minutes.")}[state])
         self.voice_download_button.setHidden(state != NOT_DOWNLOADED)
         self.voice_delete_button.setHidden(state == NOT_DOWNLOADED)
 

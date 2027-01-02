@@ -29,8 +29,9 @@ FULL_ENOUGH = 60  # a piece this long ends with its sentence
 AHEAD = 2  # pieces handed to the player at a time: one playing, one to follow without a gap
 POLL_SECONDS = 0.02
 STUCK_SECONDS = 5.0  # past its length, a sound that has not ended never will: its output is gone
-PATIENCE_SECONDS = 8.0  # of silence, and Windows' voice reads the sentence: loading and a first part take 7
-JUDGED_AFTER = 2.0  # seconds of natural speech before the PC is called too slow for it
+FIRST_PATIENCE_SECONDS = 12.0  # of silence, and Windows' voice reads: loading and a first part took 8.0 (2027-01-03)
+PATIENCE_SECONDS = 8.0  # the same once it has begun to speak
+SILENCE_SECONDS, SILENCE_SHARE = 2.0, 0.25  # so much silence between its sounds, and that much of its speech: too slow
 _SENTENCE = re.compile(r".+?(?:[.!?]+(?=\s)|[。！？；\n])\s*|.+", re.DOTALL)
 
 FINISHED, STOPPED, FAILED = "finished", "stopped", "failed"
@@ -144,7 +145,7 @@ class Reader:
     def _read(self, stop: threading.Event, text: str, language: str, slowly: bool, began: float) -> str:
         player, like, ends = None, None, 0.0  # ends: when what was handed over should have been played
         try:
-            for sound in self._sounds(stop, text, language, slowly, lambda: max(0.0, ends - time.monotonic())):
+            for sound in self._sounds(stop, text, language, slowly, lambda: ends - time.monotonic()):
                 if stop.is_set():
                     return STOPPED
                 if player is not None and like != (sound.rate, sound.channels, sound.bits):  # the other voice
@@ -179,27 +180,30 @@ class Reader:
             self._changed(key)
 
     def _sounds(self, stop: threading.Event, text: str, language: str, slowly: bool, ahead: Callable[[], float]) -> Iterator[Sound]:
-        """text as sound, whole and in order, each sentence by the voice that can say it."""
+        """text as sound, whole and in order, each sentence by the voice that can say it. ahead(): seconds of sound
+        still to be played; below zero, the silence since. Only silence the user hears says that the PC is too slow:
+        a short sentence takes as long to make as it lasts, and is heard without a gap."""
         voice = voice_for(language, *self._voices.installed())
         natural = self._natural if self._natural is not None and self._natural.reads(text, language) else None
         if voice is None and natural is None:
             raise OSError("no voice for this language")
         self._own_voice.coming()
-        made = lasted = 0.0
+        made = lasted = silence = 0.0
 
-        def latest() -> float:
-            return time.monotonic() + ahead() + PATIENCE_SECONDS if voice is not None else float("inf")
+        def latest(patience: float) -> float:
+            return time.monotonic() + max(0.0, ahead()) + patience if voice is not None else float("inf")
 
-        patient_until = latest()  # the first wait is counted from the click, loading and all
+        patient_until = latest(FIRST_PATIENCE_SECONDS)  # counted from the click, loading and all
         for sentence in sentences(text) if natural is not None else ():
             try:
                 sounds = self._aside(stop, partial(natural.sounds, sentence, voice is None), patient_until)
                 saying = Saying(sounds or "", slowly)
                 while saying.rest:
-                    sound, seconds = self._aside(stop, partial(natural.speak, saying, ahead()), patient_until)
+                    sound, seconds = self._aside(stop, partial(natural.speak, saying, max(0.0, ahead())), patient_until)
+                    silence += max(0.0, -ahead()) if lasted else 0.0
                     made, lasted = made + seconds, lasted + sound.seconds
                     yield sound
-                    patient_until = latest()
+                    patient_until = latest(PATIENCE_SECONDS)
             except _Stopped:
                 raise
             except _TooLate:
@@ -211,13 +215,9 @@ class Reader:
             if sounds is None:
                 yield from self._by_windows(sentence, voice, slowly)
             text = text[len(sentence):]
-            if lasted >= JUDGED_AFTER and made > lasted:
-                natural.kept_up(False)
-                if voice is not None:
-                    break
         else:
-            if lasted >= JUDGED_AFTER and made <= lasted:
-                natural.kept_up(True)
+            if made:  # one heard again, from memory, says nothing of the PC
+                natural.kept_up(silence <= max(SILENCE_SECONDS, SILENCE_SHARE * lasted))
         yield from self._by_windows(text, voice, slowly)
 
     def _by_windows(self, text: str, voice: Voice | None, slowly: bool) -> Iterator[Sound]:

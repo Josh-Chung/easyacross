@@ -91,6 +91,7 @@ def test_heard_again_it_is_not_made_again(voice):
     first = say(one, LONG)
     count = len(asked)
     assert count > 1 and say(one, LONG) == first and len(asked) == count
+    assert one.speak(Saying(LONG), 0.0)[1] == 0.0  # so a repeat never counts as a slow reading
     say(one, LONG, slowly=True)
     assert len(asked) > count
 

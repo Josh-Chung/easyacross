@@ -177,12 +177,17 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
 - **The wait** is shown by three dots on the button, which fill in turn until the first
   sound; only then comes the stop sign. The voice is loaded when the mouse or the Tab
   key reaches the button. The last minute of speech stays in memory, never on disk, so
-  a repeat starts at once. After 8 seconds of silence, at
-  the start or later, Windows' voice reads the sentence.
+  a repeat starts at once. After 12 seconds of silence at the start, or 8 later,
+  Windows' voice reads from that sentence on.
 - Without a Windows English voice, an unknown word is said letter by letter.
-- **A PC too slow:** when making the speech so far took longer than it lasts, the rest of
-  that text is read by Windows' voice. After three such readings in a row, those during a session left out, the natural voice
-  rests until the app is opened again, and Settings says why.
+- **A PC too slow** is known by the silence heard between the sounds of a reading: more
+  than 2 s, and a quarter of its speech. The voice does not change for it. After three
+  such readings in a row, those during a session left out, the natural voice rests for
+  ten minutes, and Settings says why; then one more is enough. A repeat from memory does
+  not count. (First it compared the making with the speech, changed voice in the middle,
+  counted repeats, and rested until the app was opened again. A short sentence takes
+  about as long to make as it lasts, so Josh's PC lost the voice after one text and two
+  repeats: 2027-01-03.)
 - Stopping is silent at once: the voice works on a thread of its own. A new reading clicked right after it can wait until
   the piece being made is ready, about 2 seconds at most.
 - What keeps a session from hearing the voice (`pipeline/own_voice.py`) stays as
@@ -230,8 +235,9 @@ The start times and pauses are from before the parts shared words:
   loading, about 4 s. No gaps.
 - **Since the parts share words (2027-01-03, no session):** long sentences start in 2.4
   to 2.6 s, with Slow in 3.0 s, a repeat in 0.01 s, without a gap inside a sentence;
-  between a short sentence and a long one, up to 1.1 s. On a PC another program keeps
-  at 100%, the 8 seconds of patience are reached. Not measured beside a session yet.
+  between a short sentence and a long one, up to 1.1 s. The first reading after the app
+  opens took 7.3 and 8.0 s on Josh's PC in use: 5 s of it is loading. On a PC another program
+  keeps at 100%, the patience can run out. Not measured beside a session yet.
 - **Beside a session with both sources talking:** 1.2 to 3.2 s, and now and then a
   pause of up to 1.4 s between two parts. The session kept every target while the
   voice read without a break for 3 minutes: words in time 100%, lines 97%, CPU 31%,

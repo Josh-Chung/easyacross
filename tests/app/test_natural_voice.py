@@ -84,6 +84,18 @@ def test_after_three_readings_in_a_row_it_could_not_keep_up_with_it_rests(here):
     assert natural.state() == TOO_SLOW and not natural.reads("Hi", "en")
 
 
+def test_after_its_rest_it_reads_again_until_one_more_is_too_slow(here, monkeypatch):
+    monkeypatch.setattr(natural_voice, "REST_SECONDS", 0.05)
+    natural = NaturalEnglish(True, Voice)
+    for _ in range(3):
+        natural.kept_up(False)
+    assert natural.state() == TOO_SLOW
+    time.sleep(0.1)
+    assert natural.reads("Hi", "en")
+    natural.kept_up(False)
+    assert natural.state() == TOO_SLOW
+
+
 def test_slow_readings_beside_a_session_do_not_count(here):
     natural = NaturalEnglish(True, Voice)
     natural.in_session = lambda: True

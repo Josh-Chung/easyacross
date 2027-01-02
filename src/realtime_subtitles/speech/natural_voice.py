@@ -88,7 +88,7 @@ class NaturalVoice:
         return None if unknown else said
 
     def speak(self, saying: Saying, ahead: float) -> tuple[Sound, float]:
-        """(saying's next piece of sound, the seconds it took to make), with ahead seconds of sound still to be played."""
+        """(saying's next piece of sound, the seconds it took to make: 0 from memory), with ahead seconds of sound still to be played."""
         part, rest, shared, samples, rate, took = self._part(saying, ahead)
         if saying.held is not None:
             samples = join(saying.held, samples, rate, saying.shared / len(part) * len(samples) / rate)
@@ -106,7 +106,7 @@ class NaturalVoice:
         asked = saying.rest, saying.slowly, saying.shared
         if asked in self._made:
             self._made.move_to_end(asked)
-            return self._made[asked]
+            return *self._made[asked], 0.0
         began = time.perf_counter()
         part, rest, shared = next_part(saying.rest, ahead, self.making, saying.slowly, saying.held is not None)
         how = self._sherpa.GenerationConfig()
@@ -118,7 +118,7 @@ class NaturalVoice:
             raise OSError("the natural voice gave no sound")
         took = time.perf_counter() - began
         self.making = max(MAKING, (self.making + took * rate / samples.size) / 2)
-        self._made[asked] = part, rest, shared, samples, rate, took
+        self._made[asked] = part, rest, shared, samples, rate
         while sum(len(one[3]) / one[4] for one in self._made.values()) > KEPT_SECONDS and len(self._made) > 1:
             self._made.popitem(last=False)
-        return self._made[asked]
+        return part, rest, shared, samples, rate, took

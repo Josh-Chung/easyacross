@@ -132,20 +132,23 @@ def test_without_a_windows_voice_it_reads_everything_and_spells_what_it_does_not
     assert set(order) == {"natural"} and natural.spelled == [True, True] and by_windows == [] and failures == []
 
 
-def test_a_pc_too_slow_for_it_goes_on_with_windows_after_the_sentence():
-    natural = Natural(making=2.1, lasts=2.05)
+@pytest.mark.parametrize("making, told", [(0.5, (1, 0)), (0.2, (0, 1))])
+def test_the_silence_heard_tells_whether_it_kept_up_and_the_voice_stays_the_same(monkeypatch, making, told):
+    monkeypatch.setattr(reader_module, "SILENCE_SECONDS", 0.6)
+    natural = Natural(making=making, lasts=0.1)  # each sound takes longer to make than it lasts, both times
     order, by_windows, _, failures, _ = read("One. Two. Three.", natural)
-    assert order[0] == "natural" and "".join(by_windows) == "Two. Three." and natural.slow_told == 1 and failures == []
+    assert order == ["natural"] * 3 and by_windows == [] and failures == []
+    assert (natural.slow_told, natural.well_told) == told
 
 
-def test_a_long_reading_it_keeps_up_with_is_told_too():
-    natural = Natural(lasts=1.1)
+def test_what_is_heard_again_from_memory_is_not_judged():
+    natural = Natural(making=0.0)
     read("One. Two.", natural)
-    assert (natural.slow_told, natural.well_told) == (0, 1)
+    assert (natural.slow_told, natural.well_told) == (0, 0)
 
 
 def test_when_nothing_is_heard_for_too_long_windows_reads_it_all(monkeypatch):
-    monkeypatch.setattr(reader_module, "PATIENCE_SECONDS", 0.2)
+    monkeypatch.setattr(reader_module, "FIRST_PATIENCE_SECONDS", 0.2)
     natural = Natural(making=1.0)
     order, by_windows, _, failures, _ = read("One. Two.", natural)
     assert set(order) == {"windows"} and "".join(by_windows) == "One. Two." and natural.slow_told == 1 and failures == []
@@ -166,7 +169,7 @@ def test_a_silence_in_the_middle_is_not_waited_out_either(monkeypatch):
 
 
 def test_without_a_windows_voice_it_is_waited_for(monkeypatch):
-    monkeypatch.setattr(reader_module, "PATIENCE_SECONDS", 0.1)
+    monkeypatch.setattr(reader_module, "FIRST_PATIENCE_SECONDS", 0.1)
     order, _, _, failures, _ = read("One.", Natural(making=0.4), Windows(english=False))
     assert order == ["natural"] and failures == []
 
