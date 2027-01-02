@@ -8,7 +8,7 @@ import pytest
 
 from realtime_subtitles.speech import natural_voice
 from realtime_subtitles.speech.natural_voice import (FIRST_SECONDS, MAKING, MOST_SOUNDS, PAUSES, SHARED_WORDS, SOUNDS_A_SECOND, STARTING,
-                                                     NaturalVoice, Saying, next_part)
+                                                     NaturalVoice, Saying, next_part, rate_of)
 
 LONG = "wˈʌn tˈu θɹˈi fˈɔɹ fˈIv sˈɪks, " * 3 + "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv sˈɛvən ˈAt nˈIn ænd tˈɛn sˈɛvən ˈAt."
 PLAIN = "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv " * 4 + "ˈAt."  # no comma
@@ -18,7 +18,7 @@ def parts(sounds, ahead=None, making=MAKING, slowly=False):
     """[(part, sounds shared with the one before, seconds of silence before it)], as an idle PC would make and play them
     when ahead is None."""
     out, shared, waiting = [], 0, 0.0
-    a_second = SOUNDS_A_SECOND * (0.7 if slowly else 1)
+    a_second = SOUNDS_A_SECOND * rate_of(slowly)
     while sounds:
         part, sounds, next_shared = next_part(sounds, waiting if ahead is None else ahead, making, slowly, shared > 0)
         took = STARTING + making * len(part) / a_second
@@ -78,7 +78,7 @@ def test_on_a_slow_pc_the_silence_falls_at_a_comma(making, phrases):
 @pytest.mark.parametrize("slowly", [False, True])
 def test_on_an_idle_pc_it_starts_soon_and_has_no_gap(lasts, slowly):
     """lasts: the sentence's seconds. A longer one can fall behind: every part says a second twice."""
-    made = parts("sˈɛvən ˈAt nˈIn " * round(lasts * SOUNDS_A_SECOND * (0.7 if slowly else 1) / 16) + "tˈɛn.", slowly=slowly)
+    made = parts("sˈɛvən ˈAt nˈIn " * round(lasts * SOUNDS_A_SECOND * rate_of(slowly) / 16) + "tˈɛn.", slowly=slowly)
     assert made[0][2] <= STARTING + MAKING * (FIRST_SECONDS + 2.0)
     assert all(silence < 0.2 for _, _, silence in made[1:])
 
@@ -99,7 +99,7 @@ def voice(monkeypatch):
 
     def generate(text, how):
         asked.append("".join(map(chr, how.phoneme_codepoints[0])))
-        length = round(24000 * len(asked[-1]) / SOUNDS_A_SECOND)
+        length = round(24000 * len(asked[-1]) / SOUNDS_A_SECOND / how.speed)
         return SimpleNamespace(samples=0.2 * np.sin(np.arange(length) / 20), sample_rate=24000)
 
     bare._tts, bare._sherpa = SimpleNamespace(generate=generate), SimpleNamespace(GenerationConfig=SimpleNamespace)
@@ -124,6 +124,10 @@ def test_heard_again_it_is_not_made_again(voice):
     assert len(asked) > count
 
 
+def test_normal_is_a_little_slower_than_the_model_and_slow_slower_still():
+    assert (rate_of(False), rate_of(True)) == (0.9, 0.7)
+
+
 def test_only_the_last_minute_is_kept(voice, monkeypatch):
     one, asked = voice
     monkeypatch.setattr(natural_voice, "KEPT_SECONDS", 5)
@@ -134,4 +138,4 @@ def test_only_the_last_minute_is_kept(voice, monkeypatch):
 
 def test_the_shared_words_are_said_once(voice):
     one, _ = voice
-    assert say(one, LONG) == pytest.approx(len(LONG) / SOUNDS_A_SECOND + natural_voice.PAUSE_SECONDS, abs=1.0)
+    assert say(one, LONG) == pytest.approx((len(LONG) / SOUNDS_A_SECOND + natural_voice.PAUSE_SECONDS) / 0.9, abs=1.0)

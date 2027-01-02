@@ -25,10 +25,11 @@ SPEAKER = 3  # af_heart, the one Josh chose by ear (2027-01-02)
 THREADS = 2  # four gain a seventh and take the cores a session needs (measured 2027-01-02)
 LOUDER = 1.33  # 2.5 dB: as loud as Windows' voice (measured 2027-01-02)
 PAUSE_SECONDS = 0.35  # after a sentence: the voice leaves 0.1 s of its own
-SOUNDS_A_SECOND = 17  # of speech, about
+NORMAL_RATE = 0.9  # about 195 words a minute, as in lively talk; at 1.0, 210 (Josh, by ear, 2027-01-03)
+SOUNDS_A_SECOND = 17  # of speech at 1.0, about
 MAKING = 0.7  # seconds to make one second of speech on an idle PC; beside a session it can take 1.0 (measured 2027-01-02)
 STARTING = 0.3  # seconds each part takes besides
-FIRST_SECONDS = 4.5  # the most a first part gives before the shared words: with less, a long phrase runs dry
+FIRST_SECONDS = 5.0  # the most a first part gives before the shared words: with less, a long phrase runs dry
 LEAST_SECONDS = 1.5  # what a later part gives at least
 SHARED_SECONDS, SHARED_WORDS = 1.0, 2  # said by both parts, at least
 LATER_SECONDS = 1.0  # so much later than it need be, a part may end to end with a phrase
@@ -48,11 +49,15 @@ class Saying:
     held: np.ndarray | None = None
 
 
+def rate_of(slowly: bool) -> float:
+    return SLOW_RATE if slowly else NORMAL_RATE
+
+
 def next_part(sounds: str, ahead: float, making: float, slowly: bool, inside: bool) -> tuple[str, str, int]:
     """(the part to make now, the rest, how many sounds both have), with ahead seconds of sound still to be played.
     inside: it goes on in the middle of a phrase, where a silence is heard most; so a phrase is begun only with so much
     that its rest is ready in time, and on a slow PC the silence falls at a comma."""
-    a_second = SOUNDS_A_SECOND * (SLOW_RATE if slowly else 1.0)
+    a_second = SOUNDS_A_SECOND * rate_of(slowly)
     most = (ahead - STARTING) / making  # longer, and the sound ends before it is ready
 
     def alone(sounds_there: int) -> float:
@@ -120,7 +125,7 @@ class NaturalVoice:
             back = len(samples) - round((shared / len(part) * len(samples) / rate * 1.25 + 0.15) * rate)
             samples, saying.held = samples[:back], samples[back:]
         saying.rest, saying.shared = rest, shared
-        pause = round(rate * PAUSE_SECONDS / (SLOW_RATE if saying.slowly else 1.0)) if not rest and part[-1] in ".!?" else 0
+        pause = round(rate * PAUSE_SECONDS / rate_of(saying.slowly)) if not rest and part[-1] in ".!?" else 0
         pcm = (np.clip(samples * LOUDER, -1.0, 1.0) * 32767).astype("<i2").tobytes() + b"\0\0" * pause
         return Sound(pcm, rate, 1, 16), took
 
@@ -133,7 +138,7 @@ class NaturalVoice:
         began = time.perf_counter()
         part, rest, shared = next_part(saying.rest, ahead, self.making, saying.slowly, saying.held is not None)
         how = self._sherpa.GenerationConfig()
-        how.sid, how.speed = SPEAKER, SLOW_RATE if saying.slowly else 1.0
+        how.sid, how.speed = SPEAKER, rate_of(saying.slowly)
         how.phoneme_codepoints = [[ord(sound) for sound in part]]
         made = self._tts.generate("", how)
         samples, rate = np.asarray(made.samples, dtype=np.float32), made.sample_rate

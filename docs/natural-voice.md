@@ -161,7 +161,9 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
 
 - Kokoro v1.0 through sherpa-onnx, two threads, `af_heart`, 24 kHz. Loaded at the
   first reading that needs it, given back after 10 minutes without one.
-- Slow is speed 0.7, as now.
+- Normal is speed 0.9, about 195 words a minute, as in lively talk: at 1.0 it was 210,
+  the fast end of native speech (Josh, by ear, 2027-01-03). Slow is 0.7, about 145, as
+  before. Windows' voice keeps its own normal speed.
 - Its loudness is set to be near Windows' voice, so that a change between the two
   does not jump.
 
@@ -245,12 +247,12 @@ The start times and pauses are from before the parts shared words:
   between a short sentence and a long one, up to 1.1 s. The first reading after the app
   opens took 7.3 and 8.0 s on Josh's PC in use: 5 s of it is loading. On a PC another program
   keeps at 100%, the patience can run out. Not measured beside a session yet.
-- **Since the parts change at commas (2027-01-03):** 22 long sentences were said in parts
-  32 times, at two speeds, and heard by the recognizer: no word twice, none missing. In a
-  simulation of 15 sentences, once the app knows the PC's speed, no silence falls inside
-  a phrase on a PC up to 1.4 times slower than this one when idle (before: 11.8 s in
-  all); at 1.7 times, 2.1 s (before: 16.7 s). While it still learns the speed, up to 0.4 s
-  and 1.6 s. They start in 2.6 s on average, 4.4 s at most; at 1.4 times, 3.8 and 6.1 s.
+- **As it is now (2027-01-03: parts change at commas, Normal is 0.9):** 18 readings of 13
+  long sentences at the new speed, and 52 before it, were heard by the recognizer: no word
+  twice, none missing. In a simulation of 15 sentences, once the app knows the PC's
+  speed, no silence falls inside a phrase on a PC up to 1.4 times slower than this one
+  when idle; at 1.7 times, 2.7 s in all. They start in 3.0 s on average, 4.8 s at most; at
+  1.4 times, 4.2 and 6.8 s.
 - **Beside a session with both sources talking:** 1.2 to 3.2 s, and now and then a
   pause of up to 1.4 s between two parts. The session kept every target while the
   voice read without a break for 3 minutes: words in time 100%, lines 97%, CPU 31%,
