@@ -24,6 +24,7 @@ KINDS = {
     "lookup_read", "lookup_translator_built", "lookup_answered", "lookup_copied", "lookup_warmed",  # #7: steps and
     # times, never the text
     "reading_started", "reading_ended", "reading_failed", "voices_failed", "own_sound_failed",  # read aloud: never the text either
+    "natural_voice_loaded", "natural_voice_failed", "natural_voice_slow",  # docs/natural-voice.md
     "lookups_loaded", "cards_damaged", "cards_not_saved",  # docs/lookup-study.md: counts and times, never a text
     "app_started", "review_reminded",  # docs/review-reminder.md: whether Windows started it; how many cards
     "updates_checked", "app_updated",  # docs/app-updates.md: how many versions there are (-1: no answer); whether it worked

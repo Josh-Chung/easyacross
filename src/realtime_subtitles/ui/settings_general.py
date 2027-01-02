@@ -17,9 +17,12 @@ from PySide6.QtCore import QLocale, QTime, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QCheckBox, QComboBox, QKeySequenceEdit, QPushButton
 
+from realtime_subtitles.app.natural_voice import NOT_DOWNLOADED, READY, TOO_SLOW
 from realtime_subtitles.infra import display_language, wording
 from realtime_subtitles.infra.wording import t
 from realtime_subtitles.ui.hotkeys import from_qt, to_qt
+from realtime_subtitles.ui.natural_voice_offer import voice_size
+from realtime_subtitles.ui.reset_question import ResetQuestion
 from realtime_subtitles.ui.settings_parts import HelpText, HotkeyField, Page, WarningText
 
 
@@ -32,6 +35,8 @@ OWN_NAMES = {wording.ENGLISH: "English", wording.SIMPLIFIED: "简体中文", wor
 
 
 class GeneralPage(Page):
+    voice_download_asked = Signal()  # of the natural English voice
+    voice_delete_asked = Signal()  # and the question answered yes
     restart_asked = Signal()  # Restart now: the app quits, then opens again in the chosen language
 
     @property
@@ -104,6 +109,18 @@ class GeneralPage(Page):
         self.read_slowly_box = QCheckBox(t("Read aloud slowly"))
         self.purpose(self.read_slowly_box, t("For the button that reads a lookup aloud"))
         self.full_row(self.read_slowly_box)
+        self.natural_voice_box = QCheckBox(t("Natural English voice"))
+        self.purpose(self.natural_voice_box, t("Reads an English lookup aloud; other languages keep Windows' voice."))
+        self.full_row(self.natural_voice_box)
+        self.full_row(HelpText(t("It sounds more like a person. It is downloaded once ({size}), runs on this PC, and uses "
+                                 "about 600 MB of memory while it reads and for ten minutes after.", size=voice_size())))
+        self.voice_state = HelpText(live=True)
+        self.full_row(self.voice_state)
+        self.voice_download_button, self.voice_delete_button = QPushButton(t("Download voice...")), QPushButton(t("Delete voice..."))
+        self.purpose(self.voice_download_button, t("Opens the download of the natural English voice"))
+        self.purpose(self.voice_delete_button, t("Takes the natural voice off this PC, after asking"))
+        self.full_row(self._side_by_side([self.voice_download_button, self.voice_delete_button]))
+        self.voice_state_changed(NOT_DOWNLOADED)
 
         self.group(t("Review"))
         self.remind_box = QCheckBox(t("Remind me when cards are due"))
@@ -136,6 +153,7 @@ class GeneralPage(Page):
             ("lookups", "copy_to_read"): (t("Read it by copying when a program cannot share its selection"), self.copy_box),
             ("lookups", "tell_pushed_out"): (self.tell_pushed_out_box.text(), self.tell_pushed_out_box),
             ("lookups", "read_slowly"): (self.read_slowly_box.text(), self.read_slowly_box),
+            ("lookups", "natural_voice"): (self.natural_voice_box.text(), self.natural_voice_box),
             ("lookups", "remind"): (self.remind_box.text(), self.remind_box),
             ("lookups", "remind_hour"): (t("Time"), self.hour_box),
             ("startup", "with_windows"): (self.with_windows_box.text(), self.with_windows_box),
@@ -151,11 +169,29 @@ class GeneralPage(Page):
             lambda: self._lookup_setting("copy_to_read", self.copy_box.currentData()))
         self.tell_pushed_out_box.toggled.connect(lambda on: self._lookup_setting("tell_pushed_out", on))
         self.read_slowly_box.toggled.connect(lambda on: self._lookup_setting("read_slowly", on))
+        self.natural_voice_box.toggled.connect(lambda on: self._lookup_setting("natural_voice", on))
+        self.voice_download_button.clicked.connect(self.voice_download_asked)
+        self.voice_delete_button.clicked.connect(self._ask_to_delete_voice)
         self.remind_box.toggled.connect(lambda on: self._lookup_setting("remind", on))
         self.hour_box.currentIndexChanged.connect(lambda: self._lookup_setting("remind_hour", self.hour_box.currentData()))
         self.with_windows_box.toggled.connect(self._start_with_windows)
         if startup is not None:
             self.windows_list_button.clicked.connect(startup.open_windows_list)
+
+    def voice_state_changed(self, state: str) -> None:
+        """Whether the natural voice is on this PC, and whether it rests."""
+        self.voice_state.say({NOT_DOWNLOADED: t("Not downloaded: Windows' voice reads."), READY: t("Downloaded."),
+                              TOO_SLOW: t("This PC could not keep up with it just now, so Windows' voice reads for the "
+                                          "next ten minutes.")}[state])
+        self.voice_download_button.setHidden(state != NOT_DOWNLOADED)
+        self.voice_delete_button.setHidden(state == NOT_DOWNLOADED)
+
+    def _ask_to_delete_voice(self) -> None:
+        question = ResetQuestion(t("Delete the natural English voice?"), [], [
+            t("Its files leave this PC ({size}), and Windows' voice reads English again. You can download it again at any "
+              "time.", size=voice_size())], self.window(), yes=t("Delete"))
+        question.accepted.connect(self.voice_delete_asked)
+        question.open()
 
     def _language_chosen(self) -> None:
         self._language = self.language_box.currentData()
@@ -237,7 +273,8 @@ class GeneralPage(Page):
         self.read_slowly_box.blockSignals(True)
         self.read_slowly_box.setChecked(bool(self._lookups["read_slowly"]))
         self.read_slowly_box.blockSignals(False)
-        for box, on in ((self.remind_box, self._lookups["remind"]), (self.with_windows_box, self._starts["with_windows"])):
+        for box, on in ((self.remind_box, self._lookups["remind"]), (self.natural_voice_box, self._lookups["natural_voice"]),
+                        (self.with_windows_box, self._starts["with_windows"])):
             box.blockSignals(True)
             box.setChecked(bool(on))
             box.blockSignals(False)

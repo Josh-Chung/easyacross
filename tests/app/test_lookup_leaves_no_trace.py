@@ -7,7 +7,8 @@ pointed at fresh folders. Only the selection is given, as UI Automation
 would read it: a known phrase and a test card number, which the user hides.
 Its text and its
 translation are then read aloud by Windows' voices, into a player that keeps
-quiet (docs/read-aloud.md). Every connection the child opens and every name it looks up is recorded:
+quiet (docs/read-aloud.md); its English part also by the natural voice, where
+that is on this PC (docs/natural-voice.md). Every connection the child opens and every name it looks up is recorded:
 the network scan. Then every file under those folders is searched, as
 UTF-8 and as UTF-16, for the phrase, the card number and the key: with Save
 lookups off; with it on, where only the lookups file may hold the phrase,
@@ -39,7 +40,7 @@ KEY = "scan-key-7f3a9c41d2e8"  # a known key, searched for afterwards (TR9)
 TEXT = f"{PHRASES[0]} {PHRASES[1]} {CARD}"
 
 CHILD = r"""
-import json, queue, socket, sys, time
+import json, os, queue, socket, sys, time
 from pathlib import Path
 
 stub_url, mode, save, key, text = sys.argv[1], sys.argv[2], Path(sys.argv[3]), sys.argv[4], sys.argv[5]
@@ -160,6 +161,17 @@ for language, words in ((done.language, done.text), (done.into, done.translation
     reader.read(language, words, language, slowly=False)
     while changes.get(timeout=20.0) is not None:
         pass
+if voice := os.environ.get("NATURAL_VOICE"):
+    from realtime_subtitles.app.natural_voice import NaturalEnglish
+    from realtime_subtitles.recognition import models
+    from realtime_subtitles.speech import reader as reader_module
+
+    models.model_dir = lambda spec: Path(voice)
+    reader_module.FIRST_PATIENCE_SECONDS = reader_module.PATIENCE_SECONDS = 50.0  # a busy PC must not hand this over to Windows' voice: it is not what is tested
+    reader = Reader(OwnVoice(), changes.put, lambda: None, open_player=QuietPlayer, natural=NaturalEnglish(True))
+    reader.read("natural", text.split(" \u6591")[0], "en", slowly=False)  # the English phrase, before the Chinese one
+    while changes.get(timeout=60.0) is not None:
+        pass
 print(len(sounds), flush=True)
 time.sleep(1.0)  # the lookups file written (saving on), and the connection kept warm a few times
 print("translated", flush=True)
@@ -205,6 +217,12 @@ def screen_files() -> list[str]:
             str(reader.path_of(letters, "characters"))]
 
 
+def voice_folder() -> str:
+    """Where the natural voice is, if it is on this PC; the variable lets a check use one not yet in the data folder."""
+    folder = Path(os.environ.get("NATURAL_VOICE", models.model_dir(models.voice_model())))
+    return "" if models.quick_check(models.voice_model(), folder) else str(folder)
+
+
 @pytest.mark.parametrize("mode, screen", [("off", False), ("on", False), ("crash", False), ("off", True), ("crash", True)])
 def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(tmp_path, mode, screen):
     from_screen = screen_files() if screen else []
@@ -214,7 +232,7 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     save = tmp_path / "save"
     save.mkdir()  # a chosen folder that exists; a missing one moves the file to the default (SF3)
     env = {**os.environ, "APPDATA": str(roots["appdata"]), "LOCALAPPDATA": str(roots["localappdata"]),
-           "TEMP": str(roots["temp"]), "TMP": str(roots["temp"]), "PYTHONIOENCODING": "utf-8",
+           "TEMP": str(roots["temp"]), "TMP": str(roots["temp"]), "PYTHONIOENCODING": "utf-8", "NATURAL_VOICE": (voice := voice_folder()),
            "NO_PROXY": "127.0.0.1"}  # straight to the stub: Windows' proxy setting would carry it otherwise
     env.pop("RTS_DATA_DIR", None)  # logs go to the fresh %LOCALAPPDATA%
     server = StubServer(answer, keep_alive=True)
@@ -247,7 +265,8 @@ def test_a_lookup_reaches_only_the_translator_and_no_file_but_the_lookups_file(t
     written = sorted(path.relative_to(tmp_path).as_posix() for folder in roots.values()
                      for path in folder.rglob("*") if path.is_file())
     logs = "".join(path.read_text(encoding="utf-8") for path in roots["localappdata"].rglob("*.log"))
-    assert logs.count("reading_ended") == 2 and (readings >= 1 or "reading_failed" in logs)
+    assert logs.count("reading_ended") == 2 + bool(voice) and ("natural_voice_loaded" in logs) == bool(voice)
+    assert "natural_voice_failed" not in logs and (readings >= 1 or "reading_failed" in logs)
     assert any(name.endswith(".log") for name in written) and "appdata/RealtimeSubtitles/settings.json" in written
     assert "appdata/RealtimeSubtitles/usage.json" in written  # the lookup was counted
     if screen:

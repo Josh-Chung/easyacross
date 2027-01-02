@@ -184,6 +184,7 @@ flowchart LR
 
     subgraph RA["Read-aloud thread, by a click (read-aloud.md)"]
         VOICE["Windows' own voice: sound in memory"]
+        NAT["Natural English voice: a local model, from text to sound in memory; let go ten minutes after the last reading (natural-voice.md)"]
         OV["Own voice: speaking or not"]
     end
     SPK["Default output device (shared, no volume set)"]
@@ -245,6 +246,9 @@ flowchart LR
     LWIN -- "a star or an answer, Save lookups on" --> CARDS
     CARDS -- "the cards due" --> LWIN
     LWIN -- "a speaker button" --> VOICE
+    VOICE -- "an English sentence, every word known" --> NAT
+    NAT -- "a word it cannot say, or a failure" --> VOICE
+    NAT --> SPK
     VOICE --> SPK
     VOICE --> OV
     OV -- "leave it out: process loopback for PC audio, silence otherwise" --> CAPS
@@ -255,6 +259,7 @@ flowchart LR
 |---|---|---|
 | Program to the lookup worker | The selected text, through UI Automation's Text pattern | A key press, a clipboard change |
 | Screen box to the lookup worker | The pixels inside the box, in memory, once the user lets go | The rest of the screen; anything after Esc |
+| Read-aloud thread to the log | The language, slow or not, the time, how it ended, how long the natural voice took to load | The text, its sounds, the words it cannot say |
 | Lookup worker to the log (screen lookup) | The box's size, the number of lines, the time and the outcome | The picture, the text, a window's name |
 | Lookup worker to the program and the clipboard (reading by copying) | Only after UI Automation could not read and the user allowed copying: one Ctrl+C once every key is released, the user's clipboard saved before and put back after, unless they copied something meanwhile | A fake key release; a copy in a terminal, an editor holding one, Kindle, a program run as administrator or the tool itself |
 | Lookup worker to clipboard history | The deletion of the one entry that holds the copied text and was made after the copy began; the entry ids before and after, to tell an entry pushed out of a full history | Any older entry's content; clearing the history |

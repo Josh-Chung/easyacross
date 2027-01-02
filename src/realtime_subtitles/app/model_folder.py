@@ -82,20 +82,23 @@ def copy(specs: list[ModelSpec], old: Path, new: Path, progress: Callable[[int, 
 def remove_models() -> int:
     """--remove-models, which the uninstaller runs (PK2): the app's own model files leave the chosen folder.
 
-    Only files with their pinned names go, then a model's folder if it is empty. 0 when nothing is left."""
-    left = 0
-    for spec in models.app_models():
-        folder = models.model_dir(spec)
-        names = {file.name for file in (*models.installed_files(spec), *models.download_files(spec))}
-        try:
-            for name in names:
-                (folder / name).unlink(missing_ok=True)
-                (folder / (name + PART)).unlink(missing_ok=True)
-            if folder.is_dir() and not any(folder.iterdir()):
-                folder.rmdir()
-        except OSError:
-            left = 1
-    return left
+    0 when nothing is left."""
+    return int(not all([remove_model(spec) for spec in models.app_models()]))
+
+
+def remove_model(spec: ModelSpec) -> bool:
+    """Only files with the model's pinned names go, then its folder if it is empty; whether all of them did."""
+    folder = models.model_dir(spec)
+    names = {file.name for file in (*models.installed_files(spec), *models.download_files(spec))}
+    try:
+        for name in names:
+            (folder / name).unlink(missing_ok=True)
+            (folder / (name + PART)).unlink(missing_ok=True)
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+    except OSError:
+        return False
+    return True
 
 
 def _copy_file(source: Path, part: Path, file: PinnedFile, done: int, whole: int, progress, cancelled) -> int:

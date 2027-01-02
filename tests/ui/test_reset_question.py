@@ -17,7 +17,8 @@ from tests.ui.test_settings_window import NoKeys, QuietMeter
 # in the defaults, but not on any page: the window's own, and what only the build decides
 ELSEWHERE = {("window", "locked"), ("window", "shown"), ("window", "position"), ("translator", "paid_enabled"),
              ("echo_guard", "enabled"), ("echo_guard", "min_similarity"), ("echo_guard", "window_seconds"),
-             ("echo_guard", "short_final_units"), ("recognition", "line_closing_silence")}
+             ("echo_guard", "short_final_units"), ("recognition", "line_closing_silence"),
+             ("lookups", "natural_voice_refused")}
 
 
 @pytest.fixture

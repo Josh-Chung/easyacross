@@ -2,6 +2,7 @@
 
 import threading
 import time
+from itertools import groupby
 
 import pytest
 
@@ -75,7 +76,7 @@ def test_a_text_is_read_whole_in_its_language_and_then_the_sources_listen_again(
     bench.wait()
     assert "".join(spoken for spoken, _, _ in bench.voices.spoken) == text and len(bench.voices.spoken) > 1
     assert {(voice, slowly) for _, voice, slowly in bench.voices.spoken} == {("zira", False)}
-    assert bench.changes == ["a", None] and bench.players[0].closed and not bench.failures
+    assert bench.changes == ["a", "a", None] and bench.players[0].closed and not bench.failures
     assert not bench.own_voice._speaking and bench.own_voice.may_be_heard("microphone")  # only the echo is waited for
 
 
@@ -105,7 +106,7 @@ def test_another_text_takes_the_place_of_the_first_which_never_says_it_ended():
         time.sleep(0.005)
     bench.reader.read("b", "Two.", "en", slowly=False)
     bench.wait()
-    assert bench.changes == ["a", "b", None]
+    assert [key for key, _ in groupby(bench.changes)] == ["a", "b", None]  # each told again when first heard
     assert [player.closed for player in bench.players] == [True, True]
 
 
@@ -121,7 +122,7 @@ def test_a_reading_that_fails_ends_says_so_and_lets_the_sources_listen(trouble, 
     bench = Bench(seconds=0.01, **trouble)
     bench.reader.read("a", "One. " * 30 + "Two. " * 30, "en", slowly=False)
     bench.wait()
-    assert bench.changes == ["a", None] and bench.failures == [True] and not bench.own_voice._speaking
+    assert bench.changes == ["a"] * (1 if "no_device" in trouble else 2) + [None] and bench.failures == [True] and not bench.own_voice._speaking
     assert all(player.closed for player in bench.players)
 
 

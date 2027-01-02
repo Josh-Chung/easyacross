@@ -3,7 +3,8 @@
 from datetime import datetime
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QEnterEvent, QFocusEvent
 from PySide6.QtTest import QTest
 
 from realtime_subtitles.app.lookups import (ALREADY_YOURS, NOT_TRANSLATED, PRIVATE, TRANSLATED, TRANSLATING, LookupState)
@@ -20,9 +21,9 @@ LONG = "\n".join(f"line {number}" for number in range(12))
 class FakeReader:
     """Reads until told to stop, or until end()."""
 
-    def __init__(self, own_voice, changed, failed):
+    def __init__(self, own_voice, changed, failed, natural=None):
         self.key, self._changed, self.fail, self.read_texts, self.installed = None, changed, failed, [], list(VOICES)
-        self.voices_changed, self.closed = lambda: None, False
+        self.voices_changed, self.closed, self.silent = lambda: None, False, False
 
     def voice_for(self, language):
         return voice_for(language, self.installed, "zira")
@@ -73,6 +74,20 @@ def history(aloud):
 
 def translated(number=1, text="look this up", language="en", translation="查一下", into="zh-Hans") -> LookupState:
     return LookupState(number, TRANSLATED, text, translation, into, language=language)
+
+
+class Natural:
+    def __init__(self):
+        self.on, self.near = True, []
+
+    def is_for(self, text, language):
+        return False
+
+    def reads(self, text, language):
+        return False
+
+    def prepare(self, text, language):
+        self.near.append((text, language))
 
 
 def click(button) -> None:
@@ -222,3 +237,37 @@ def test_a_reading_that_fails_is_told_in_words(aloud):
 def test_quitting_lets_go_of_the_output(aloud):
     aloud.close()
     assert aloud.reader.closed
+
+
+def test_until_it_is_heard_the_button_waits_and_a_click_cancels(aloud, popup):
+    """Josh, 2027-01-02: nothing said that the sound was on its way."""
+    popup.show_state(translated())
+    button = popup.read_selected
+    aloud.reader.silent = True
+    button.click()
+    assert button.shape_shown() == "wait" and "ready" in button.accessibleName() == button.toolTip() and button._dots.isActive()
+    before = button._dot
+    button._dots.timeout.emit()
+    assert button._dot != before and popup.read_translation.shape_shown() == "speaker"
+    aloud.reader.silent = False
+    aloud.reading_changed.emit()  # the first sound
+    assert button.shape_shown() == "stop" and button.accessibleName() == "Stop reading" and not button._dots.isActive()
+    button.click()
+    aloud.reader.silent = True
+    button.click()
+    button.click()
+    assert button.shape_shown() == "speaker" and aloud.reader.key is None
+
+
+def test_the_voice_is_made_ready_when_the_mouse_or_the_keyboard_reaches_the_button(qapp):
+    natural = Natural()
+    aloud = ReadAloud(None, slowly=False, make_reader=FakeReader, natural=natural)
+    popup = LookupPopup(copy=lambda text: None, aloud=aloud)
+    popup.show_state(translated())
+    assert natural.near == []
+    place = QPointF(3, 3)
+    qapp.sendEvent(popup.read_selected, QEnterEvent(place, place, place))
+    qapp.sendEvent(popup.read_selected, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.TabFocusReason))
+    qapp.sendEvent(popup.read_selected, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.ActiveWindowFocusReason))
+    assert natural.near == [("look this up", "en")] * 2
+    popup.close()

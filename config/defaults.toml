@@ -136,6 +136,10 @@ save = false
 tell_pushed_out = true
 # docs/read-aloud.md F3: the Slow switch of the popup and the history window
 read_slowly = false
+# docs/natural-voice.md F4, F5: English lookups by the natural voice, once it is downloaded; and whether its offer
+# was refused, so it is not made again
+natural_voice = true
+natural_voice_refused = false
 # docs/review-reminder.md: one notice a day while cards are due, from this hour on (0 to 23)
 remind = true
 remind_hour = 12
