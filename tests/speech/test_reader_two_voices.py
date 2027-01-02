@@ -15,7 +15,7 @@ class Natural:
 
     def __init__(self, reads=True, making=0.0, lasts=0.05, fail_on=""):
         self._reads, self.making, self.lasts, self.fail_on = reads, making, lasts, fail_on
-        self.said, self.slow_told, self.spelled, self.speaking = [], 0, [], threading.Event()
+        self.said, self.slow_told, self.well_told, self.spelled, self.speaking = [], 0, 0, [], threading.Event()
 
     def reads(self, text, language):
         return self._reads and language == "en"
@@ -36,8 +36,9 @@ class Natural:
         self.said.append((sounds, slowly))
         return Sound(b"\1\0" * int(24000 * self.lasts), 24000, 1, 16), self.making
 
-    def too_slow(self):
-        self.slow_told += 1
+    def kept_up(self, well):
+        self.slow_told += not well
+        self.well_told += well
 
 
 class Windows:
@@ -126,6 +127,12 @@ def test_a_pc_too_slow_for_it_goes_on_with_windows_after_the_sentence():
     natural = Natural(making=2.1, lasts=2.05)
     order, by_windows, _, failures, _ = read("One. Two. Three.", natural)
     assert order[0] == "natural" and "".join(by_windows) == "Two. Three." and natural.slow_told == 1 and failures == []
+
+
+def test_a_long_reading_it_keeps_up_with_is_told_too():
+    natural = Natural(lasts=1.1)
+    read("One. Two.", natural)
+    assert (natural.slow_told, natural.well_told) == (0, 1)
 
 
 def test_a_stop_while_it_is_still_making_sound_is_at_once():

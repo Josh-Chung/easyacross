@@ -22,7 +22,7 @@ LOUDER = 1.33  # 2.5 dB: as loud as Windows' voice (measured 2027-01-02)
 PAUSE_SECONDS = 0.35  # after a sentence: the voice leaves 0.1 s of its own
 SOUNDS_A_SECOND = 17  # of speech, about
 FIRST_SECONDS = 2.2  # the longest first part: it takes about 1.5 s to make
-MAKING = 0.7  # seconds to make one second of speech, a little over what was measured
+MAKING = 0.7  # seconds to make one second of speech on an idle PC; beside a session it can take 1.0 (measured 2027-01-02)
 LEAST_SECONDS = 1.0  # a shorter part sounds cut off
 MOST_SOUNDS = 400  # the model takes 510 at most
 _MARK = re.compile(r"(?<=[,;:—.!?]) ")
@@ -47,6 +47,7 @@ class NaturalVoice:
         import sherpa_onnx  # slow to load: at the first reading, never at the app's start
 
         self._sherpa = sherpa_onnx
+        self.making = MAKING  # as it goes now
         self._words = EnglishWords(read_list(words))
         self._soft = breaks_before({self._words.sounds(word)[0] for word in _BEFORE} | {"tə", "tʊ"})
         kokoro = sherpa_onnx.OfflineTtsKokoroModelConfig(model=str(model), voices=str(voices), tokens=str(tokens), lexicon=str(words))
@@ -60,7 +61,7 @@ class NaturalVoice:
 
     def part_of(self, sounds: str, ahead: float) -> tuple[str, str]:
         """(the part to make now, the rest), with ahead seconds of sound still to be played."""
-        most = max(FIRST_SECONDS, ahead / MAKING)
+        most = max(FIRST_SECONDS, ahead / self.making)
         if seconds_of(sounds) <= most + LEAST_SECONDS / 2 and len(sounds) <= MOST_SOUNDS:
             return sounds, ""
         marks, words = ([found.start() for found in breaks.finditer(sounds)
@@ -86,4 +87,6 @@ class NaturalVoice:
             raise OSError("the natural voice gave no sound")
         pause = round(made.sample_rate * PAUSE_SECONDS / how.speed) if sounds[-1] in ".!?" else 0
         pcm = (np.clip(samples * LOUDER, -1.0, 1.0) * 32767).astype("<i2").tobytes() + b"\0\0" * pause
-        return Sound(pcm, made.sample_rate, 1, 16), time.perf_counter() - began
+        took = time.perf_counter() - began
+        self.making = max(MAKING, (self.making + took * made.sample_rate / samples.size) / 2)
+        return Sound(pcm, made.sample_rate, 1, 16), took

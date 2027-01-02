@@ -2,7 +2,7 @@
 
 import pytest
 
-from realtime_subtitles.speech.natural_voice import FIRST_SECONDS, MOST_SOUNDS, NaturalVoice, breaks_before, seconds_of
+from realtime_subtitles.speech.natural_voice import FIRST_SECONDS, MAKING, MOST_SOUNDS, NaturalVoice, breaks_before, seconds_of
 
 LONG = "wˈʌn tˈu θɹˈi fˈɔɹ fˈIv sˈɪks, " * 3 + "sˈɛvən ˈAt nˈIn tˈɛn ænd ɪlˈɛvən twˈɛlv sˈɛvən ˈAt nˈIn ænd tˈɛn sˈɛvən ˈAt."
 
@@ -10,7 +10,7 @@ LONG = "wˈʌn tˈu θɹˈi fˈɔɹ fˈIv sˈɪks, " * 3 + "sˈɛvən ˈAt nˈIn
 @pytest.fixture
 def voice():
     bare = object.__new__(NaturalVoice)
-    bare._soft = breaks_before({"ænd"})
+    bare._soft, bare.making = breaks_before({"ænd"}), MAKING
     return bare
 
 
@@ -37,6 +37,12 @@ def test_a_short_sentence_stays_whole_and_a_long_one_begins_short_at_a_comma(voi
 
 def test_the_more_sound_is_waiting_the_longer_the_next_part(voice):
     assert len(voice.part_of(LONG, 0.0)[0]) < len(voice.part_of(LONG, 3.0)[0]) < len(voice.part_of(LONG, 30.0)[0]) == len(LONG)
+
+
+def test_on_a_busier_pc_the_parts_are_shorter(voice):
+    idle = voice.part_of(LONG, 3.0)[0]
+    voice.making = 1.2
+    assert len(voice.part_of(LONG, 3.0)[0]) < len(idle)
 
 
 def test_without_a_comma_it_breaks_before_a_joining_word(voice):

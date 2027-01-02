@@ -185,9 +185,12 @@ class Reader:
                 yield from self._by_windows(sentence, voice, slowly)
             text = text[len(sentence):]
             if lasted >= JUDGED_AFTER and made > lasted:
-                natural.too_slow()
+                natural.kept_up(False)
                 if voice is not None:
                     break
+        else:
+            if lasted >= JUDGED_AFTER and made <= lasted:
+                natural.kept_up(True)
         yield from self._by_windows(text, voice, slowly)
 
     def _by_windows(self, text: str, voice: Voice | None, slowly: bool) -> Iterator[Sound]:

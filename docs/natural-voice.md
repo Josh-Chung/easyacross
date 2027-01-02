@@ -169,7 +169,7 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
   (The plan, a short first piece and then the whole rest, left a gap of 2.5 s.)
 - Without a Windows English voice, an unknown word is said letter by letter.
 - **A PC too slow:** when making the speech so far took longer than it lasts, the rest of
-  that text is read by Windows' voice. After three such readings the natural voice
+  that text is read by Windows' voice. After three such readings in a row, those during a session left out, the natural voice
   rests until the app is opened again, and Settings says why.
 - Stopping is silent at once: the voice works on a thread of its own. A new reading clicked right after it can wait until
   the piece being made is ready, about 2 seconds at most.
@@ -206,6 +206,22 @@ the Settings Contract, the data flow diagram, the license record and notices (B5
   in "to read", "live" as in "live music".
 - A word in capitals that is not in the list of exceptions is spelled out.
 - British spelling is read, with an American accent.
+
+### What was measured once built
+
+Josh's PC, 2027-01-02, the real voice and reader, into a player that keeps quiet:
+
+- **Start, no session:** 0.9 to 1.2 s; with Slow, 1.7 s; the first reading, with the
+  loading, about 4 s. No gaps.
+- **Beside a session with both sources talking:** 1.2 to 3.2 s, and now and then a
+  pause of up to 1.4 s between two parts. The session kept every target while the
+  voice read without a break for 3 minutes: words in time 100%, lines 97%, CPU 31%,
+  memory 1,026 MB.
+- **No lost word:** 60 sentences were said and every word was there. Three first had
+  a word not in the list, and were heard once it was added. Where the
+  recognizer's text differed, it was its spelling or a mishearing.
+- **How much it can say:** 95% of 19,633 sentences of technical English in Josh's field
+  notes; the others go to Windows' voice whole.
 
 ### Order of work
 

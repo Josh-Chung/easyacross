@@ -19,7 +19,7 @@ from realtime_subtitles.speech.voices import Sound
 from realtime_subtitles.translation.languages import ENGLISH, same_language
 
 KEEP_SECONDS = 600.0
-SLOW_READINGS = 3  # this many readings it could not keep up with, and it rests
+SLOW_READINGS = 3  # this many readings in a row it could not keep up with, and it rests
 NOT_DOWNLOADED, READY, TOO_SLOW = "not downloaded", "ready", "too slow"
 
 
@@ -37,6 +37,7 @@ class NaturalEnglish:
 
     def __init__(self, on: bool, load: Callable[[], NaturalVoice] = load_voice, keep_for: float = KEEP_SECONDS):
         self.on = on  # the setting
+        self.in_session: Callable[[], bool] = lambda: False  # whether subtitles are made now
         self._load, self._keep_for = load, keep_for
         self._lock = threading.RLock()  # held while it loads or speaks
         self._voice: NaturalVoice | None = None
@@ -77,10 +78,12 @@ class NaturalEnglish:
     def speak(self, sounds: str, slowly: bool) -> tuple[Sound, float]:
         return self._with_voice(lambda voice: voice.speak(sounds, slowly))
 
-    def too_slow(self) -> None:
-        """A reading it could not keep up with."""
-        self._slow += 1
-        log_event("natural_voice_slow", readings=self._slow)
+    def kept_up(self, well: bool) -> None:
+        """How a reading went: one it kept up with clears the ones before, which a busy moment may have slowed. Beside
+        a session a slow one says nothing of the PC alone, so it does not count."""
+        self._slow = 0 if well else self._slow + (not self.in_session())
+        if not well:
+            log_event("natural_voice_slow", readings=self._slow)
 
     def _with_voice(self, ask: Callable):
         with self._lock:

@@ -61,12 +61,21 @@ def test_a_damaged_file_is_not_tried_at_every_reading_and_is_named_for_the_downl
     natural.close()
 
 
-def test_after_three_readings_it_could_not_keep_up_with_it_rests(here):
+def test_after_three_readings_in_a_row_it_could_not_keep_up_with_it_rests(here):
     natural = NaturalEnglish(True, Voice)
-    natural.too_slow(), natural.too_slow()
+    for well in (False, False, True, False, False):  # one it kept up with clears the two before
+        natural.kept_up(well)
     assert natural.reads("Hi", "en")
-    natural.too_slow()
+    natural.kept_up(False)
     assert natural.state() == TOO_SLOW and not natural.reads("Hi", "en")
+
+
+def test_slow_readings_beside_a_session_do_not_count(here):
+    natural = NaturalEnglish(True, Voice)
+    natural.in_session = lambda: True
+    for _ in range(5):
+        natural.kept_up(False)
+    assert natural.state() == READY
 
 
 def test_deleting_takes_only_its_own_files(tmp_path, monkeypatch):

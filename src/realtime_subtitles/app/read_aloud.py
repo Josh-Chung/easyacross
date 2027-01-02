@@ -94,6 +94,7 @@ class ReadAloud(QObject):
 def connect_natural_voice(natural: NaturalEnglish, aloud: ReadAloud, controller, settings_window, download_window) -> None:
     """Its setting, its download and its deletion, between the windows that show them (docs/natural-voice.md F4, F5)."""
     page = settings_window.general
+    natural.in_session = lambda: controller.running
 
     def show() -> None:
         aloud.natural_changed()
