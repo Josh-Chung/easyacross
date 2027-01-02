@@ -65,7 +65,7 @@ on with Windows' voice.
 
 ### Limits to tell the user
 
-- The download is about 330 MB, and the voice takes about 570 MB of memory while
+- The download is about 360 MB (corrected in the PRD), and the voice takes about 570 MB of memory while
   it is loaded.
 - A word with two sounds can be said the wrong way: "read" in the past was.
 - A reading can change from one voice to the other between two sentences.
@@ -107,3 +107,119 @@ On Josh's PC, 2027-01-02, one run each, with the library the app already has
   it wrote down every word.
 - Since version 2, the library looks words up in a list (about 178,000 English
   entries) and no longer contains espeak-ng, whose license is the GPL.
+
+## Product requirements (PRD)
+
+**Status: draft, waiting for Josh's review.**
+
+Path A (build), on `feat/natural-voice`, each test seen failing before its code.
+
+### What was measured for the plan
+
+Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
+
+- **The app can hand the voice the pronunciation itself,** not only text
+  (`GenerationConfig.phoneme_codepoints`). With numbers written as words, NFT and
+  ETF spelled out, and "'s" and "rollup" built from their parts, the app's
+  recognizer wrote down every word of three sentences.
+- **Unknown words are known before a sound is made:** Kubernetes and zkSNARKs were
+  named as unknown, so their sentence can go to Windows' voice.
+- **Reading the word list** (178,401 words) takes 0.28 s.
+- **Each file can be downloaded alone,** from Hugging Face
+  (`csukuangfj/kokoro-multi-lang-v1_0`, revision `8da34122`), and is the same,
+  by SHA-256, as the one Josh heard: the model 325.6 MB, the voices 28.2 MB, the
+  American word list 6.0 MB, the sounds' table and the license. **In all 360 MB,
+  not the 330 MB the URD says:** that was the packed archive, which would need
+  twice the room and brings files the app does not use.
+
+### Features
+
+**F1. What to say** (`speech/english_words.py`, no Qt, no sound)
+
+- Turns an English sentence into the voice's own sounds, or names the words it
+  cannot say.
+- Numbers, ordinals, years, dates, times, prices, percent and common units are
+  written as words first.
+- A word is looked up; then tried as "'s", as two known words joined, or, in
+  capitals, letter by letter. Anything left is unknown.
+- Text with letters of another writing is not for this voice.
+
+**F2. The voice** (`speech/natural_voice.py`)
+
+- Kokoro v1.0 through sherpa-onnx, two threads, `af_heart`, 24 kHz. Loaded at the
+  first reading that needs it, given back after 10 minutes without one.
+- Slow is speed 0.7, as now.
+- Its loudness is set to be near Windows' voice, so that a change between the two
+  does not jump.
+
+**F3. The reading** (`speech/reader.py`)
+
+- Each sentence goes to the natural voice, or to Windows' when it has an unknown
+  word or the natural voice fails. The order never changes.
+- The first piece ends at its first comma after about five words, so the voice
+  starts soon. Later pieces are whole sentences.
+- **A PC too slow:** when making a piece takes longer than playing it, the rest of
+  that text is read by Windows' voice. After three such readings the natural voice
+  rests until the app is opened again, and Settings says why.
+- Stopping is silent at once. A new reading clicked right after it can wait until
+  the piece being made is ready, about 2 seconds at most.
+- What keeps a session from hearing the voice (`pipeline/own_voice.py`) stays as
+  it is, around the whole reading.
+
+**F4. The offer**
+
+- The first click beside English text reads it with Windows' voice, and the same
+  window shows a line: "A more natural English voice is available (360 MB).", with
+  **Download** and **No, thanks**. Closing the window is not an answer: the line
+  comes again at the next reading, once each time the app runs.
+- **Download** uses the app's own download: size first, progress, cancel, go on
+  where it stopped, each file checked against its SHA-256. The files live in the
+  speech models' folder, and the uninstaller removes them.
+- If Windows has no English voice, the speaker button offers the download instead
+  of being gray.
+
+**F5. The setting** (Settings, General, beside Slow)
+
+- **Natural English voice**, on at first, with a help line: what it is for, its size
+  and its memory. Under it: "Not downloaded", "Ready" or the reason it rests, and a
+  button: **Download...** or **Delete...**, which asks first.
+- Restore defaults and Reset know it. Neither deletes the files.
+- Settings: `lookups.natural_voice = true`, and whether the offer was refused.
+
+**F6. Words and documents:** both Chinese catalogs, both friends' guides, README,
+the Settings Contract, the data flow diagram, the license record and notices (B5),
+`llms.txt` and `MEMORY.md`.
+
+### Known limits
+
+- A word with two sounds gets the word list's first one: "read" is always said as
+  in "to read", "live" as in "live music".
+- A short word in capitals, such as US or NASA, is spelled out unless it is in a
+  short list of exceptions kept with the code.
+- British spelling is read, with an American accent.
+
+### Order of work
+
+1. F1 with its list of sentences: the part most likely to go wrong.
+2. F2 and F3, with a stand-in voice, then the real one.
+3. F4 and F5, then F6.
+4. A test version for Josh's ears. Nothing is merged before that.
+
+### Checks
+
+- Each success criterion of the URD, in the suite, with a stand-in voice.
+- **No lost word:** about 60 English sentences of the kinds people look up, read by
+  the real voice and written down by the app's recognizer. Each word missing there
+  is looked at by hand: the recognizer makes mistakes too.
+- **Unknown words:** 20 sentences with names and made-up words all go to Windows.
+- **Live, on Josh's PC:** start time, gaps, memory before and after, and a session
+  with both sources during a long reading, against the performance targets.
+- The network scan: nothing is sent during a reading; nothing is downloaded before
+  a yes.
+- The packaged app reads with the real voice; the notices list the model.
+
+### Boundaries and targets
+
+- **Boundaries touched: B1 and B5, neither widened.** Targets changed: none. PC-test
+  impact: none; recognition does not change.
+- No new package: the library is already in the app.
