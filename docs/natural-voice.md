@@ -246,17 +246,17 @@ The start times and pauses are from before the parts shared words:
   to 2.6 s, with Slow in 3.0 s, a repeat in 0.01 s, without a gap inside a sentence;
   between a short sentence and a long one, up to 1.1 s. The first reading after the app
   opens took 7.3 and 8.0 s on Josh's PC in use: 5 s of it is loading. On a PC another program
-  keeps at 100%, the patience can run out. Not measured beside a session yet.
+  keeps at 100%, the patience can run out.
 - **As it is now (2027-01-03: parts change at commas, Normal is 0.9):** 18 readings of 14
   long sentences at the new speed, and 52 before it, were heard by the recognizer: no word
   twice, none missing. In a simulation of 15 sentences, once the app knows the PC's
   speed, no silence falls inside a phrase on a PC up to 1.4 times slower than this one
   when idle; at 1.7 times, 2.7 s in all. They start in 3.0 s on average, 4.8 s at most; at
   1.4 times, 4.2 and 6.8 s.
-- **Beside a session with both sources talking:** 1.2 to 3.2 s, and now and then a
-  pause of up to 1.4 s between two parts. The session kept every target while the
-  voice read without a break for 3 minutes: words in time 100%, lines 97%, CPU 31%,
-  memory 1,026 MB.
+- **Beside a session with both sources talking** (2027-01-03, as it is now, 4 minutes):
+  the session kept its targets: words in time 99%, lines 97%, CPU 32%, memory 1,046 MB.
+  The reading itself waits: it starts in 2.0 to 7.4 s, with silences of 0.4 to 4.6 s
+  between parts, in 11 of 30 places. Another program worked on the PC near the end.
 - **No lost word:** 60 sentences were said and every word was there. Three first had
   a word not in the list, and were heard once it was added. Where the
   recognizer's text differed, it was its spelling or a mishearing.
