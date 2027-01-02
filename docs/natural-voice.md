@@ -110,7 +110,8 @@ On Josh's PC, 2027-01-02, one run each, with the library the app already has
 
 ## Product requirements (PRD)
 
-**Status: draft, waiting for Josh's review.**
+**Status: confirmed by Josh, 2027-01-02,** with a list of exceptions for words in
+capitals.
 
 Path A (build), on `feat/natural-voice`, each test seen failing before its code.
 
@@ -142,6 +143,9 @@ Josh's PC, 2027-01-02, with Josh's own EasyAcross open but idle:
   written as words first.
 - A word is looked up; then tried as "'s", as two known words joined, or, in
   capitals, letter by letter. Anything left is unknown.
+- **A small list of exceptions** for words in capitals that are said as words, such
+  as NASA, RAM and NATO, kept with the code (Josh, 2027-01-02). A text written all
+  in capitals is read as words too.
 - Text with letters of another writing is not for this voice.
 
 **F2. The voice** (`speech/natural_voice.py`)
@@ -194,8 +198,7 @@ the Settings Contract, the data flow diagram, the license record and notices (B5
 
 - A word with two sounds gets the word list's first one: "read" is always said as
   in "to read", "live" as in "live music".
-- A short word in capitals, such as US or NASA, is spelled out unless it is in a
-  short list of exceptions kept with the code.
+- A word in capitals that is not in the list of exceptions is spelled out.
 - British spelling is read, with an American accent.
 
 ### Order of work

@@ -60,7 +60,7 @@ Read these points before answering questions about the project:
 - [Presets](docs/presets.md): The URD and PRD for issue #10: the user's own named sets of languages, sources, One sentence per line and look, picked from the subtitle window or the tray menu
 - [EasyAcross](docs/rename-easyacross.md): The URD and PRD for the tool's new name, EasyAcross (易达意), released in version 0.3.0: what changes, what keeps the old name so that an update loses nothing, and the repository's new address
 - [Read aloud](docs/read-aloud.md): The URD and PRD, built and tried by Josh 2026-12-29, for hearing a lookup: two speaker buttons in the popup and the lookup history, Windows' own voices, and how a session keeps from hearing them
-- [A natural voice](docs/natural-voice.md): The URD (confirmed) and PRD (draft) for reading English lookups aloud with a natural voice made on the PC, with what was measured
+- [A natural voice](docs/natural-voice.md): The URD and PRD (confirmed) for reading English lookups aloud with a natural voice made on the PC, with what was measured
 - [Screen lookup](docs/screen-lookup.md): The URD and PRD, built and tried by Josh 2026-12-29, for looking up text that cannot be selected (Kindle, VS Code, pictures): a box dragged on the screen, read by OCR on the PC, with an Edit button
 - [Lookup study](docs/lookup-study.md): The URD and PRD, built and tried by Josh 2026-12-30, for keeping lookups from day to day: earlier days and search in the lookup history, stars, and a review by spaced repetition
 - [Review reminder](docs/review-reminder.md): The confirmed URD and PRD, released in 0.6.0, for a daily Windows notice when cards are due, starting the app with Windows, one copy of the app at a time, and a Hide button on the subtitle window
